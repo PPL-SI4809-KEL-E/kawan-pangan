@@ -32,9 +32,9 @@ Route::get('/', [PetaChoroplethController::class, 'beranda']);
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
-    // PBI-04 · Login (PSKE-16, PSKE-31)
+    // PBI-04 · Login (PSKE-16, PSKE-31, PSKE-98)
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store']);
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
 
     // PBI-05 · Registrasi akun dengan surat tugas
     Route::get('/registrasi', [RegistrasiController::class, 'create'])->name('registrasi.create');
