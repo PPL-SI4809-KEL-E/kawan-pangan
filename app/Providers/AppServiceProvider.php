@@ -46,5 +46,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(20)->by($request->ip());
         });
 
+        /**
+         * PSKE-100 · Pembatasan pendaftaran akun per IP untuk mencegah flooding registrasi.
+         * Maksimal 10 pendaftaran per menit per alamat IP.
+         */
+        RateLimiter::for('registrasi', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
     }
 }

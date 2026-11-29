@@ -36,9 +36,11 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
 
-    // PBI-05 · Registrasi akun dengan surat tugas
+    // PBI-05 · Registrasi akun dengan surat tugas (PSKE-100)
     Route::get('/registrasi', [RegistrasiController::class, 'create'])->name('registrasi.create');
-    Route::post('/registrasi', [RegistrasiController::class, 'store'])->name('registrasi.store');
+    Route::post('/registrasi', [RegistrasiController::class, 'store'])
+        ->middleware('throttle:registrasi')
+        ->name('registrasi.store');
     Route::get('/registrasi/terkirim', [RegistrasiController::class, 'terkirim'])->name('registrasi.terkirim');
     Route::get('/registrasi/opsi/wilayah', [OpsiRegistrasiController::class, 'wilayah'])->name('registrasi.opsi.wilayah');
     Route::get('/registrasi/opsi/instansi', [OpsiRegistrasiController::class, 'instansi'])->name('registrasi.opsi.instansi');
