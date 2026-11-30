@@ -9,7 +9,10 @@ use App\Models\Stok;
 use App\Policies\GudangPolicy;
 use App\Policies\LaporanPolicy;
 use App\Policies\PengirimanPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -34,5 +37,21 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Gudang::class, GudangPolicy::class);
         Gate::policy(Stok::class, GudangPolicy::class);
         Gate::policy(Pengiriman::class, PengirimanPolicy::class);
+
+        /**
+         * PSKE-98 · Pembatasan percobaan login per IP untuk mencegah password spraying.
+         * Maksimal 20 percobaan per menit per alamat IP.
+         */
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(20)->by($request->ip());
+        });
+
+        /**
+         * PSKE-100 · Pembatasan pendaftaran akun per IP untuk mencegah flooding registrasi.
+         * Maksimal 10 pendaftaran per menit per alamat IP.
+         */
+        RateLimiter::for('registrasi', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
     }
 }
