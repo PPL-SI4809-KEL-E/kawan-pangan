@@ -43,7 +43,14 @@ class RegistrasiRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'no_hp' => ['required', 'regex:/^(\+62|62|0)8[0-9]{7,12}$/'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
-            'kode_wilayah' => ['nullable', 'required_if:role,'.Role::KepalaWilayah->value, 'string', 'max:20'],
+            // PSKE-101: kode wilayah wajib ada di master wilayah dan setingkat kecamatan atau desa/kelurahan,
+            // sama seperti aturan penugasan di AktivasiAkunRequest.
+            'kode_wilayah' => [
+                'nullable', 'required_if:role,'.Role::KepalaWilayah->value, 'string', 'max:20',
+                Rule::when($this->input('role') === Role::KepalaWilayah->value, [
+                    Rule::exists('wilayah', 'kode')->whereIn('level', [3, 4]),
+                ]),
+            ],
             'instansi_id' => [
                 'nullable', 'required_if:role,'.Role::BadanResmi->value, 'integer',
                 Rule::when($this->input('role') === Role::BadanResmi->value, ['exists:instansi,id']),
@@ -82,6 +89,7 @@ class RegistrasiRequest extends FormRequest
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.letters' => 'Kata sandi harus berisi huruf.',
             'password.numbers' => 'Kata sandi harus berisi angka.',
+            'kode_wilayah.exists' => 'Wilayah tugas tidak ditemukan. Pilih kecamatan atau desa/kelurahan dari daftar.',
             'kode_wilayah.required_if' => 'Pilih wilayah tugas sampai kecamatan atau desa/kelurahan.',
             'instansi_id.required_if' => 'Pilih instansi tempat Anda bertugas.',
             'instansi_id.integer' => 'Instansi tidak valid.',
