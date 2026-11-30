@@ -301,4 +301,24 @@ class PetaChoroplethTest extends TestCase
         $this->assertContains('Dayeuhkolot', $kecNames);
         $this->assertContains('Bojongsoang', $kecNames);
     }
+
+    public function test_endpoint_api_peta_dibatasi_throttle_ketika_melebihi_batas(): void
+    {
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat', 'kode_induk' => null]);
+
+        $ipUji = '198.51.100.77';
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ipUji])
+                ->getJson('/api/peta?level=1')
+                ->assertOk()
+                ->assertHeader('X-RateLimit-Limit', 60);
+        }
+
+        $res = $this->withServerVariables(['REMOTE_ADDR' => $ipUji])
+            ->getJson('/api/peta?level=1');
+
+        $res->assertStatus(429)
+            ->assertHeader('Retry-After');
+    }
 }
