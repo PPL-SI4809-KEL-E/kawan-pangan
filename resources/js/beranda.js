@@ -237,17 +237,59 @@ async function mulai() {
 
     // Peta dasar OSM; warnanya dibuat abu lewat CSS (.atlas-canvas .leaflet-tile-pane) supaya warna status paling menonjol.
     const L = window.L;
-    const peta = L ? L.map('map', { zoomControl: false, scrollWheelZoom: true, zoomSnap: 0.5 }) : null;
+    // Peta dikunci ke Indonesia: tidak bisa digeser keluar kotak ini dan tidak bisa zoom out sampai negara lain terlihat.
+    const BATAS_INDONESIA = L ? L.latLngBounds([-11.6, 94.4], [6.6, 141.6]) : null;
+    const peta = L ? L.map('map', {
+        zoomControl: false,
+        scrollWheelZoom: true,
+        zoomSnap: 0.5,
+        maxBounds: BATAS_INDONESIA.pad(0.05),
+        maxBoundsViscosity: 1,
+        worldCopyJump: false,
+    }) : null;
     const grupLapisan = peta && L ? L.featureGroup().addTo(peta) : null;
     if (peta) {
         L.control.zoom({ position: 'bottomright' }).addTo(peta);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
+            noWrap: true,
+            bounds: BATAS_INDONESIA.pad(0.1),
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(peta);
+        kunciZoomMinimum();
+        peta.on('resize', kunciZoomMinimum);
+        pasangMaskerIndonesia();
     } else {
         const gagal = el('p', 'atlas-gagal', 'Peta belum bisa dimuat. Daftar wilayah di samping tetap bisa dipakai.');
         document.getElementById('map').append(gagal);
+    }
+
+    // Zoom terjauh = zoom saat seluruh Indonesia pas di layar, supaya negara tetangga tidak ikut terlihat.
+    function kunciZoomMinimum() {
+        const zoomPas = peta.getBoundsZoom(BATAS_INDONESIA, false);
+        const zoomMin = Math.max(3, Math.floor(zoomPas * 2) / 2);
+        peta.setMinZoom(zoomMin);
+        if (peta.getZoom() < zoomMin) peta.setZoom(zoomMin);
+    }
+
+    // Masker: area di luar daratan Indonesia ditutup warna latar, jadi negara tetangga di dalam kotak batas tidak menonjol.
+    // Garis daratan dari public/geojson/indonesia.json (GADM kecamatan yang digabung dan disederhanakan).
+    async function pasangMaskerIndonesia() {
+        const geo = await ambilGeoJson('/geojson/indonesia.json');
+        if (!geo?.geometry?.coordinates) return;
+        peta.createPane('masker');
+        peta.getPane('masker').style.zIndex = 350;
+        peta.getPane('masker').style.pointerEvents = 'none';
+        const dunia = [[-89, -179.9], [-89, 179.9], [89, 179.9], [89, -179.9]];
+        const lubang = geo.geometry.coordinates.map((poligon) => poligon[0].map(([lng, lat]) => [lat, lng]));
+        const warna = getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim() || '#E7EDF5';
+        L.polygon([dunia, ...lubang], {
+            pane: 'masker',
+            interactive: false,
+            stroke: false,
+            fillColor: warna,
+            fillOpacity: 0.88,
+        }).addTo(peta);
     }
 
     async function ambilGeoJson(url) {

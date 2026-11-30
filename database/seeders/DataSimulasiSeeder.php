@@ -122,7 +122,7 @@ class DataSimulasiSeeder extends Seeder
                 'no_hp' => '081200001111',
                 'kode_wilayah' => null,
                 'instansi_id' => $instansiMap['bulog_jabar']->id,
-                'status' => StatusAkun::Aktif,
+                'status' => StatusAkun::Menunggu,
                 'is_contoh' => true,
             ])->save();
 

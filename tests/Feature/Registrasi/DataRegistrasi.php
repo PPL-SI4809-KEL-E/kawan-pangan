@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Registrasi;
 
+use App\Models\Wilayah;
 use Illuminate\Http\UploadedFile;
 
 /**
@@ -15,6 +16,8 @@ trait DataRegistrasi
      */
     protected function dataValid(array $ubah = []): array
     {
+        $this->siapkanWilayahContoh();
+
         return array_merge([
             'role' => 'KEPALA_WILAYAH',
             'name' => 'Budi Santoso',
@@ -29,6 +32,21 @@ trait DataRegistrasi
             'surat_tugas' => $this->suratTugasPdf(),
             'setuju' => '1',
         ], $ubah);
+    }
+
+    /**
+     * Hierarki wilayah yang dipakai dataValid(); kode_wilayah dicek ke tabel wilayah (PSKE-101).
+     */
+    protected function siapkanWilayahContoh(): void
+    {
+        foreach ([
+            ['32', 'Jawa Barat', null],
+            ['32.04', 'Kab. Bandung', '32'],
+            ['32.04.12', 'Dayeuhkolot', '32.04'],
+            ['32.04.12.2001', 'Citeureup', '32.04.12'],
+        ] as [$kode, $nama, $induk]) {
+            Wilayah::firstOrCreate(['kode' => $kode], ['nama' => $nama, 'kode_induk' => $induk]);
+        }
     }
 
     /** Berkas PDF asli (diawali %PDF) sebesar $kb kilobyte. */
