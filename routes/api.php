@@ -21,5 +21,7 @@ Route::get('/health', function () {
     ]);
 });
 
-// PSKE-69 (PSKE-70/71/72): Data peta choropleth diambil per level yang dibuka.
-Route::get('/peta', [PetaChoroplethController::class, 'apiLevel'])->name('api.peta');
+// PSKE-69 (PSKE-70/71/72): Data peta choropleth diambil per level yang dibuka dengan throttle per IP.
+Route::get('/peta', [PetaChoroplethController::class, 'apiLevel'])
+    ->middleware('throttle:peta')
+    ->name('api.peta');

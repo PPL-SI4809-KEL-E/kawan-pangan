@@ -38,6 +38,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Stok::class, GudangPolicy::class);
         Gate::policy(Pengiriman::class, PengirimanPolicy::class);
 
+        /*
+         * Pembatasan laju permintaan API peta choropleth per IP (PSKE-69)
+         * agar endpoint publik aman dari scraping/banjir request namun tetap lega untuk drill-down.
+         */
+        RateLimiter::for('peta', function (Request $request) {
+            return Limit::perMinute(60)->by($request->ip());
+        });
+
         /**
          * PSKE-98 · Pembatasan percobaan login per IP untuk mencegah password spraying.
          * Maksimal 20 percobaan per menit per alamat IP.
