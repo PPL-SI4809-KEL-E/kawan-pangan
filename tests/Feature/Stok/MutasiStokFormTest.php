@@ -140,6 +140,71 @@ class MutasiStokFormTest extends TestCase
         $this->assertSame('1000.000', $this->saldo());
     }
 
+    public function test_kirim_ulang_dengan_isi_berubah_ditolak_dan_tidak_dianggap_sukses(): void
+    {
+        $data = ['ref_operasi' => 'form-diubah'];
+        $this->kirim($data);
+
+        // Jumlah diubah
+        $this->kirim($data + ['jumlah' => '1500'])
+            ->assertSessionHasErrors('ref_operasi')
+            ->assertSessionMissing('sukses');
+
+        // Komoditas diubah
+        $jagung = Komoditas::forceCreate(['nama' => 'Jagung', 'nama_unik' => 'jagung', 'satuan' => 'kg']);
+        $this->kirim($data + ['komoditas_id' => $jagung->id])
+            ->assertSessionHasErrors('ref_operasi')
+            ->assertSessionMissing('sukses');
+
+        // Jenis diubah
+        $this->kirim($data + ['jenis' => 'RETUR'])->assertSessionHasErrors('ref_operasi');
+
+        $this->assertSame(1, MutasiStok::count());
+        $this->assertSame('1000.000', $this->saldo());
+        $this->assertDatabaseMissing('stok', ['komoditas_id' => $jagung->id]);
+    }
+
+    public function test_kirim_ulang_stock_opname_yang_sama_tetap_dianggap_sudah_tercatat(): void
+    {
+        $this->kirim(['jumlah' => '1000']);
+        $data = ['jenis' => 'PENYESUAIAN', 'jumlah' => '980', 'ref_operasi' => 'form-opname'];
+        $this->kirim($data)->assertSessionHasNoErrors();
+        $this->kirim($data)->assertSessionHas('sukses', 'Mutasi ini sudah tercatat sebelumnya.');
+        $this->kirim(['jumlah' => '950'] + $data)->assertSessionHasErrors('ref_operasi');
+        $this->assertSame('980.000', $this->saldo());
+    }
+
+    public function test_form_menyiapkan_token_baru_setelah_bentrok_ref(): void
+    {
+        $this->kirim(['ref_operasi' => 'form-bentrok']);
+        $form = route('panel.instansi.stok.mutasi.create');
+
+        // Ditolak karena jumlah: token yang sama boleh dipakai lagi karena belum tercatat.
+        $this->from($form)->followingRedirects()
+            ->post(route('panel.instansi.stok.mutasi.store'), [
+                'gudang_id' => $this->gudangA->id, 'komoditas_id' => $this->beras->id,
+                'jenis' => 'PENYALURAN', 'jumlah' => '5000', 'ref_operasi' => 'form-belum-tercatat',
+            ])
+            ->assertSee('value="form-belum-tercatat"', false);
+
+        // Bentrok dengan mutasi lain: form diberi token baru dan pesan tampil.
+        $this->from($form)->followingRedirects()
+            ->post(route('panel.instansi.stok.mutasi.store'), [
+                'gudang_id' => $this->gudangA->id, 'komoditas_id' => $this->beras->id,
+                'jenis' => 'PENERIMAAN', 'jumlah' => '1500', 'ref_operasi' => 'form-bentrok',
+            ])
+            ->assertSee('perubahan Anda belum tercatat')
+            ->assertDontSee('value="form-bentrok"', false);
+    }
+
+    public function test_stock_opname_pertama_bernilai_nol_tidak_meninggalkan_baris_stok(): void
+    {
+        $this->kirim(['jenis' => 'PENYESUAIAN', 'jumlah' => '0'])->assertSessionHasErrors('jumlah');
+
+        $this->assertDatabaseMissing('stok', ['gudang_id' => $this->gudangA->id, 'komoditas_id' => $this->beras->id]);
+        $this->assertSame(0, MutasiStok::count());
+    }
+
     public function test_jumlah_nol_negatif_dan_lebih_dari_tiga_desimal_ditolak(): void
     {
         $this->kirim(['jumlah' => '0'])->assertSessionHasErrors('jumlah');

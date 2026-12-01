@@ -27,7 +27,8 @@
 @else
 <form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" novalidate>
     @csrf
-    <input type="hidden" name="ref_operasi" value="{{ old('ref_operasi', $refOperasi) }}">
+    {{-- Token lama dipakai lagi hanya bila belum tercatat; kalau bentrok dengan mutasi lain, pakai token baru. --}}
+    <input type="hidden" name="ref_operasi" value="{{ $errors->has('ref_operasi') ? $refOperasi : old('ref_operasi', $refOperasi) }}">
 
     <div class="sheet-section">
         <div class="grid grid-2">

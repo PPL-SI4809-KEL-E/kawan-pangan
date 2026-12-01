@@ -9,6 +9,7 @@ use App\Models\Stok;
 use App\Services\LayananStok;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -84,8 +85,16 @@ class MutasiStokController extends Controller
         $ref = trim($data['ref_operasi']);
         $kembali = ['gudang' => $gudang->id];
 
-        // Form yang sama terkirim dua kali: mutasi pertama sudah tercatat, cukup arahkan kembali.
-        if ($layanan->refSudahAda($ref)) {
+        // Form yang sama terkirim dua kali. Isinya harus sama persis dengan mutasi yang sudah tercatat;
+        // kalau jumlah, jenis, gudang, atau komoditas diubah, beri tahu bahwa perubahan itu belum tercatat.
+        $mutasiLama = $layanan->cariBerdasarkanRef($ref);
+        if ($mutasiLama !== null) {
+            if (! $this->isiSamaDenganMutasi($mutasiLama, $gudang, $komoditas, $jenis, $data['jumlah'])) {
+                throw ValidationException::withMessages([
+                    'ref_operasi' => 'Form ini sudah dipakai untuk mutasi lain, jadi perubahan Anda belum tercatat. Periksa isiannya lalu kirim lagi.',
+                ]);
+            }
+
             return redirect()->route('panel.instansi.stok.index', $kembali)
                 ->with('sukses', 'Mutasi ini sudah tercatat sebelumnya.');
         }
@@ -100,21 +109,45 @@ class MutasiStokController extends Controller
                 'komoditas_id' => "Belum ada stok {$komoditas->nama} di {$gudang->nama}. Catat barang masuk dulu.",
             ]);
         }
-        $stok ??= $layanan->ambilAtauBuatStok($gudang, $komoditas);
 
         try {
-            $mutasi = $jenis === MutasiStok::JENIS_PENYESUAIAN
-                ? $layanan->sesuaikanSaldo($stok, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null)
-                : $layanan->catatMutasiIdempoten($stok, $jenis, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null);
+            // Baris stok baru dan mutasinya dibuat dalam satu transaksi: kalau mutasi ditolak
+            // (misalnya stock opname pertama diisi 0), baris stok kosong ikut dibatalkan.
+            $mutasi = DB::transaction(function () use ($layanan, $stok, $gudang, $komoditas, $jenis, $data, $ref, $request) {
+                $stok ??= $layanan->ambilAtauBuatStok($gudang, $komoditas);
+
+                return $jenis === MutasiStok::JENIS_PENYESUAIAN
+                    ? $layanan->sesuaikanSaldo($stok, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null)
+                    : $layanan->catatMutasiIdempoten($stok, $jenis, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null);
+            });
         } catch (ValidationException $e) {
-            // Pesan dari LayananStok memakai nama field internal (saldo_setelah); tampilkan di isian jumlah.
-            throw ValidationException::withMessages(['jumlah' => collect($e->errors())->flatten()->first()]);
+            // Pesan dari LayananStok memakai nama field internal (saldo_setelah); tampilkan di isian jumlah,
+            // kecuali bentrok ref_operasi yang ditampilkan sebagai pesan form.
+            $field = array_key_first($e->errors()) === 'ref_operasi' ? 'ref_operasi' : 'jumlah';
+            throw ValidationException::withMessages([$field => collect($e->errors())->flatten()->first()]);
         }
 
         $saldo = rtrim(rtrim(number_format((float) $mutasi->saldo_setelah, 3, ',', '.'), '0'), ',');
 
         return redirect()->route('panel.instansi.stok.index', $kembali)
             ->with('sukses', self::JENIS[$jenis]['label']." tercatat. Stok {$komoditas->nama} di {$gudang->nama} sekarang {$saldo} {$komoditas->satuan}.");
+    }
+
+    /**
+     * Bandingkan isi form dengan mutasi yang sudah tercatat untuk ref_operasi yang sama.
+     * Stock opname dibandingkan lewat saldo setelahnya, karena yang diisi petugas adalah jumlah fisik.
+     */
+    private function isiSamaDenganMutasi(MutasiStok $mutasi, Gudang $gudang, Komoditas $komoditas, string $jenis, string|int|float $jumlah): bool
+    {
+        $stok = Stok::find($mutasi->stok_id);
+        $angka = number_format((float) $jumlah, 3, '.', '');
+        $pembanding = $jenis === MutasiStok::JENIS_PENYESUAIAN ? $mutasi->saldo_setelah : $mutasi->jumlah;
+
+        return $stok !== null
+            && (int) $stok->gudang_id === $gudang->id
+            && (int) $stok->komoditas_id === $komoditas->id
+            && $mutasi->jenis === $jenis
+            && bccomp((string) $pembanding, $angka, 3) === 0;
     }
 
     private function pastikanPengelola(Request $request): void
