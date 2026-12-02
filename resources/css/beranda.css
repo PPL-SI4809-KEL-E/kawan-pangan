@@ -113,6 +113,14 @@
 
 .detail-gudang { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .detail-gudang .icon { margin-top: 2px; color: var(--color-text-muted); }
+.detail-kelengkapan { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.detail-kelengkapan .icon { flex: none; color: var(--color-primary); }
+
+.detail-sub-rate { display: block; margin-top: 2px; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
+.detail-teoretis { background: var(--color-bg); }
+.detail-teoretis-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.detail-teoretis-head h3 { margin: 0; }
+.detail-teoretis-note { margin: 0 0 var(--space-3); font-size: var(--font-size-xs); line-height: 1.45; color: var(--color-text-muted); }
 
 /* Leaflet: peta dasar dibuat abu terang supaya warna status paling menonjol */
 .atlas-canvas.leaflet-container { font-family: var(--font-family); }
