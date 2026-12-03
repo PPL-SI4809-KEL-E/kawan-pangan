@@ -28,6 +28,7 @@ const AMBANG = (() => {
 })();
 
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+const angkaDesimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function buatSimulasi() {
@@ -47,6 +48,12 @@ function buatSimulasi() {
     return dasar.map(([id, nama, lat, lng, hari, stokKg], i) => {
         const status = statusDariHari(hari);
         const jam = (n) => new Date(Date.UTC(2026, 10, 17 - n, 1 + ((i * 3 + n * 5) % 9), (i * 17 + n * 11) % 60)).toISOString();
+        const berasJml = Math.round(stokKg * 0.78);
+        const minyakJml = Math.round(stokKg * 0.09);
+        const gulaJml = Math.round(stokKg * 0.13);
+        const berasPakai = Math.max(1, Math.round(berasJml / hari));
+        const minyakPakai = Math.max(1, Math.round(minyakJml / Math.round(hari * 1.3)));
+        const gulaPakai = Math.max(1, Math.round(gulaJml / Math.max(3, Math.round(hari * 0.8))));
         return {
             id,
             nama,
@@ -55,13 +62,18 @@ function buatSimulasi() {
             lng,
             status,
             hari,
-            stok_kg: stokKg,
+            stok_kg: berasJml + gulaJml,
+            rekap_satuan: [
+                { satuan: 'kg', stok_tersedia: berasJml + gulaJml },
+                { satuan: 'liter', stok_tersedia: minyakJml },
+            ],
             gudang: `Gudang Kecamatan ${nama}`,
+            kelengkapan_gudang: { lengkap: 1, total: 1, teks: '1 dari 1 gudang lengkap' },
             diperbarui: jam(0),
             komoditas: [
-                { nama: 'Beras medium', jumlah: Math.round(stokKg * 0.78), satuan: 'kg', hari },
-                { nama: 'Minyak goreng', jumlah: Math.round(stokKg * 0.09), satuan: 'liter', hari: Math.round(hari * 1.3) },
-                { nama: 'Gula pasir', jumlah: Math.round(stokKg * 0.13), satuan: 'kg', hari: Math.max(3, Math.round(hari * 0.8)) },
+                { nama: 'Beras medium', jumlah: berasJml, satuan: 'kg', penggunaan_harian: berasPakai, hari },
+                { nama: 'Minyak goreng', jumlah: minyakJml, satuan: 'liter', penggunaan_harian: minyakPakai, hari: Math.round(hari * 1.3) },
+                { nama: 'Gula pasir', jumlah: gulaJml, satuan: 'kg', penggunaan_harian: gulaPakai, hari: Math.max(3, Math.round(hari * 0.8)) },
             ],
             aktivitas: [
                 { jenis: 'keluar', judul: `Penyaluran ${angka.format(Math.round(stokKg * 0.06))} kg beras ke kelurahan`, waktu: jam(0) },
@@ -102,7 +114,34 @@ function bacaPayloadAwal() {
 function rapikan(w) {
     const hari = Number.isFinite(Number(w.hari)) && w.hari !== null && w.hari !== '' ? Number(w.hari) : null;
     const status = hari !== null && STATUS_VALID.includes(w.status) ? w.status : 'netral';
-    return { ...w, hari, status, stok_kg: Number(w.stok_kg) || 0, komoditas: w.komoditas ?? [], aktivitas: w.aktivitas ?? [] };
+    return {
+        ...w,
+        hari,
+        status,
+        stok_kg: Number(w.stok_kg) || 0,
+        rekap_satuan: Array.isArray(w.rekap_satuan) ? w.rekap_satuan : [],
+        komoditas: w.komoditas ?? [],
+        aktivitas: w.aktivitas ?? [],
+    };
+}
+
+function adaStok(w) {
+    if (Array.isArray(w.rekap_satuan) && w.rekap_satuan.length) {
+        return w.rekap_satuan.some((s) => Number(s.stok_tersedia) > 0);
+    }
+    if (Array.isArray(w.komoditas) && w.komoditas.length) {
+        return w.komoditas.some((k) => Number(k.jumlah) > 0);
+    }
+    return (Number(w.stok_kg) || 0) > 0;
+}
+
+function teksRekapStok(w) {
+    if (Array.isArray(w.rekap_satuan) && w.rekap_satuan.length) {
+        return w.rekap_satuan
+            .map((s) => `${angkaDesimal.format(Number(s.stok_tersedia) || 0)} ${s.satuan}`)
+            .join(' · ');
+    }
+    return `${angkaDesimal.format(Number(w.stok_kg) || 0)} kg`;
 }
 
 function statusDariHari(hari) {
@@ -461,15 +500,16 @@ async function mulai() {
         utama.append(el('span', 'wil-row-name', w.nama), sub);
 
         const angkaHari = teksHari(w.hari);
+        const stokAda = adaStok(w);
         const kanan = el('span', 'wil-row-figure');
         const hari = el('span', 'wil-row-days');
         if (angkaHari === null) hari.append('Belum dihitung');
-        else if (w.stok_kg === 0) hari.append(el('b', '', 'Habis'));
+        else if (!stokAda) hari.append(el('b', '', 'Habis'));
         else hari.append(el('b', '', angkaHari), 'hari');
-        kanan.append(hari, el('span', 'wil-row-sub', `${angka.format(w.stok_kg)} kg`));
+        kanan.append(hari, el('span', 'wil-row-sub', teksRekapStok(w)));
 
         tombol.append(utama, kanan);
-        const ringkas = angkaHari === null ? 'ketahanan belum bisa dihitung' : w.stok_kg === 0 ? 'stok habis' : `stok cukup ${angkaHari} hari`;
+        const ringkas = angkaHari === null ? 'ketahanan belum bisa dihitung' : !stokAda ? 'stok habis' : `stok cukup ${angkaHari} hari`;
         tombol.setAttribute('aria-label', `${w.nama}, ${LABEL[w.status]}, ${ringkas}`);
         tombol.addEventListener('click', () => pilih(w.id));
         li.append(tombol);
@@ -571,18 +611,19 @@ async function mulai() {
         bagian('badge').replaceChildren(badge(w.status));
 
         const angkaHari = teksHari(w.hari);
+        const stokAda = adaStok(w);
         const nilai = bagian('hari');
         if (angkaHari === null) {
             bagian('hari-label').textContent = 'Ketahanan stok';
             nilai.replaceChildren('Belum bisa dihitung');
             nilai.style.fontSize = 'var(--font-size-xl)';
         } else {
-            bagian('hari-label').textContent = w.stok_kg === 0 ? 'Stok gudang' : 'Perkiraan stok habis dalam';
+            bagian('hari-label').textContent = !stokAda ? 'Stok gudang' : 'Perkiraan stok habis dalam';
             nilai.style.fontSize = '';
-            if (w.stok_kg === 0) nilai.replaceChildren('Habis');
+            if (!stokAda) nilai.replaceChildren('Habis');
             else nilai.replaceChildren(angkaHari, el('small', '', 'hari'));
         }
-        bagian('stok').textContent = `${angka.format(w.stok_kg)} kg tersedia`;
+        bagian('stok').textContent = `${teksRekapStok(w)} tersedia`;
         bagian('diperbarui').textContent = w.diperbarui ? `Diperbarui ${tanggal.format(new Date(w.diperbarui))}` : '';
 
         if (drillWrap && drillBtn && drillLabel) {
@@ -604,10 +645,16 @@ async function mulai() {
                 const statusK = statusDariHari(hariK);
                 const tr = el('tr');
                 const teksK = teksHari(hariK);
+                const tdJumlah = el('td');
+                tdJumlah.append(document.createTextNode(`${angkaDesimal.format(Number(k.jumlah) || 0)} ${k.satuan}`));
+                if (k.penggunaan_harian !== undefined && k.penggunaan_harian !== null) {
+                    tdJumlah.append(el('span', 'detail-sub-rate', `Pakai ${angkaDesimal.format(Number(k.penggunaan_harian) || 0)} ${k.satuan}/hari`));
+                }
+                const teksEstimasi = teksK === null ? 'belum dihitung' : (Number(k.jumlah) <= 0 ? 'Habis' : `${teksK} hari`);
                 tr.append(
                     el('td', '', k.nama),
-                    el('td', '', `${angka.format(k.jumlah)} ${k.satuan}`),
-                    el('td', `is-${statusK}`, teksK === null ? 'belum dihitung' : `${teksK} hari`),
+                    tdJumlah,
+                    el('td', `is-${statusK}`, teksEstimasi),
                 );
                 return tr;
             }));
@@ -619,8 +666,68 @@ async function mulai() {
             badan.replaceChildren(tr);
         }
 
+        const teoretisSection = document.getElementById('detail-teoretis-section');
+        const teoretisNote = bagian('teoretis-note');
+        const teoretisTable = document.getElementById('detail-teoretis-table');
+        const teoretisBody = bagian('teoretis-komoditas');
+        const teoretisKosong = bagian('teoretis-kosong');
+        if (teoretisSection && teoretisNote && teoretisTable && teoretisBody && teoretisKosong) {
+            const skenario = w.skenario_teoretis;
+            if (skenario) {
+                teoretisSection.hidden = false;
+                const infoPenduduk = skenario.jumlah_penduduk
+                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian (terpisah dari realisasi gudang).`
+                    : (skenario.keterangan || 'Dihitung dari jumlah penduduk × kebutuhan per kapita harian.');
+                teoretisNote.textContent = infoPenduduk;
+
+                const daftarTeoretis = Array.isArray(skenario.komoditas) ? skenario.komoditas : [];
+                if (daftarTeoretis.length) {
+                    teoretisTable.hidden = false;
+                    teoretisKosong.hidden = true;
+                    teoretisBody.replaceChildren(...daftarTeoretis.map((t) => {
+                        const tr = el('tr');
+                        if (!t.tersedia) {
+                            const tdInfo = el('td', 'detail-sub-rate', t.pesan || 'Belum tersedia');
+                            tdInfo.colSpan = 2;
+                            tr.append(el('td', '', t.nama), tdInfo);
+                            return tr;
+                        }
+                        const hariT = t.hari === null || t.hari === undefined ? null : Number(t.hari);
+                        const statusT = STATUS_VALID.includes(t.status) ? t.status : statusDariHari(hariT);
+                        const teksT = teksHari(hariT);
+                        const tdKebutuhan = el('td');
+                        tdKebutuhan.append(document.createTextNode(`${angkaDesimal.format(Number(t.kebutuhan_harian) || 0)} ${t.satuan}/hari`));
+                        const teksEstimasiT = teksT === null ? 'belum dihitung' : (Number(t.stok_tersedia) <= 0 ? 'Habis' : `${teksT} hari`);
+                        tr.append(
+                            el('td', '', t.nama),
+                            tdKebutuhan,
+                            el('td', `is-${statusT}`, teksEstimasiT),
+                        );
+                        return tr;
+                    }));
+                } else {
+                    teoretisTable.hidden = true;
+                    teoretisBody.replaceChildren();
+                    teoretisKosong.textContent = 'Belum ada komoditas tercatat untuk dihitung pada skenario teoretis.';
+                    teoretisKosong.hidden = false;
+                }
+            } else {
+                teoretisSection.hidden = true;
+            }
+        }
+
         const gudang = bagian('gudang');
         gudang.replaceChildren(ikon('i-warehouse'), document.createTextNode(w.gudang || 'Belum ada gudang terdaftar'));
+        const kelengkapanEl = bagian('kelengkapan');
+        if (kelengkapanEl) {
+            if (w.kelengkapan_gudang && w.kelengkapan_gudang.total > 0) {
+                kelengkapanEl.replaceChildren(ikon('i-check'), document.createTextNode(w.kelengkapan_gudang.teks));
+                kelengkapanEl.hidden = false;
+            } else {
+                kelengkapanEl.replaceChildren();
+                kelengkapanEl.hidden = true;
+            }
+        }
 
         const jenisIkon = { masuk: 'i-arrow-in', keluar: 'i-arrow-out', rusak: 'i-alert' };
         const catatan = bagian('aktivitas');

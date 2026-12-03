@@ -82,7 +82,9 @@ class LayananPetaChoropleth
             ->get(['kode', 'nama', 'level', 'kode_induk', 'jumlah_penduduk', 'lat', 'lng', 'is_contoh']);
 
         $breadcrumbs = $this->bangunBreadcrumbs($level, $indukModel);
-        $daftarKomoditas = Komoditas::where('aktif', true)->orderBy('nama')->get(['id', 'nama', 'satuan']);
+        $daftarKomoditas = Komoditas::where('aktif', true)
+            ->orderBy('nama')
+            ->get(['id', 'nama', 'satuan', 'kebutuhan_per_kapita_harian']);
 
         if ($daftarWilayah->isEmpty()) {
             return [
@@ -129,7 +131,7 @@ class LayananPetaChoropleth
             $stokQuery = Stok::query()
                 ->whereIn('gudang_id', $semuaGudangIds)
                 ->when($komoditasId !== null, fn ($q) => $q->where('komoditas_id', $komoditasId))
-                ->with('komoditas:id,nama,satuan,aktif');
+                ->with('komoditas:id,nama,satuan,kebutuhan_per_kapita_harian,aktif');
 
             $semuaStok = $this->layananEstimasi
                 ->denganTotalPeriode($stokQuery, $acuan)
@@ -313,15 +315,13 @@ class LayananPetaChoropleth
             ->flatMap(fn (int $id) => $stokGrouped->get($id, collect()));
 
         $ringkasanKomoditas = [];
+        $rekapSatuan = [];
+        $teoretisKomoditas = [];
         $statusTerburuk = 'tanpa_data';
         $skorTerburuk = self::PRIORITAS_STATUS['tanpa_data'];
         $hariMinimum = null;
-        $totalStokKg = 0.0;
-        $adaKg = false;
-        $totalStokSemua = 0.0;
-        $totalStokFisik = 0.0;
-        $totalCadangan = 0.0;
         $terakhirDiperbarui = null;
+        $jumlahPenduduk = $wilayah->jumlah_penduduk !== null ? (int) $wilayah->jumlah_penduduk : null;
 
         foreach ($stokWilayah->groupBy('komoditas_id') as $group) {
             /** @var Stok $contoh */
@@ -341,24 +341,45 @@ class LayananPetaChoropleth
                     : min($hariMinimum, (float) $ringkas['hari']);
             }
 
-            if (mb_strtolower($contoh->komoditas->satuan, 'UTF-8') === 'kg') {
-                $totalStokKg += (float) $ringkas['stok_tersedia'];
-                $adaKg = true;
+            $satuanAsli = $contoh->komoditas->satuan;
+            $kunciSatuan = mb_strtolower(trim($satuanAsli), 'UTF-8');
+            if (! isset($rekapSatuan[$kunciSatuan])) {
+                $rekapSatuan[$kunciSatuan] = [
+                    'satuan' => $satuanAsli,
+                    'stok_tersedia' => 0.0,
+                    'stok_fisik' => 0.0,
+                    'cadangan_aktif' => 0.0,
+                    'penggunaan_harian' => 0.0,
+                ];
             }
-            $totalStokSemua += (float) $ringkas['stok_tersedia'];
-            $totalStokFisik += (float) $ringkas['stok_fisik'];
-            $totalCadangan += (float) $ringkas['cadangan_aktif'];
+
+            $rekapSatuan[$kunciSatuan]['stok_tersedia'] += (float) $ringkas['stok_tersedia'];
+            $rekapSatuan[$kunciSatuan]['stok_fisik'] += (float) $ringkas['stok_fisik'];
+            $rekapSatuan[$kunciSatuan]['cadangan_aktif'] += (float) $ringkas['cadangan_aktif'];
+            $rekapSatuan[$kunciSatuan]['penggunaan_harian'] += (float) $ringkas['pemakaian_harian'];
 
             $ringkasanKomoditas[] = [
                 'id' => (int) $contoh->komoditas_id,
                 'nama' => $contoh->komoditas->nama,
-                'satuan' => $contoh->komoditas->satuan,
+                'satuan' => $satuanAsli,
                 'jumlah' => round((float) $ringkas['stok_tersedia'], 2),
+                'stok_fisik' => round((float) $ringkas['stok_fisik'], 2),
+                'cadangan_aktif' => round((float) $ringkas['cadangan_aktif'], 2),
+                'penggunaan_harian' => round((float) $ringkas['pemakaian_harian'], 2),
+                'riwayat_hari' => (int) $ringkas['riwayat_hari'],
                 'hari' => $ringkas['hari'] === null
                     ? null
                     : (is_infinite($ringkas['hari']) ? null : round((float) $ringkas['hari'], 1)),
+                'perkiraan_habis' => $ringkas['perkiraan_habis'],
                 'status' => $status,
             ];
+
+            $teoretisKomoditas[] = $this->susunSkenarioTeoretisKomoditas(
+                komoditas: $contoh->komoditas,
+                stokTersedia: (float) $ringkas['stok_tersedia'],
+                jumlahPenduduk: $jumlahPenduduk,
+                ambang: $ambang,
+            );
 
             foreach ($group as $barisStok) {
                 if ($barisStok->diperbarui_pada && ($terakhirDiperbarui === null || $barisStok->diperbarui_pada->gt($terakhirDiperbarui))) {
@@ -367,8 +388,14 @@ class LayananPetaChoropleth
             }
         }
 
-        // Susun nama gudang utama / ringkasan gudang unik
+        // PSKE-75: hitung gudang lengkap (seluruh baris stok relevan punya riwayat pencatatan >= 30 hari).
         $jumlahGudang = count($gudangIds);
+        $jumlahGudangLengkap = $this->hitungJumlahGudangLengkap($gudangIds, $stokGrouped, $acuan);
+        $teksKelengkapan = $jumlahGudang > 0
+            ? "{$jumlahGudangLengkap} dari {$jumlahGudang} gudang lengkap"
+            : 'Belum ada gudang melayani';
+
+        // Susun nama gudang utama / ringkasan gudang unik
         if ($jumlahGudang === 0) {
             $labelGudang = 'Belum ada gudang melayani';
         } elseif ($level === 3 && isset($gudangUtamaKecamatan[$wilayah->kode])) {
@@ -411,7 +438,19 @@ class LayananPetaChoropleth
             ->values()
             ->all();
 
-        $totalStokTersedia = $adaKg ? $totalStokKg : $totalStokSemua;
+        // PSKE-74: rekap total dikelompokkan per satuan; satuan berbeda tidak dijumlahkan.
+        $rekapSatuanList = collect($rekapSatuan)
+            ->map(fn (array $item) => [
+                'satuan' => $item['satuan'],
+                'stok_tersedia' => round($item['stok_tersedia'], 2),
+                'stok_fisik' => round($item['stok_fisik'], 2),
+                'cadangan_aktif' => round($item['cadangan_aktif'], 2),
+                'penggunaan_harian' => round($item['penggunaan_harian'], 2),
+            ])
+            ->values()
+            ->all();
+
+        $rekapKg = $rekapSatuan['kg'] ?? null;
         $kotaKonteks = $level === 1 ? 'Provinsi' : $labelInduk;
 
         return [
@@ -421,21 +460,127 @@ class LayananPetaChoropleth
             'kode_induk' => $wilayah->kode_induk,
             'level' => (int) $wilayah->level,
             'kota' => $kotaKonteks,
+            'jumlah_penduduk' => $jumlahPenduduk,
             'lat' => $wilayah->lat !== null ? (float) $wilayah->lat : null,
             'lng' => $wilayah->lng !== null ? (float) $wilayah->lng : null,
             'status' => $statusTerburuk,
             'hari' => $hariMinimum !== null ? round($hariMinimum, 1) : null,
-            'stok_kg' => round($totalStokTersedia, 2),
-            'stok_fisik_kg' => round($totalStokFisik, 2),
-            'cadangan_kg' => round($totalCadangan, 2),
+            'stok_kg' => $rekapKg !== null ? round($rekapKg['stok_tersedia'], 2) : 0.0,
+            'stok_fisik_kg' => $rekapKg !== null ? round($rekapKg['stok_fisik'], 2) : 0.0,
+            'cadangan_kg' => $rekapKg !== null ? round($rekapKg['cadangan_aktif'], 2) : 0.0,
+            'rekap_satuan' => $rekapSatuanList,
             'jumlah_gudang' => $jumlahGudang,
+            'jumlah_gudang_lengkap' => $jumlahGudangLengkap,
+            'kelengkapan_gudang' => [
+                'lengkap' => $jumlahGudangLengkap,
+                'total' => $jumlahGudang,
+                'teks' => $teksKelengkapan,
+            ],
             'gudang' => $labelGudang,
             'jumlah_anak' => $jumlahAnak,
             'bisa_drill_down' => $level < 3 && $jumlahAnak > 0,
             'is_contoh' => (bool) $wilayah->is_contoh,
             'diperbarui' => $terakhirDiperbarui?->toIso8601String(),
             'komoditas' => $ringkasanKomoditas,
+            'skenario_teoretis' => [
+                'label' => 'Skenario kebutuhan teoretis',
+                'keterangan' => 'Dihitung dari jumlah penduduk × kebutuhan per kapita harian (terpisah dari realisasi penyaluran gudang).',
+                'jumlah_penduduk' => $jumlahPenduduk,
+                'komoditas' => $teoretisKomoditas,
+            ],
             'aktivitas' => $aktivitas,
+        ];
+    }
+
+    /**
+     * Hitung jumlah gudang unik yang seluruh baris stok aktifnya memiliki riwayat pencatatan >= 30 hari.
+     *
+     * @param  array<int, int>  $gudangIds
+     */
+    private function hitungJumlahGudangLengkap(array $gudangIds, \Illuminate\Support\Collection $stokGrouped, Carbon $acuan): int
+    {
+        $acuanAwalHari = $acuan->copy()->startOfDay();
+        $lengkap = 0;
+
+        foreach ($gudangIds as $gudangId) {
+            $stokGudang = $stokGrouped->get($gudangId, collect());
+            if ($stokGudang->isEmpty()) {
+                continue;
+            }
+
+            $semuaLengkap = $stokGudang->every(function (Stok $barisStok) use ($acuanAwalHari) {
+                $mulai = $barisStok->mulai_pencatatan_lengkap ?? $barisStok->penyaluran_pertama;
+                if (! $mulai) {
+                    return false;
+                }
+
+                $umur = (int) Carbon::parse($mulai)->startOfDay()->diffInDays($acuanAwalHari) + 1;
+
+                return $umur >= LayananEstimasiStok::MINIMUM_HARI_RIWAYAT;
+            });
+
+            if ($semuaLengkap) {
+                $lengkap++;
+            }
+        }
+
+        return $lengkap;
+    }
+
+    /**
+     * Susun baris skenario kebutuhan teoretis per komoditas tanpa mencampurkannya dengan penyaluran aktual.
+     *
+     * @return array<string, mixed>
+     */
+    private function susunSkenarioTeoretisKomoditas(
+        Komoditas $komoditas,
+        float $stokTersedia,
+        ?int $jumlahPenduduk,
+        AmbangStatus $ambang,
+    ): array {
+        $perKapita = $komoditas->kebutuhan_per_kapita_harian !== null
+            ? (float) $komoditas->kebutuhan_per_kapita_harian
+            : null;
+
+        $alasanKosong = null;
+        if ($jumlahPenduduk === null || $jumlahPenduduk <= 0) {
+            $alasanKosong = 'Jumlah penduduk wilayah belum tersedia.';
+        } elseif ($perKapita === null || $perKapita <= 0.0) {
+            $alasanKosong = 'Standar kebutuhan per kapita belum diatur.';
+        }
+
+        if ($alasanKosong !== null) {
+            return [
+                'id' => (int) $komoditas->id,
+                'nama' => $komoditas->nama,
+                'satuan' => $komoditas->satuan,
+                'kebutuhan_per_kapita_harian' => $perKapita !== null ? round($perKapita, 3) : null,
+                'kebutuhan_harian' => null,
+                'stok_tersedia' => round($stokTersedia, 2),
+                'hari' => null,
+                'status' => 'tanpa_data',
+                'tersedia' => false,
+                'pesan' => $alasanKosong,
+            ];
+        }
+
+        $kebutuhanHarian = $jumlahPenduduk * $perKapita;
+        $hariTeoretis = $this->layananEstimasi->hitungKetahanan($stokTersedia, $kebutuhanHarian);
+        $statusTeoretis = $stokTersedia <= 0.0
+            ? 'kritis'
+            : $this->normalisasiStatus($this->layananEstimasi->tentukanStatus($hariTeoretis, $ambang));
+
+        return [
+            'id' => (int) $komoditas->id,
+            'nama' => $komoditas->nama,
+            'satuan' => $komoditas->satuan,
+            'kebutuhan_per_kapita_harian' => round($perKapita, 3),
+            'kebutuhan_harian' => round($kebutuhanHarian, 2),
+            'stok_tersedia' => round($stokTersedia, 2),
+            'hari' => is_infinite($hariTeoretis) ? null : round($hariTeoretis, 1),
+            'status' => $statusTeoretis,
+            'tersedia' => true,
+            'pesan' => null,
         ];
     }
 

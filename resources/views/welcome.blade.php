@@ -147,14 +147,28 @@
                     <section class="detail-section" aria-labelledby="detail-komoditas">
                         <h3 id="detail-komoditas">Per komoditas</h3>
                         <table class="detail-table">
-                            <thead class="sr-only"><tr><th scope="col">Komoditas</th><th scope="col">Stok</th><th scope="col">Cukup untuk</th></tr></thead>
+                            <thead class="sr-only"><tr><th scope="col">Komoditas</th><th scope="col">Stok dan penggunaan harian</th><th scope="col">Cukup untuk</th></tr></thead>
                             <tbody data-detail="komoditas"></tbody>
                         </table>
+                    </section>
+
+                    <section class="detail-section detail-teoretis" id="detail-teoretis-section" aria-labelledby="detail-teoretis-judul" hidden>
+                        <div class="detail-teoretis-head">
+                            <h3 id="detail-teoretis-judul">Skenario kebutuhan teoretis</h3>
+                            <span class="badge badge-info">Teoretis</span>
+                        </div>
+                        <p class="detail-teoretis-note" data-detail="teoretis-note"></p>
+                        <table class="detail-table" id="detail-teoretis-table" hidden>
+                            <thead class="sr-only"><tr><th scope="col">Komoditas</th><th scope="col">Kebutuhan harian teoretis</th><th scope="col">Estimasi teoretis</th></tr></thead>
+                            <tbody data-detail="teoretis-komoditas"></tbody>
+                        </table>
+                        <p class="detail-kosong" data-detail="teoretis-kosong" hidden></p>
                     </section>
 
                     <section class="detail-section" aria-labelledby="detail-gudang">
                         <h3 id="detail-gudang">Gudang</h3>
                         <p class="detail-gudang" data-detail="gudang"></p>
+                        <p class="detail-kelengkapan" data-detail="kelengkapan" hidden></p>
                     </section>
 
                     <section class="detail-section" aria-labelledby="detail-mutasi">
