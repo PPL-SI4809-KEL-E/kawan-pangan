@@ -144,6 +144,30 @@ function teksRekapStok(w) {
     return `${angkaDesimal.format(Number(w.stok_kg) || 0)} kg`;
 }
 
+// Stok per satuan; data simulasi atau payload lama tanpa rekap_satuan dianggap kg.
+function daftarStokPerSatuan(w) {
+    if (Array.isArray(w.rekap_satuan) && w.rekap_satuan.length) {
+        return w.rekap_satuan.map((s) => ({
+            satuan: String(s.satuan ?? '').trim().toLocaleLowerCase('id'),
+            jumlah: Math.max(0, Number(s.stok_tersedia) || 0),
+        }));
+    }
+    return [{ satuan: 'kg', jumlah: Math.max(0, Number(w.stok_kg) || 0) }];
+}
+
+// Porsi stok (0–1) tiap wilayah terhadap stok terbesar di level yang sama, dibandingkan per satuan
+// supaya kg dan liter tidak pernah dijumlahkan. Wilayah dengan beberapa satuan memakai porsi terbesarnya.
+function buatSkalaStok(daftar) {
+    const maks = new Map();
+    daftar.forEach((w) => daftarStokPerSatuan(w).forEach(({ satuan, jumlah }) => {
+        maks.set(satuan, Math.max(maks.get(satuan) ?? 0, jumlah));
+    }));
+    return (w) => daftarStokPerSatuan(w).reduce((porsi, { satuan, jumlah }) => {
+        const batas = maks.get(satuan) ?? 0;
+        return batas > 0 ? Math.max(porsi, jumlah / batas) : porsi;
+    }, 0);
+}
+
 function statusDariHari(hari) {
     if (hari === null || hari === undefined || !Number.isFinite(Number(hari))) return 'netral';
     return hari < AMBANG.kritis ? 'kritis' : hari > AMBANG.aman ? 'aman' : 'waspada';
@@ -444,10 +468,10 @@ async function mulai() {
         // Fallback titik koordinat bagi wilayah yang belum terpetakan di berkas GeoJSON
         const tanpaPolygon = data.filter((w) => !matchedIds.has(w.id) && Number.isFinite(w.lat) && Number.isFinite(w.lng));
         if (tanpaPolygon.length) {
-            const maksStok = Math.max(...data.map((w) => w.stok_kg), 1);
+            const porsiStok = buatSkalaStok(data);
             tanpaPolygon.forEach((w) => {
                 const lapis = Leaflet.circleMarker([w.lat, w.lng], {
-                    radius: 7 + Math.sqrt(w.stok_kg / maksStok) * 9,
+                    radius: 7 + Math.sqrt(porsiStok(w)) * 9,
                     color: '#FFFFFF',
                     weight: 2,
                     fillColor: WARNA[w.status],
@@ -676,7 +700,7 @@ async function mulai() {
             if (skenario) {
                 teoretisSection.hidden = false;
                 const infoPenduduk = skenario.jumlah_penduduk
-                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian (terpisah dari realisasi gudang).`
+                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian. Hitungan ini mengandaikan seluruh penduduk hanya mengandalkan stok gudang yang tercatat, jadi bukan status stok wilayah.`
                     : (skenario.keterangan || 'Dihitung dari jumlah penduduk × kebutuhan per kapita harian.');
                 teoretisNote.textContent = infoPenduduk;
 
@@ -692,8 +716,8 @@ async function mulai() {
                             tr.append(el('td', '', t.nama), tdInfo);
                             return tr;
                         }
+                        // Angka teoretis sengaja tanpa warna Kritis/Waspada/Aman: ini skenario, bukan status stok.
                         const hariT = t.hari === null || t.hari === undefined ? null : Number(t.hari);
-                        const statusT = STATUS_VALID.includes(t.status) ? t.status : statusDariHari(hariT);
                         const teksT = teksHari(hariT);
                         const tdKebutuhan = el('td');
                         tdKebutuhan.append(document.createTextNode(`${angkaDesimal.format(Number(t.kebutuhan_harian) || 0)} ${t.satuan}/hari`));
@@ -701,7 +725,7 @@ async function mulai() {
                         tr.append(
                             el('td', '', t.nama),
                             tdKebutuhan,
-                            el('td', `is-${statusT}`, teksEstimasiT),
+                            el('td', 'is-netral', teksEstimasiT),
                         );
                         return tr;
                     }));
@@ -720,10 +744,15 @@ async function mulai() {
         gudang.replaceChildren(ikon('i-warehouse'), document.createTextNode(w.gudang || 'Belum ada gudang terdaftar'));
         const kelengkapanEl = bagian('kelengkapan');
         if (kelengkapanEl) {
-            if (w.kelengkapan_gudang && w.kelengkapan_gudang.total > 0) {
-                kelengkapanEl.replaceChildren(ikon('i-check'), document.createTextNode(w.kelengkapan_gudang.teks));
+            const kelengkapan = w.kelengkapan_gudang;
+            if (kelengkapan && kelengkapan.total > 0) {
+                // Centang hanya bila semua gudang sudah punya riwayat lengkap; selebihnya ikon jam yang netral.
+                const semuaLengkap = Number(kelengkapan.lengkap) >= Number(kelengkapan.total);
+                kelengkapanEl.classList.toggle('is-sebagian', !semuaLengkap);
+                kelengkapanEl.replaceChildren(ikon(semuaLengkap ? 'i-check' : 'i-clock'), document.createTextNode(kelengkapan.teks));
                 kelengkapanEl.hidden = false;
             } else {
+                kelengkapanEl.classList.remove('is-sebagian');
                 kelengkapanEl.replaceChildren();
                 kelengkapanEl.hidden = true;
             }
