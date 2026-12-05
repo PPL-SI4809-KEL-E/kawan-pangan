@@ -32,6 +32,31 @@ class Laporan extends Model
         self::STATUS_SELESAI => ['label' => 'Selesai', 'badge' => 'badge-aman'],
     ];
 
+    /**
+     * PSKE-120 · Pilihan jenis laporan di form ubah.
+     * Samakan dengan form buat laporan (PSKE-94) bila nilainya berubah.
+     *
+     * @var array<string, string>
+     */
+    public const PILIHAN_JENIS = [
+        'KEKURANGAN_STOK' => 'Kekurangan stok',
+        'BENCANA' => 'Bencana',
+        'RAWAN_PANGAN' => 'Rawan pangan',
+    ];
+
+    /**
+     * PSKE-120 · Pilihan urgensi laporan di form ubah.
+     * Samakan dengan form buat laporan (PSKE-94) bila nilainya berubah.
+     *
+     * @var array<string, string>
+     */
+    public const PILIHAN_URGENSI = [
+        'RENDAH' => 'Rendah',
+        'SEDANG' => 'Sedang',
+        'TINGGI' => 'Tinggi',
+        'DARURAT' => 'Darurat',
+    ];
+
     protected $table = 'laporan';
 
     protected $fillable = [
@@ -84,6 +109,15 @@ class Laporan extends Model
     public function lampiran(): HasMany
     {
         return $this->hasMany(LampiranLaporan::class, 'laporan_id');
+    }
+
+    /**
+     * PSKE-120 · Laporan hanya boleh diubah atau dihapus selama masih DRAF.
+     * Status kosong dianggap DRAF karena itu nilai default kolomnya.
+     */
+    public function masihDraf(): bool
+    {
+        return ($this->status ?? self::STATUS_DRAF) === self::STATUS_DRAF;
     }
 
     public function labelStatus(): string

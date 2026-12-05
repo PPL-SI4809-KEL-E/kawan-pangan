@@ -58,6 +58,9 @@
                     <td>
                         <div class="cluster">
                             <a class="btn btn-ghost btn-sm" href="{{ route('panel.wilayah.laporan.show', $baris) }}">Lihat</a>
+                            @can('update', $baris)
+                                <a class="btn btn-ghost btn-sm" href="{{ route('panel.wilayah.laporan.edit', $baris) }}">Ubah</a>
+                            @endcan
                         </div>
                     </td>
                 </tr>

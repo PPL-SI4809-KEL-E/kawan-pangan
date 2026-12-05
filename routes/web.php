@@ -72,6 +72,11 @@ Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/lapora
     Route::get('/{laporan}/lampiran/{lampiran}', [LaporanSayaController::class, 'unduhLampiran'])
         ->whereNumber(['laporan', 'lampiran'])
         ->name('lampiran');
+
+    // PSKE-120 · Ubah dan hapus laporan, hanya selama status DRAF
+    Route::get('/{laporan}/ubah', [LaporanSayaController::class, 'edit'])->whereNumber('laporan')->name('edit');
+    Route::put('/{laporan}', [LaporanSayaController::class, 'update'])->whereNumber('laporan')->name('update');
+    Route::delete('/{laporan}', [LaporanSayaController::class, 'destroy'])->whereNumber('laporan')->name('destroy');
 });
 
 Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group(function () {

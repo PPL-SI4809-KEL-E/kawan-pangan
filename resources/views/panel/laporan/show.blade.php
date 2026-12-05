@@ -28,8 +28,17 @@
     </div>
     <div class="page-actions">
         <span class="badge {{ $laporan->badgeStatus() }}">{{ $laporan->labelStatus() }}</span>
+        @can('update', $laporan)
+            <a class="btn btn-secondary" href="{{ route('panel.wilayah.laporan.edit', $laporan) }}">Ubah laporan</a>
+        @endcan
     </div>
 </div>
+
+@cannot('update', $laporan)
+    @if (! $laporan->masihDraf())
+        <p class="alert alert-info" role="note">Laporan sudah {{ strtolower($laporan->labelStatus()) }}, jadi tidak bisa diubah atau dihapus lagi.</p>
+    @endif
+@endcannot
 
 @if ($laporan->status === \App\Models\Laporan::STATUS_DITOLAK && filled($laporan->alasan_penolakan))
     <div class="alert alert-error" role="note">
@@ -116,4 +125,20 @@
         </ul>
     @endif
 </section>
+
+@can('delete', $laporan)
+    <section class="card" aria-labelledby="judul-hapus">
+        <h2 class="card-title" id="judul-hapus">Hapus laporan</h2>
+        <p class="card-lead">Laporan Draf beserta item dan lampirannya akan dihapus permanen dan tidak bisa dikembalikan.</p>
+        <details>
+            <summary class="btn btn-secondary">Hapus laporan ini</summary>
+            <form method="post" action="{{ route('panel.wilayah.laporan.destroy', $laporan) }}" class="cluster">
+                @csrf
+                @method('DELETE')
+                <span>Yakin hapus laporan {{ $laporan->kode_laporan }}?</span>
+                <button class="btn btn-danger" type="submit">Ya, hapus permanen</button>
+            </form>
+        </details>
+    </section>
+@endcan
 @endsection

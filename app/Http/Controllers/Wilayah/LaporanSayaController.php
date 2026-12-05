@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Wilayah;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Wilayah\UbahLaporanRequest;
+use App\Models\Komoditas;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -18,6 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * PSKE-119 · Layar M-08: daftar dan pantau status laporan.
  * PSKE-121 · Layar M-09: detail laporan, lampiran privat, dan riwayat status.
+ * PSKE-120 · Ubah dan hapus laporan, hanya selama status masih DRAF.
  */
 class LaporanSayaController extends Controller
 {
@@ -96,6 +101,158 @@ class LaporanSayaController extends Controller
         abort_unless($disk->exists($lampiran->path_file), 404, 'Berkas lampiran tidak ditemukan di server.');
 
         return $disk->download($lampiran->path_file, $lampiran->namaBerkas());
+    }
+
+    /**
+     * PSKE-120 · Form ubah laporan DRAF.
+     */
+    public function edit(Laporan $laporan): View|RedirectResponse
+    {
+        if ($tolak = $this->tolakJikaBukanDraf($laporan, 'diubah')) {
+            return $tolak;
+        }
+
+        $laporan->load(['wilayah:kode,nama', 'detail' => fn ($q) => $q->orderBy('id')]);
+
+        // Baris item: isi lama (atau input lama setelah gagal validasi) + 2 baris kosong cadangan.
+        $baris = old('detail', $laporan->detail->map(fn ($item) => [
+            'komoditas_id' => $item->komoditas_id,
+            'jumlah_dibutuhkan' => $this->angkaForm($item->jumlah_dibutuhkan),
+            'stok_dilaporkan' => $this->angkaForm($item->stok_dilaporkan),
+        ])->all());
+        $baris = array_slice(array_merge(array_values($baris), array_fill(0, 2, [])), 0, UbahLaporanRequest::MAKS_ITEM);
+
+        return view('panel.laporan.edit', [
+            'laporan' => $laporan,
+            'barisItem' => $baris,
+            'pilihanKomoditas' => Komoditas::orderBy('nama')->get(['id', 'nama', 'satuan']),
+        ]);
+    }
+
+    /**
+     * PSKE-120 · Simpan perubahan laporan DRAF beserta item komoditasnya.
+     */
+    public function update(UbahLaporanRequest $request, Laporan $laporan): RedirectResponse
+    {
+        if ($tolak = $this->tolakJikaBukanDraf($laporan, 'diubah')) {
+            return $tolak;
+        }
+
+        $data = $request->validated();
+
+        $tersimpan = DB::transaction(function () use ($laporan, $data) {
+            // Cek ulang dengan kunci baris: laporan bisa saja diajukan di tab lain.
+            $terkunci = Laporan::whereKey($laporan->id)->lockForUpdate()->first();
+            if (! $terkunci || ! $terkunci->masihDraf()) {
+                return false;
+            }
+
+            $terkunci->update([
+                'jenis' => $data['jenis'],
+                'urgensi' => $data['urgensi'],
+                'deskripsi' => $data['deskripsi'] ?? null,
+            ]);
+
+            $komoditasBaru = array_map('intval', array_column($data['detail'], 'komoditas_id'));
+            $terkunci->detail()->whereNotIn('komoditas_id', $komoditasBaru)->delete();
+
+            foreach ($data['detail'] as $item) {
+                $terkunci->detail()->updateOrCreate(
+                    ['komoditas_id' => (int) $item['komoditas_id']],
+                    [
+                        'jumlah_dibutuhkan' => $item['jumlah_dibutuhkan'],
+                        'stok_dilaporkan' => $item['stok_dilaporkan'] ?? null,
+                    ],
+                );
+            }
+
+            return true;
+        });
+
+        if (! $tersimpan) {
+            return $this->kembaliKeDetail($laporan, 'diubah');
+        }
+
+        return redirect()
+            ->route('panel.wilayah.laporan.show', $laporan)
+            ->with('sukses', "Laporan {$laporan->kode_laporan} berhasil diperbarui.");
+    }
+
+    /**
+     * PSKE-120 · Hapus laporan DRAF beserta item dan berkas lampirannya.
+     */
+    public function destroy(Laporan $laporan): RedirectResponse
+    {
+        if ($tolak = $this->tolakJikaBukanDraf($laporan, 'dihapus')) {
+            return $tolak;
+        }
+
+        $pathLampiran = DB::transaction(function () use ($laporan) {
+            $terkunci = Laporan::whereKey($laporan->id)->lockForUpdate()->first();
+            if (! $terkunci || ! $terkunci->masihDraf()) {
+                return null;
+            }
+
+            $path = $terkunci->lampiran()->pluck('path_file')->all();
+            // detail_laporan dan lampiran_laporan ikut terhapus lewat cascadeOnDelete.
+            $terkunci->delete();
+
+            return $path;
+        });
+
+        if ($pathLampiran === null) {
+            return $this->kembaliKeDetail($laporan, 'dihapus');
+        }
+
+        // Berkas dihapus setelah transaksi berhasil, supaya tidak ada berkas hilang
+        // untuk laporan yang ternyata batal dihapus.
+        if ($pathLampiran !== []) {
+            Storage::disk(LampiranLaporan::DISK)->delete($pathLampiran);
+        }
+
+        return redirect()
+            ->route('panel.wilayah.laporan.index')
+            ->with('sukses', "Laporan {$laporan->kode_laporan} berhasil dihapus.");
+    }
+
+    /**
+     * Cek hak akses ubah/hapus. Laporan wilayah lain tetap 403, sedangkan laporan
+     * yang sudah DIAJUKAN atau diproses dikembalikan ke detail dengan pesan yang jelas.
+     */
+    private function tolakJikaBukanDraf(Laporan $laporan, string $aksi): ?RedirectResponse
+    {
+        Gate::authorize('view', $laporan);
+
+        if (! $laporan->masihDraf()) {
+            return $this->kembaliKeDetail($laporan, $aksi);
+        }
+
+        Gate::authorize($aksi === 'dihapus' ? 'delete' : 'update', $laporan);
+
+        return null;
+    }
+
+    private function kembaliKeDetail(Laporan $laporan, string $aksi): RedirectResponse
+    {
+        $status = $laporan->fresh()?->labelStatus() ?? $laporan->labelStatus();
+
+        return redirect()
+            ->route('panel.wilayah.laporan.show', $laporan)
+            ->withErrors(['laporan' => "Laporan berstatus {$status} tidak bisa {$aksi}. Hanya laporan Draf yang bisa {$aksi}."]);
+    }
+
+    /**
+     * Tampilkan angka desimal tanpa nol berlebih di input form (250.500 menjadi 250.5).
+     */
+    private function angkaForm(mixed $nilai): ?string
+    {
+        if ($nilai === null) {
+            return null;
+        }
+
+        $teks = number_format((float) $nilai, 3, '.', '');
+
+        return rtrim(rtrim($teks, '0'), '.');
     }
 
     /**
