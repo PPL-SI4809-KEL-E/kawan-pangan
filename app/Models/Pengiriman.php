@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Pengiriman extends Model
 {
@@ -83,6 +84,40 @@ class Pengiriman extends Model
     public function petugas(): BelongsTo
     {
         return $this->belongsTo(User::class, 'petugas_id');
+    }
+
+    public function detail(): HasMany
+    {
+        return $this->hasMany(DetailPengiriman::class, 'pengiriman_id');
+    }
+
+    public function checkpoints(): HasMany
+    {
+        return $this->hasMany(Checkpoint::class, 'pengiriman_id')
+            ->orderByDesc('waktu')
+            ->orderByDesc('id');
+    }
+
+    public function cadangan(): HasMany
+    {
+        return $this->hasMany(Cadangan::class, 'pengiriman_id');
+    }
+
+    /**
+     * Label dan kelas badge v3 untuk status pengiriman.
+     *
+     * @return array{label: string, kelas: string}
+     */
+    public function infoStatus(): array
+    {
+        return match ($this->status) {
+            self::STATUS_DISETUJUI => ['label' => 'Siap berangkat', 'kelas' => 'badge-info'],
+            self::STATUS_DIKIRIM => ['label' => 'Dalam perjalanan', 'kelas' => 'badge-waspada'],
+            self::STATUS_TIBA => ['label' => 'Tiba di tujuan', 'kelas' => 'badge-aman'],
+            self::STATUS_SELESAI => ['label' => 'Selesai diterima', 'kelas' => 'badge-aman'],
+            self::STATUS_DIBATALKAN => ['label' => 'Dibatalkan', 'kelas' => 'badge-kritis'],
+            default => ['label' => 'Direncanakan', 'kelas' => 'badge-netral'],
+        };
     }
 
     /**
