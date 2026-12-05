@@ -66,6 +66,12 @@ Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->nam
 Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/laporan')->name('panel.wilayah.laporan.')->group(function () {
     // PSKE-119 · Layar M-08 daftar dan pantau status laporan
     Route::get('/', [LaporanSayaController::class, 'index'])->name('index');
+
+    // PSKE-121 · Layar M-09 detail laporan dan unduh lampiran privat
+    Route::get('/{laporan}', [LaporanSayaController::class, 'show'])->whereNumber('laporan')->name('show');
+    Route::get('/{laporan}/lampiran/{lampiran}', [LaporanSayaController::class, 'unduhLampiran'])
+        ->whereNumber(['laporan', 'lampiran'])
+        ->name('lampiran');
 });
 
 Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group(function () {

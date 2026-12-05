@@ -42,6 +42,7 @@
                 <th scope="col" class="num">Item</th>
                 <th scope="col">Dibuat</th>
                 <th scope="col">Status</th>
+                <th scope="col"><span class="sr-only">Aksi</span></th>
             </tr>
         </thead>
         <tbody>
@@ -54,10 +55,15 @@
                     <td class="num">{{ $baris->detail_count }}</td>
                     <td class="text-muted">{{ ($baris->dibuat_pada ?? $baris->created_at)?->translatedFormat('d M Y H:i') ?? '–' }}</td>
                     <td><span class="badge {{ $baris->badgeStatus() }}">{{ $baris->labelStatus() }}</span></td>
+                    <td>
+                        <div class="cluster">
+                            <a class="btn btn-ghost btn-sm" href="{{ route('panel.wilayah.laporan.show', $baris) }}">Lihat</a>
+                        </div>
+                    </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7">
+                    <td colspan="8">
                         @if (trim((string) auth()->user()->kode_wilayah) === '')
                             Akun Anda belum ditugaskan ke wilayah. Hubungi Superadmin.
                         @elseif ($statusAktif)
