@@ -231,4 +231,32 @@ class LaporanPolicyTest extends TestCase
         $this->assertFalse($this->policy->view($user, $laporan));
         $this->assertFalse($this->policy->verifikasi($user, $laporan));
     }
+
+    // ── PSKE-120: ubah dan hapus hanya saat DRAF ──────────────────
+
+    #[Test]
+    public function kepala_wilayah_boleh_mengubah_dan_menghapus_laporan_draf(): void
+    {
+        $user = new User(['role' => Role::KepalaWilayah->value, 'kode_wilayah' => '32.04']);
+        $laporan = $this->buatLaporan('32.04.12');
+        $laporan->forceFill(['status' => Laporan::STATUS_DRAF]);
+
+        $this->assertTrue($this->policy->update($user, $laporan));
+        $this->assertTrue($this->policy->delete($user, $laporan));
+    }
+
+    #[Test]
+    public function kepala_wilayah_tidak_boleh_mengubah_atau_menghapus_laporan_setelah_diajukan(): void
+    {
+        $user = new User(['role' => Role::KepalaWilayah->value, 'kode_wilayah' => '32.04']);
+
+        foreach ([Laporan::STATUS_DIAJUKAN, Laporan::STATUS_DIVERIFIKASI, Laporan::STATUS_DITOLAK, Laporan::STATUS_SELESAI] as $status) {
+            $laporan = $this->buatLaporan('32.04.12');
+            $laporan->forceFill(['status' => $status]);
+
+            $this->assertFalse($this->policy->update($user, $laporan), "update {$status}");
+            $this->assertFalse($this->policy->delete($user, $laporan), "delete {$status}");
+            $this->assertTrue($this->policy->view($user, $laporan), "view {$status}");
+        }
+    }
 }
