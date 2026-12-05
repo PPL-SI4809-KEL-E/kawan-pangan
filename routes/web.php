@@ -1,10 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\AmbangStatusController;
 use App\Http\Controllers\Admin\GudangController;
 use App\Http\Controllers\Admin\InstansiController;
 use App\Http\Controllers\Admin\KomoditasController;
-use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\WilayahController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OpsiRegistrasiController;
@@ -14,6 +14,7 @@ use App\Http\Controllers\DaftarStokController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PetaChoroplethController;
+use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +60,12 @@ Route::middleware(['auth', 'role:SUPERADMIN'])->prefix('admin')->name('admin.')-
 
 Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->name('panel.wilayah')->group(function () {
     Route::get('/', [PanelController::class, 'wilayah']);
+});
+
+// PBI-19 · Ubah, hapus, dan pantau laporan kebutuhan milik wilayah (PSKE-108)
+Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/laporan')->name('panel.wilayah.laporan.')->group(function () {
+    // PSKE-119 · Layar M-08 daftar dan pantau status laporan
+    Route::get('/', [LaporanSayaController::class, 'index'])->name('index');
 });
 
 Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group(function () {
