@@ -1,4 +1,4 @@
-{{-- PBI-04 · Panel Kepala Wilayah (PSKE-16, PSKE-31). Tampilan v2: PSKE-92 --}}
+{{-- PBI-04 · Panel Kepala Wilayah (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, pembaruan Sprint 3: PSKE-140 --}}
 @extends('layouts.panel')
 
 @section('title', 'Panel Kepala Wilayah')
@@ -10,7 +10,7 @@
             <p class="eyebrow">Panel Kepala Wilayah</p>
             <h1>Selamat datang, {{ auth()->user()->name }}</h1>
         </div>
-        <p>Pantau ketersediaan pangan di wilayah Anda dan ajukan laporan kebutuhan bila stok mulai menipis.</p>
+        <p>Pantau ketersediaan pangan di wilayah Anda dan kelola laporan kebutuhan bila stok mulai menipis.</p>
         <div class="welcome-facts">
             <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-pin"/></svg>Wilayah penugasan <strong class="mono">{{ auth()->user()->kode_wilayah ?? 'Belum ditentukan' }}</strong></span>
         </div>
@@ -19,7 +19,7 @@
     <section>
         <div class="section-head">
             <h2>Fitur wilayah</h2>
-            <p>Fitur di bawah sedang dikembangkan dan akan aktif sesuai jadwal sprint.</p>
+            <p>Pantau ketersediaan stok wilayah dan kelola laporan kebutuhan pangan.</p>
         </div>
         <div class="tile-grid">
             <a class="tile" href="{{ url('/') }}">
@@ -28,12 +28,12 @@
                 <p>Lihat status stok per kecamatan di peta publik.</p>
                 <span class="tile-foot">Buka peta <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></span>
             </a>
-            <div class="tile is-soon" aria-disabled="true">
+            <a class="tile" href="{{ route('panel.wilayah.laporan.index') }}">
                 <span class="tile-icon"><svg class="icon"><use href="#i-file"/></svg></span>
                 <h3 class="tile-title">Laporan kebutuhan pangan</h3>
-                <p>Ajukan laporan kekurangan atau kebutuhan pangan untuk wilayah Anda.</p>
-                <span class="tile-foot"><span class="badge badge-netral">Sprint 3 · PBI-18</span></span>
-            </div>
+                <p>Pantau status, ubah draf, dan lihat rincian laporan kebutuhan untuk wilayah Anda.</p>
+                <span class="tile-foot">Buka daftar laporan <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></span>
+            </a>
             <div class="tile is-soon" aria-disabled="true">
                 <span class="tile-icon"><svg class="icon"><use href="#i-inbox"/></svg></span>
                 <h3 class="tile-title">Penerimaan bantuan</h3>

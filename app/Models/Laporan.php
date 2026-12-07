@@ -130,6 +130,18 @@ class Laporan extends Model
         return self::TAMPILAN_STATUS[$this->status]['badge'] ?? 'badge-netral';
     }
 
+    public function labelJenis(): string
+    {
+        return self::PILIHAN_JENIS[$this->jenis]
+            ?? ucfirst(strtolower(str_replace('_', ' ', (string) $this->jenis)));
+    }
+
+    public function labelUrgensi(): string
+    {
+        return self::PILIHAN_URGENSI[$this->urgensi]
+            ?? ucfirst(strtolower(str_replace('_', ' ', (string) $this->urgensi)));
+    }
+
     /**
      * Filter laporan sesuai cakupan wilayah pengguna (hierarki prefix).
      */

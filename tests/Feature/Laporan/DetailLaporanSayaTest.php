@@ -48,6 +48,9 @@ class DetailLaporanSayaTest extends TestCase
             ->assertOk()
             ->assertSee('Laporan LPR-DETAIL')
             ->assertSee('Dayeuhkolot')
+            ->assertSee('Kekurangan stok')
+            ->assertSee('Tinggi')
+            ->assertDontSee('KEKURANGAN_STOK')
             ->assertSee('Stok beras warga menipis.')
             ->assertSeeInOrder(['Beras Medium', 'kg', '250,5', '40'])
             ->assertSee('<span class="badge badge-netral">Draf</span>', false);
