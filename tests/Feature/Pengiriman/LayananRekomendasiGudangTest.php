@@ -2,12 +2,20 @@
 
 namespace Tests\Feature\Pengiriman;
 
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Pengiriman;
+use App\Models\Stok;
+use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananRekomendasiGudang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class LayananRekomendasiGudangTest extends TestCase
@@ -193,5 +201,204 @@ class LayananRekomendasiGudangTest extends TestCase
             [$gudangAktifInstansiUtama->id, $gudangInstansiLain->id],
             $kandidatSemuaInstansi->pluck('gudang_id')->all(),
         );
+    }
+
+    public function test_normalisasi_kebutuhan_menggabungkan_duplikat_dan_menolak_input_tidak_valid(): void
+    {
+        $dariDaftar = $this->layanan->normalisasiKebutuhan([
+            ['komoditas_id' => 1, 'jumlah' => '100.25'],
+            ['komoditas_id' => 2, 'jumlah_dibutuhkan' => 50],
+            ['komoditas_id' => 1, 'jumlah_dikirim' => '19.750'],
+        ]);
+
+        $this->assertSame([
+            1 => '120.000',
+            2 => '50.000',
+        ], $dariDaftar);
+
+        $dariPeta = $this->layanan->normalisasiKebutuhan([
+            3 => 12.5,
+            4 => '7.125',
+        ]);
+
+        $this->assertSame([
+            3 => '12.500',
+            4 => '7.125',
+        ], $dariPeta);
+
+        try {
+            $this->layanan->normalisasiKebutuhan([
+                ['komoditas_id' => 1, 'jumlah' => 0],
+            ]);
+            $this->fail('Seharusnya menolak kebutuhan berjumlah nol.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('kebutuhan', $e->errors());
+        }
+
+        try {
+            $this->layanan->normalisasiKebutuhan([
+                ['komoditas_id' => 1, 'jumlah' => -5],
+            ]);
+            $this->fail('Seharusnya menolak kebutuhan bernilai negatif.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('kebutuhan', $e->errors());
+        }
+    }
+
+    public function test_evaluasi_ketersediaan_stok_gudang_memperhitungkan_cadangan_aktif_dan_kekurangan(): void
+    {
+        $gudang = Gudang::create([
+            'nama' => 'Gudang Evaluasi Stok',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Evaluasi No. 1',
+            'latitude' => -6.9800,
+            'longitude' => 107.6200,
+            'aktif' => true,
+        ]);
+
+        $beras = Komoditas::create([
+            'nama' => 'Beras Medium',
+            'satuan' => 'kg',
+        ]);
+
+        $minyak = Komoditas::create([
+            'nama' => 'Minyak Goreng',
+            'satuan' => 'liter',
+        ]);
+
+        $stokBeras = Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '300.000',
+            'is_contoh' => false,
+        ]);
+
+        $petugas = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansiUtama->id,
+        ]);
+
+        $pengirimanAktif = Pengiriman::create([
+            'no_resi' => 'RESI-UJI-001',
+            'gudang_asal_id' => $gudang->id,
+            'kode_wilayah_tujuan' => $this->kecamatan->kode,
+            'petugas_id' => $petugas->id,
+            'status' => Pengiriman::STATUS_DISETUJUI,
+            'is_contoh' => false,
+        ]);
+
+        $pengirimanLain = Pengiriman::create([
+            'no_resi' => 'RESI-UJI-002',
+            'gudang_asal_id' => $gudang->id,
+            'kode_wilayah_tujuan' => $this->kecamatan->kode,
+            'petugas_id' => $petugas->id,
+            'status' => Pengiriman::STATUS_DIBATALKAN,
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanAktif->id,
+            'jumlah' => '120.500',
+            'status' => Cadangan::STATUS_AKTIF,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanLain->id,
+            'jumlah' => '50.000',
+            'status' => Cadangan::STATUS_BATAL,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanLain->id,
+            'jumlah' => '25.000',
+            'status' => Cadangan::STATUS_SELESAI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $hasil = $this->layanan->evaluasiKetersediaanStokGudang($gudang, [
+            ['komoditas_id' => $beras->id, 'jumlah' => '200.000'],
+            ['komoditas_id' => $minyak->id, 'jumlah' => '40.000'],
+        ]);
+
+        $this->assertFalse($hasil['memenuhi_semua']);
+        $this->assertSame(0, $hasil['jumlah_item_terpenuhi']);
+        $this->assertSame(2, $hasil['total_item']);
+        $this->assertSame('240.000', $hasil['total_dibutuhkan']);
+        $this->assertSame('179.500', $hasil['total_terpenuhi']);
+        $this->assertSame('60.500', $hasil['total_kekurangan']);
+        $this->assertSame('179.500', $hasil['total_stok_tersedia']);
+
+        $this->assertSame($beras->id, $hasil['rincian_komoditas'][0]['komoditas_id']);
+        $this->assertSame('300.000', $hasil['rincian_komoditas'][0]['stok_fisik']);
+        $this->assertSame('120.500', $hasil['rincian_komoditas'][0]['cadangan_aktif']);
+        $this->assertSame('179.500', $hasil['rincian_komoditas'][0]['stok_tersedia']);
+        $this->assertSame('20.500', $hasil['rincian_komoditas'][0]['kekurangan']);
+        $this->assertFalse($hasil['rincian_komoditas'][0]['mencukupi']);
+
+        $this->assertSame($minyak->id, $hasil['rincian_komoditas'][1]['komoditas_id']);
+        $this->assertSame('0.000', $hasil['rincian_komoditas'][1]['stok_tersedia']);
+        $this->assertSame('40.000', $hasil['rincian_komoditas'][1]['kekurangan']);
+        $this->assertFalse($hasil['rincian_komoditas'][1]['mencukupi']);
+
+        $hasilKecualikan = $this->layanan->evaluasiKetersediaanStokGudang(
+            $gudang,
+            [$beras->id => '200.000'],
+            $pengirimanAktif->id,
+        );
+
+        $this->assertTrue($hasilKecualikan['memenuhi_semua']);
+        $this->assertSame('0.000', $hasilKecualikan['rincian_komoditas'][0]['cadangan_aktif']);
+        $this->assertSame('300.000', $hasilKecualikan['rincian_komoditas'][0]['stok_tersedia']);
+        $this->assertSame('0.000', $hasilKecualikan['total_kekurangan']);
+    }
+
+    public function test_evaluasi_ketersediaan_stok_gudang_memenuhi_semua_item_dan_daftar_kosong(): void
+    {
+        $gudang = Gudang::create([
+            'nama' => 'Gudang Stok Lengkap',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Lengkap No. 5',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $beras = Komoditas::create([
+            'nama' => 'Beras Premium',
+            'satuan' => 'kg',
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '150.000',
+            'is_contoh' => false,
+        ]);
+
+        $hasilPenuh = $this->layanan->evaluasiKetersediaanStokGudang($gudang, [
+            $beras->id => '150.000',
+        ]);
+
+        $this->assertTrue($hasilPenuh['memenuhi_semua']);
+        $this->assertSame(1, $hasilPenuh['jumlah_item_terpenuhi']);
+        $this->assertSame('150.000', $hasilPenuh['total_terpenuhi']);
+        $this->assertSame('0.000', $hasilPenuh['total_kekurangan']);
+
+        $hasilKosong = $this->layanan->evaluasiKetersediaanStokGudang($gudang, []);
+
+        $this->assertTrue($hasilKosong['memenuhi_semua']);
+        $this->assertSame(0, $hasilKosong['total_item']);
+        $this->assertSame([], $hasilKosong['rincian_komoditas']);
     }
 }

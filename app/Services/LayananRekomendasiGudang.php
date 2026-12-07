@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Models\Cadangan;
 use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
+use App\Models\Stok;
 use App\Models\Wilayah;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class LayananRekomendasiGudang
 {
@@ -101,6 +104,177 @@ class LayananRekomendasiGudang
             });
     }
 
+    /**
+     * Normalisasi daftar kebutuhan komoditas menjadi peta [komoditas_id => jumlah_3_desimal].
+     * Mendukung format daftar item [['komoditas_id' => 1, 'jumlah' => 10]] maupun peta [1 => 10].
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return array<int, string>
+     */
+    public function normalisasiKebutuhan(array $daftarKebutuhan): array
+    {
+        $hasil = [];
+
+        foreach ($daftarKebutuhan as $kunci => $nilai) {
+            if (is_array($nilai)) {
+                $komoditasIdRaw = $nilai['komoditas_id'] ?? null;
+                $jumlahRaw = $nilai['jumlah'] ?? $nilai['jumlah_dibutuhkan'] ?? $nilai['jumlah_dikirim'] ?? null;
+            } else {
+                $komoditasIdRaw = $kunci;
+                $jumlahRaw = $nilai;
+            }
+
+            if (is_bool($komoditasIdRaw) || ! is_numeric($komoditasIdRaw) || (int) $komoditasIdRaw <= 0 || (string) (int) $komoditasIdRaw !== trim((string) $komoditasIdRaw)) {
+                throw ValidationException::withMessages([
+                    'kebutuhan' => ['ID komoditas kebutuhan harus berupa bilangan bulat positif.'],
+                ]);
+            }
+
+            $komoditasId = (int) $komoditasIdRaw;
+            $jumlahFormatted = $this->formatKuantitas($jumlahRaw);
+
+            if (bccomp($jumlahFormatted, '0.000', 3) <= 0) {
+                throw ValidationException::withMessages([
+                    'kebutuhan' => ['Jumlah kebutuhan komoditas harus lebih besar dari nol.'],
+                ]);
+            }
+
+            $hasil[$komoditasId] = isset($hasil[$komoditasId])
+                ? bcadd($hasil[$komoditasId], $jumlahFormatted, 3)
+                : $jumlahFormatted;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Evaluasi ketersediaan stok pada satu gudang untuk daftar kebutuhan komoditas,
+     * memperhitungkan saldo fisik layak dikurangi cadangan aktif.
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return array{
+     *     gudang_id: int,
+     *     memenuhi_semua: bool,
+     *     jumlah_item_terpenuhi: int,
+     *     total_item: int,
+     *     total_dibutuhkan: string,
+     *     total_terpenuhi: string,
+     *     total_kekurangan: string,
+     *     total_stok_tersedia: string,
+     *     rincian_komoditas: list<array{
+     *         komoditas_id: int,
+     *         jumlah_dibutuhkan: string,
+     *         stok_fisik: string,
+     *         cadangan_aktif: string,
+     *         stok_tersedia: string,
+     *         kekurangan: string,
+     *         mencukupi: bool
+     *     }>
+     * }
+     */
+    public function evaluasiKetersediaanStokGudang(
+        Gudang|int $gudang,
+        array $daftarKebutuhan,
+        ?int $kecualikanPengirimanId = null,
+    ): array {
+        $gudangId = $gudang instanceof Gudang ? (int) $gudang->id : $gudang;
+        $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
+
+        if ($kebutuhan === []) {
+            return [
+                'gudang_id' => $gudangId,
+                'memenuhi_semua' => true,
+                'jumlah_item_terpenuhi' => 0,
+                'total_item' => 0,
+                'total_dibutuhkan' => '0.000',
+                'total_terpenuhi' => '0.000',
+                'total_kekurangan' => '0.000',
+                'total_stok_tersedia' => '0.000',
+                'rincian_komoditas' => [],
+            ];
+        }
+
+        $daftarStok = Stok::query()
+            ->where('gudang_id', $gudangId)
+            ->whereIn('komoditas_id', array_keys($kebutuhan))
+            ->withSum([
+                'cadangan as cadangan_aktif' => function (Builder $query) use ($kecualikanPengirimanId): void {
+                    $query->where('status', Cadangan::STATUS_AKTIF);
+
+                    if ($kecualikanPengirimanId !== null) {
+                        $query->where('pengiriman_id', '!=', $kecualikanPengirimanId);
+                    }
+                },
+            ], 'jumlah')
+            ->get()
+            ->keyBy('komoditas_id');
+
+        $rincian = [];
+        $jumlahItemTerpenuhi = 0;
+        $totalDibutuhkan = '0.000';
+        $totalTerpenuhi = '0.000';
+        $totalKekurangan = '0.000';
+        $totalStokTersedia = '0.000';
+
+        foreach ($kebutuhan as $komoditasId => $jumlahDibutuhkan) {
+            /** @var Stok|null $stok */
+            $stok = $daftarStok->get($komoditasId);
+
+            if ($stok === null) {
+                $stokFisik = '0.000';
+                $cadanganAktif = '0.000';
+                $stokTersedia = '0.000';
+            } else {
+                $stokFisik = $this->formatKuantitas($stok->jumlah_fisik_layak);
+
+                if ($kecualikanPengirimanId === null) {
+                    $cadanganAktif = $this->formatKuantitas($stok->cadangan_aktif ?? 0);
+                    $stokTersedia = $this->layananStok->hitungStokTersedia($stok, gunakanAgregat: true);
+                } else {
+                    $cadanganAktif = $this->layananStok->totalCadanganAktif($stok, $kecualikanPengirimanId);
+                    $stokTersedia = $this->layananStok->hitungStokTersedia($stok, $kecualikanPengirimanId);
+                }
+            }
+
+            $mencukupi = bccomp($stokTersedia, $jumlahDibutuhkan, 3) >= 0;
+            $terpenuhiItem = $mencukupi ? $jumlahDibutuhkan : $stokTersedia;
+            $kekuranganItem = $mencukupi ? '0.000' : bcsub($jumlahDibutuhkan, $stokTersedia, 3);
+
+            if ($mencukupi) {
+                $jumlahItemTerpenuhi++;
+            }
+
+            $totalDibutuhkan = bcadd($totalDibutuhkan, $jumlahDibutuhkan, 3);
+            $totalTerpenuhi = bcadd($totalTerpenuhi, $terpenuhiItem, 3);
+            $totalKekurangan = bcadd($totalKekurangan, $kekuranganItem, 3);
+            $totalStokTersedia = bcadd($totalStokTersedia, $stokTersedia, 3);
+
+            $rincian[] = [
+                'komoditas_id' => $komoditasId,
+                'jumlah_dibutuhkan' => $jumlahDibutuhkan,
+                'stok_fisik' => $stokFisik,
+                'cadangan_aktif' => $cadanganAktif,
+                'stok_tersedia' => $stokTersedia,
+                'kekurangan' => $kekuranganItem,
+                'mencukupi' => $mencukupi,
+            ];
+        }
+
+        $totalItem = count($kebutuhan);
+
+        return [
+            'gudang_id' => $gudangId,
+            'memenuhi_semua' => $jumlahItemTerpenuhi === $totalItem,
+            'jumlah_item_terpenuhi' => $jumlahItemTerpenuhi,
+            'total_item' => $totalItem,
+            'total_dibutuhkan' => $totalDibutuhkan,
+            'total_terpenuhi' => $totalTerpenuhi,
+            'total_kekurangan' => $totalKekurangan,
+            'total_stok_tersedia' => $totalStokTersedia,
+            'rincian_komoditas' => $rincian,
+        ];
+    }
+
     private function cariWilayah(string $kodeWilayah): ?Wilayah
     {
         $kode = trim($kodeWilayah);
@@ -109,5 +283,23 @@ class LayananRekomendasiGudang
         }
 
         return Wilayah::find($kode);
+    }
+
+    private function formatKuantitas(mixed $nilai): string
+    {
+        if (is_bool($nilai) || (is_float($nilai) && (is_nan($nilai) || is_infinite($nilai)))) {
+            throw ValidationException::withMessages([
+                'kebutuhan' => ['Nilai kuantitas kebutuhan tidak valid.'],
+            ]);
+        }
+
+        $str = is_string($nilai) ? trim($nilai) : (is_int($nilai) || is_float($nilai) ? (string) $nilai : '');
+        if ($str === '' || ! is_numeric($str)) {
+            throw ValidationException::withMessages([
+                'kebutuhan' => ['Nilai kuantitas kebutuhan harus berupa angka.'],
+            ]);
+        }
+
+        return number_format((float) $str, 3, '.', '');
     }
 }
