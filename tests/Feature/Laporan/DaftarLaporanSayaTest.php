@@ -130,4 +130,45 @@ class DaftarLaporanSayaTest extends TestCase
             ->assertSee('href="'.route('panel.wilayah.laporan.index').'"', false)
             ->assertSee('aria-current="page"', false);
     }
+
+    #[Test]
+    public function tile_laporan_di_dashboard_kepala_wilayah_aktif_mengarah_ke_daftar(): void
+    {
+        $this->actingAs($this->kepalaWilayah())
+            ->get(route('panel.wilayah'))
+            ->assertOk()
+            ->assertSee('href="'.route('panel.wilayah.laporan.index').'"', false)
+            ->assertSee('Buka daftar laporan');
+    }
+
+    #[Test]
+    public function jenis_dan_urgensi_tampil_dengan_label_ramah(): void
+    {
+        $saya = $this->kepalaWilayah();
+        $this->buatLaporan($saya, [
+            'kode_laporan' => 'LPR-LABEL',
+            'jenis' => 'KEKURANGAN_STOK',
+            'urgensi' => 'TINGGI',
+        ]);
+
+        $this->actingAs($saya)
+            ->get(route('panel.wilayah.laporan.index'))
+            ->assertOk()
+            ->assertSee('Kekurangan stok')
+            ->assertSee('Tinggi')
+            ->assertDontSee('KEKURANGAN_STOK')
+            ->assertDontSee('>TINGGI<', false);
+    }
+
+    #[Test]
+    public function keadaan_kosong_memakai_komponen_state_dan_tautan_reset_filter(): void
+    {
+        $saya = $this->kepalaWilayah();
+
+        $this->actingAs($saya)
+            ->get(route('panel.wilayah.laporan.index', ['status' => Laporan::STATUS_SELESAI]))
+            ->assertOk()
+            ->assertSee('class="state', false)
+            ->assertSee('Lihat semua status');
+    }
 }

@@ -55,8 +55,8 @@
     <section class="card" aria-labelledby="judul-informasi">
         <h2 class="card-title" id="judul-informasi">Informasi laporan</h2>
         <table class="kv-table">
-            <tr><th scope="row">Jenis</th><td>{{ $laporan->jenis }}</td></tr>
-            <tr><th scope="row">Urgensi</th><td>{{ $laporan->urgensi }}</td></tr>
+            <tr><th scope="row">Jenis</th><td>{{ $laporan->labelJenis() }}</td></tr>
+            <tr><th scope="row">Urgensi</th><td>{{ $laporan->labelUrgensi() }}</td></tr>
             <tr><th scope="row">Pelapor</th><td>{{ $laporan->pelapor?->name ?? '–' }}</td></tr>
             <tr><th scope="row">Deskripsi</th><td>{{ filled($laporan->deskripsi) ? $laporan->deskripsi : '–' }}</td></tr>
         </table>
