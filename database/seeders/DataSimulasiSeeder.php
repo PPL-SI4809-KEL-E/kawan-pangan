@@ -46,6 +46,8 @@ class DataSimulasiSeeder extends Seeder
                 ['kode' => '32.17', 'nama' => 'Kab. Bandung Barat', 'kode_induk' => '32', 'jumlah_penduduk' => 1850000, 'lat' => '-6.8406000', 'lng' => '107.5123000'],
                 ['kode' => '32.04.12', 'nama' => 'Dayeuhkolot', 'kode_induk' => '32.04', 'jumlah_penduduk' => 115000, 'lat' => '-6.9881000', 'lng' => '107.6263000'],
                 ['kode' => '32.04.13', 'nama' => 'Bojongsoang', 'kode_induk' => '32.04', 'jumlah_penduduk' => 112000, 'lat' => '-6.9814000', 'lng' => '107.6542000'],
+                // Sengaja tanpa gudang dan cakupan: contoh kecamatan "Belum tercakup" di peta (PBI-28).
+                ['kode' => '32.04.14', 'nama' => 'Baleendah', 'kode_induk' => '32.04', 'jumlah_penduduk' => 279000, 'lat' => '-7.0040000', 'lng' => '107.6280000'],
                 ['kode' => '32.73.01', 'nama' => 'Sukasari', 'kode_induk' => '32.73', 'jumlah_penduduk' => 82000, 'lat' => '-6.8722000', 'lng' => '107.5855000'],
                 ['kode' => '32.17.01', 'nama' => 'Lembang', 'kode_induk' => '32.17', 'jumlah_penduduk' => 198000, 'lat' => '-6.8117000', 'lng' => '107.6175000'],
                 ['kode' => '32.04.12.2001', 'nama' => 'Citeureup', 'kode_induk' => '32.04.12', 'jumlah_penduduk' => 18500, 'lat' => '-6.9830000', 'lng' => '107.6240000'],
