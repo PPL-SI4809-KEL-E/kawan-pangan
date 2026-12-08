@@ -401,4 +401,268 @@ class LayananRekomendasiGudangTest extends TestCase
         $this->assertSame(0, $hasilKosong['total_item']);
         $this->assertSame([], $hasilKosong['rincian_komoditas']);
     }
+
+    public function test_peringkat_kandidat_memprioritaskan_gudang_utama_saat_sama_sama_mencukupi(): void
+    {
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Besar',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung Besar No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangUtama = Gudang::create([
+            'nama' => 'Gudang Utama Kecamatan',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama Kecamatan No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $beras = Komoditas::create([
+            'nama' => 'Beras Medium',
+            'satuan' => 'kg',
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '900.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '150.000',
+            'is_contoh' => false,
+        ]);
+
+        $peringkat = $this->layanan->peringkatKandidatCakupan(
+            $this->desa,
+            [$beras->id => '100.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertCount(2, $peringkat);
+        $this->assertSame($gudangUtama->id, $peringkat[0]['gudang_id']);
+        $this->assertSame(1, $peringkat[0]['peringkat']);
+        $this->assertTrue($peringkat[0]['memenuhi_semua']);
+        $this->assertTrue($peringkat[0]['is_utama']);
+
+        $this->assertSame($gudangPendukung->id, $peringkat[1]['gudang_id']);
+        $this->assertSame(2, $peringkat[1]['peringkat']);
+        $this->assertTrue($peringkat[1]['memenuhi_semua']);
+        $this->assertFalse($peringkat[1]['is_utama']);
+    }
+
+    public function test_peringkat_kandidat_memilih_gudang_pendukung_jika_gudang_utama_kekurangan_stok(): void
+    {
+        $gudangUtama = Gudang::create([
+            'nama' => 'Gudang Utama Tercadang',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama Tercadang No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Siap',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung Siap No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        $beras = Komoditas::create([
+            'nama' => 'Beras Medium',
+            'satuan' => 'kg',
+        ]);
+
+        $stokUtama = Stok::create([
+            'gudang_id' => $gudangUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '150.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '120.000',
+            'is_contoh' => false,
+        ]);
+
+        $petugas = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansiUtama->id,
+        ]);
+
+        $pengiriman = Pengiriman::create([
+            'no_resi' => 'RESI-RANK-001',
+            'gudang_asal_id' => $gudangUtama->id,
+            'kode_wilayah_tujuan' => $this->kecamatan->kode,
+            'petugas_id' => $petugas->id,
+            'status' => Pengiriman::STATUS_DISETUJUI,
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokUtama->id,
+            'pengiriman_id' => $pengiriman->id,
+            'jumlah' => '100.000',
+            'status' => Cadangan::STATUS_AKTIF,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $terbaik = $this->layanan->pilihGudangTerbaikCakupan(
+            $this->kecamatan,
+            [['komoditas_id' => $beras->id, 'jumlah' => '100.000']],
+            $this->instansiUtama,
+        );
+
+        $this->assertNotNull($terbaik);
+        $this->assertSame($gudangPendukung->id, $terbaik['gudang_id']);
+        $this->assertSame(1, $terbaik['peringkat']);
+        $this->assertTrue($terbaik['memenuhi_semua']);
+        $this->assertSame('120.000', $terbaik['total_stok_tersedia']);
+    }
+
+    public function test_peringkat_kandidat_mengurutkan_pemenuhan_parsial_dan_mengembalikan_null_tanpa_cakupan(): void
+    {
+        $gudangParsialSedikit = Gudang::create([
+            'nama' => 'Gudang Parsial A',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Parsial A',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangParsialSatuItem = Gudang::create([
+            'nama' => 'Gudang Parsial B',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Parsial B',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        $gudangParsialLebihBanyak = Gudang::create([
+            'nama' => 'Gudang Parsial C',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Parsial C',
+            'latitude' => -6.9830,
+            'longitude' => 107.6230,
+            'aktif' => true,
+        ]);
+
+        foreach ([$gudangParsialSedikit, $gudangParsialSatuItem, $gudangParsialLebihBanyak] as $gudang) {
+            CakupanGudang::create([
+                'gudang_id' => $gudang->id,
+                'kode_kecamatan' => $this->kecamatan->kode,
+                'is_utama' => false,
+            ]);
+        }
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $minyak = Komoditas::create(['nama' => 'Minyak Goreng', 'satuan' => 'liter']);
+
+        Stok::create([
+            'gudang_id' => $gudangParsialSedikit->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '40.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangParsialSatuItem->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '100.000',
+            'is_contoh' => false,
+        ]);
+        Stok::create([
+            'gudang_id' => $gudangParsialSatuItem->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => '10.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangParsialLebihBanyak->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '100.000',
+            'is_contoh' => false,
+        ]);
+        Stok::create([
+            'gudang_id' => $gudangParsialLebihBanyak->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => '35.000',
+            'is_contoh' => false,
+        ]);
+
+        $peringkat = $this->layanan->peringkatKandidatCakupan(
+            $this->kecamatan->kode,
+            [$beras->id => '100.000', $minyak->id => '50.000'],
+            $this->instansiUtama->id,
+        );
+
+        $this->assertSame(
+            [$gudangParsialLebihBanyak->id, $gudangParsialSatuItem->id, $gudangParsialSedikit->id],
+            $peringkat->pluck('gudang_id')->all(),
+        );
+        $this->assertSame([1, 2, 3], $peringkat->pluck('peringkat')->all());
+
+        $kecamatanTanpaCakupan = Wilayah::create([
+            'kode' => '32.04.13',
+            'nama' => 'Bojongsoang',
+            'kode_induk' => '32.04',
+        ]);
+
+        $this->assertNull(
+            $this->layanan->pilihGudangTerbaikCakupan(
+                $kecamatanTanpaCakupan,
+                [$beras->id => '10.000'],
+                $this->instansiUtama,
+            )
+        );
+    }
 }

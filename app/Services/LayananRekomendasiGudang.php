@@ -180,6 +180,125 @@ class LayananRekomendasiGudang
         $gudangId = $gudang instanceof Gudang ? (int) $gudang->id : $gudang;
         $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
 
+        return $this->evaluasiDariKebutuhanTerformat($gudangId, $kebutuhan, $kecualikanPengirimanId);
+    }
+
+    /**
+     * Urutkan kandidat gudang cakupan kecamatan tujuan berdasarkan kecukupan stok,
+     * prioritas gudang utama, jumlah item terpenuhi, dan sisa stok tersedia.
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function peringkatKandidatCakupan(
+        Wilayah|string $wilayahTujuan,
+        array $daftarKebutuhan = [],
+        Instansi|int|null $instansi = null,
+        ?int $kecualikanPengirimanId = null,
+    ): Collection {
+        $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
+        $kandidat = $this->ambilKandidatGudangCakupan($wilayahTujuan, $instansi);
+
+        if ($kandidat->isEmpty()) {
+            return collect();
+        }
+
+        return $kandidat
+            ->map(function (array $item) use ($kebutuhan, $kecualikanPengirimanId): array {
+                $evaluasi = $this->evaluasiDariKebutuhanTerformat(
+                    $item['gudang_id'],
+                    $kebutuhan,
+                    $kecualikanPengirimanId,
+                );
+
+                return array_merge($item, $evaluasi);
+            })
+            ->sort(fn (array $a, array $b): int => $this->bandingkanKandidat($a, $b))
+            ->values()
+            ->map(function (array $item, int $indeks): array {
+                $item['peringkat'] = $indeks + 1;
+
+                return $item;
+            });
+    }
+
+    /**
+     * Ambil kandidat gudang terbaik dari cakupan kecamatan tujuan,
+     * atau null jika belum ada gudang aktif yang mencakup kecamatan tersebut.
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return array<string, mixed>|null
+     */
+    public function pilihGudangTerbaikCakupan(
+        Wilayah|string $wilayahTujuan,
+        array $daftarKebutuhan = [],
+        Instansi|int|null $instansi = null,
+        ?int $kecualikanPengirimanId = null,
+    ): ?array {
+        return $this->peringkatKandidatCakupan(
+            $wilayahTujuan,
+            $daftarKebutuhan,
+            $instansi,
+            $kecualikanPengirimanId,
+        )->first();
+    }
+
+    /**
+     * Bandingkan dua kandidat gudang untuk menentukan urutan rekomendasi.
+     *
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     */
+    protected function bandingkanKandidat(array $a, array $b): int
+    {
+        $perbandingan = [
+            ((int) $b['memenuhi_semua']) <=> ((int) $a['memenuhi_semua']),
+            ((int) $b['is_utama']) <=> ((int) $a['is_utama']),
+            ((int) $b['jumlah_item_terpenuhi']) <=> ((int) $a['jumlah_item_terpenuhi']),
+            bccomp((string) $a['total_kekurangan'], (string) $b['total_kekurangan'], 3),
+            bccomp((string) $b['total_stok_tersedia'], (string) $a['total_stok_tersedia'], 3),
+            strcmp((string) $a['nama_gudang'], (string) $b['nama_gudang']),
+            ((int) $a['gudang_id']) <=> ((int) $b['gudang_id']),
+        ];
+
+        foreach ($perbandingan as $hasil) {
+            if ($hasil !== 0) {
+                return $hasil;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Hitung ringkasan dan rincian ketersediaan stok untuk kebutuhan yang sudah dinormalisasi.
+     *
+     * @param  array<int, string>  $kebutuhan
+     * @return array{
+     *     gudang_id: int,
+     *     memenuhi_semua: bool,
+     *     jumlah_item_terpenuhi: int,
+     *     total_item: int,
+     *     total_dibutuhkan: string,
+     *     total_terpenuhi: string,
+     *     total_kekurangan: string,
+     *     total_stok_tersedia: string,
+     *     rincian_komoditas: list<array{
+     *         komoditas_id: int,
+     *         jumlah_dibutuhkan: string,
+     *         stok_fisik: string,
+     *         cadangan_aktif: string,
+     *         stok_tersedia: string,
+     *         kekurangan: string,
+     *         mencukupi: bool
+     *     }>
+     * }
+     */
+    private function evaluasiDariKebutuhanTerformat(
+        int $gudangId,
+        array $kebutuhan,
+        ?int $kecualikanPengirimanId = null,
+    ): array {
         if ($kebutuhan === []) {
             return [
                 'gudang_id' => $gudangId,
