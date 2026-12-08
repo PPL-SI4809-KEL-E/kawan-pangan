@@ -26,7 +26,7 @@
                 ['label' => 'Laporan kebutuhan', 'ikon' => 'i-file', 'url' => route('panel.wilayah.laporan.index'), 'aktif' => request()->routeIs('panel.wilayah.laporan.*')],
             ],
             'Segera hadir' => [
-                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'tag' => 'Sprint 3'],
+                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'tag' => 'Segera'],
             ],
         ];
     } else {

@@ -12,7 +12,7 @@
         </div>
         <p>Kelola gudang instansi Anda, tentukan kecamatan yang dilayani, dan siapkan pencatatan stok.</p>
         <div class="welcome-facts">
-            <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-building"/></svg>Instansi <strong class="mono">{{ auth()->user()->instansi_id ? 'ID #'.auth()->user()->instansi_id : 'Belum ditentukan' }}</strong></span>
+            <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-building"/></svg>Instansi <strong>{{ auth()->user()->instansi?->nama ?? 'Belum ditentukan' }}</strong></span>
             @if (isset($gudangList))
                 <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-warehouse"/></svg><strong>{{ $gudangList->count() }}</strong> gudang terdaftar</span>
             @endif
