@@ -406,7 +406,8 @@ class DataSimulasiSeeder extends Seeder
                         'berangkat_pada' => null,
                         'alasan_batal' => null,
                         'is_contoh' => true,
-                        'updated_at' => $hariIni,
+                        // Terakhir berubah saat disetujui, supaya dashboard tidak menampilkan pukul 00.00.
+                        'updated_at' => $lampau($hariIni->copy()->setTime(15, 0, 0)),
                         'created_at' => $hariIni,
                     ]
                 );

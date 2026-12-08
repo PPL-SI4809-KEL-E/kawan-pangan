@@ -190,6 +190,14 @@ input[type="file"]::file-selector-button {
 .stat-label { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .stat-value { font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; line-height: 1.1; }
 
+/* Kartu prioritas di dashboard per peran (PBI-30) */
+.prioritas-kartu { gap: var(--space-2); }
+.prioritas-atas { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+.prioritas-keterangan { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.prioritas-waktu { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.prioritas-tautan { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: auto; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--color-primary); text-decoration: none; }
+.prioritas-tautan:hover { text-decoration: underline; }
+
 /* Badge status: .badge + .badge-kritis / -waspada / -aman / -info / -netral */
 .badge {
   display: inline-flex;
