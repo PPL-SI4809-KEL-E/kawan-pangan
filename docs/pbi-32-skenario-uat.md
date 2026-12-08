@@ -1,0 +1,208 @@
+# PBI-32 · Skenario UAT dan naskah demo
+
+Rujukan: NF-13, NF-14 · UC10, UC11, UC22, UC39. Epic EP-08 Kualitas dan UAT. Dipakai juga sebagai naskah demo PSKE-147.
+
+Dokumen ini berisi skenario uji untuk setiap peran, formulir responden, dan log temuan. Kolom **Hasil** dan bagian **Bukti** sengaja kosong. Isi setelah UAT benar-benar dilakukan, jangan sebelumnya.
+
+## 1. Persiapan
+
+### Lingkungan
+
+| Hal | Nilai |
+| --- | --- |
+| Alamat | https://si4809-kawan-pangan.laravel.cloud |
+| Zona waktu | WIB (Asia/Jakarta) |
+| Perangkat | 1 laptop (Chrome atau Edge) dan 1 HP (lebar layar 360–414px) |
+| Data | Data simulasi dari `php artisan kawan:data-demo --force` |
+
+Langkah sebelum UAT (dikerjakan Scrum Master):
+
+1. Pastikan PR data demo (PSKE-147) sudah masuk `main` dan sudah ter-deploy.
+2. Isi `DEMO_PASSWORD` di environment Laravel Cloud. Kata sandi dibagikan langsung ke penguji, tidak ditulis di repo atau dokumen ini.
+3. Jalankan `php artisan kawan:data-demo --force` sekali di Laravel Cloud.
+4. Login sebagai Superadmin dan pastikan beranda, daftar stok, dan daftar akun sudah berisi data.
+
+### Akun penguji
+
+| Peran | Email | Penugasan |
+| --- | --- | --- |
+| Superadmin | sesuai `SUPERADMIN_EMAIL` | Seluruh data |
+| Kepala Wilayah | `kepala.wilayah@demo.kawanpangan.test` | Kec. Dayeuhkolot (32.04.12) |
+| Badan Resmi · Pengelola | `pengelola.bulog@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
+| Badan Resmi · Petugas | `petugas.lapangan@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
+| Pengunjung | tanpa akun | Halaman publik |
+
+Semua akun demo bertanda data contoh. Jangan pakai akun demo untuk data sungguhan.
+
+## 2. Status fitur per 8 Desember 2026
+
+Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setelah tiketnya masuk `main`.
+
+| Alur | Tiket | PIC | Status |
+| --- | --- | --- | --- |
+| Peta, stok, dan estimasi hari aman di beranda | PBI-15, PBI-16 | Tim | Siap |
+| Registrasi dan verifikasi akun | PBI-05, PBI-06 | Tim | Siap |
+| Data master: wilayah, komoditas, instansi, gudang, ambang status | PBI-08, PBI-09 | Tim | Siap |
+| Cakupan gudang | PBI-10 | Naufan | Siap |
+| Daftar stok dan catat mutasi | PBI-12, PBI-13 | Tim | Siap |
+| Buat dan ajukan laporan kebutuhan | PBI-18 (PSKE-94) | Calista | Menunggu |
+| Ubah, hapus, dan pantau laporan | PBI-19 (PSKE-108) | Hafizh | Siap |
+| Verifikasi, tolak, dan tutup laporan | PBI-20 (PSKE-109) | Calista | Menunggu |
+| Rencana pengiriman dan rekomendasi gudang | PBI-21 (PSKE-110) | Rizky | Menunggu |
+| Persetujuan dan pembatalan pengiriman | PBI-22 (PSKE-111) | Rizky | Menunggu |
+| Berangkatkan pengiriman dan checkpoint | PBI-24 (PSKE-113) | Naufan | Menunggu (PR #43) |
+| Konfirmasi penerimaan per item | PBI-23 (PSKE-112) | Syamsul | Menunggu |
+| Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Menunggu |
+| Artikel dan kontak | PBI-27 (PSKE-144) | Yudha | Menunggu |
+| Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Menunggu |
+| Dashboard ringkasan | PBI-30 (PSKE-142, PSKE-146) | Hadid | Sebagian (panel Superadmin siap) |
+| Halaman error 403, 404, 419, 429, 500 | PSKE-141 | Hadid | Siap |
+
+## 3. Skenario uji
+
+Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat di log temuan (bagian 5) dan tulis ID temuannya di kolom **Catatan**.
+
+### A. Pengunjung (tanpa akun)
+
+| ID | Langkah | Hasil yang diharapkan | Status fitur | Hasil | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| UAT-A1 | Buka beranda. | Peta tampil, wilayah berwarna sesuai status stok, legenda terbaca. | Siap | | |
+| UAT-A2 | Ketuk salah satu kecamatan di peta. | Detail wilayah muncul: stok per komoditas, estimasi hari aman, waktu pembaruan dalam WIB. Di HP detail muncul sebagai panel bawah. | Siap | | |
+| UAT-A3 | Cari "Dayeuhkolot" di kolom pencarian peta. | Peta berpindah ke Dayeuhkolot dan detailnya terbuka. | Siap | | |
+| UAT-A4 | Buka alamat yang tidak ada, misalnya `/halaman-tidak-ada`. | Halaman 404 berbahasa Indonesia dengan tombol kembali ke beranda. | Siap | | |
+| UAT-A5 | Lacak pengiriman dengan nomor resi. | Status dan riwayat checkpoint tampil tanpa data pribadi. | Menunggu PBI-25 | | |
+| UAT-A6 | Buka artikel dan kontak. | Artikel terbit dan kontak instansi tampil. | Menunggu PBI-27 | | |
+
+### B. Registrasi dan Superadmin
+
+| ID | Langkah | Hasil yang diharapkan | Status fitur | Hasil | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| UAT-B1 | Daftar sebagai Kepala Wilayah: isi data, pilih wilayah sampai kecamatan, unggah surat tugas PDF. | Halaman "Pendaftaran terkirim" tampil. Login dengan akun itu ditolak dengan pesan menunggu verifikasi. | Siap | | |
+| UAT-B2 | Kirim formulir registrasi dengan kata sandi tanpa angka. | Formulir tidak terkirim, pesan galat muncul di bawah kolom kata sandi, isian lain tidak hilang. | Siap | | |
+| UAT-B3 | Login Superadmin, buka **Verifikasi akun**, buka pendaftar UAT-B1, unduh surat tugas. | Rincian pendaftar dan surat tugas bisa dibuka. | Siap | | |
+| UAT-B4 | Aktifkan pendaftar UAT-B1 dengan penugasan Kec. Dayeuhkolot. | Status menjadi Aktif. Pendaftar bisa login dan masuk Panel Kepala Wilayah. | Siap | | |
+| UAT-B5 | Daftarkan akun lain lalu tolak dengan alasan. | Status Ditolak. Saat login, pendaftar melihat alasan penolakan. | Siap | | |
+| UAT-B6 | Nonaktifkan akun UAT-B4. | Akun tidak bisa login, riwayatnya tetap ada di daftar akun. | Siap | | |
+| UAT-B7 | Ubah ambang status stok, lalu buka beranda. | Warna wilayah di peta mengikuti ambang baru. | Siap | | |
+| UAT-B8 | Tambah komoditas, instansi, dan gudang baru. | Data baru muncul di daftar dan bisa dipilih di formulir terkait. | Siap | | |
+| UAT-B9 | Buka dashboard Superadmin. | Angka akun menunggu, wilayah terdaftar, dan gudang aktif sesuai data. | Siap | | |
+
+### C. Badan Resmi
+
+| ID | Langkah | Hasil yang diharapkan | Status fitur | Hasil | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| UAT-C1 | Login sebagai Pengelola. | Panel Badan Resmi menampilkan nama instansi dan daftar gudangnya. | Siap | | |
+| UAT-C2 | Buka **Atur cakupan** salah satu gudang, tambah satu kecamatan, jadikan gudang utama. | Kecamatan masuk daftar. Kalau kecamatan itu sudah punya gudang utama lain, sistem menolak dengan pesan jelas. | Siap | | |
+| UAT-C3 | Buka **Daftar stok**, saring per gudang dan komoditas. | Tabel hanya berisi stok instansi sendiri, sesuai saringan. | Siap | | |
+| UAT-C4 | Catat mutasi **Barang masuk** 500 kg beras. | Saldo stok bertambah 500 kg dan waktu "terakhir diperbarui" berganti ke jam sekarang (WIB). | Siap | | |
+| UAT-C5 | Catat mutasi **Penyaluran** melebihi saldo. | Ditolak dengan pesan stok tidak cukup. Saldo tidak berubah. | Siap | | |
+| UAT-C6 | Login sebagai Petugas, coba buka halaman catat mutasi. | Akses ditolak (403) karena hanya Pengelola yang boleh mencatat mutasi. | Siap | | |
+| UAT-C7 | Verifikasi laporan kebutuhan yang masuk, tolak satu dengan alasan. | Status laporan berubah dan Kepala Wilayah melihat alasannya. | Menunggu PBI-20 | | |
+| UAT-C8 | Buat rencana pengiriman dari laporan terverifikasi, pilih gudang rekomendasi. | Rencana tersimpan dengan nomor resi. | Menunggu PBI-21 | | |
+| UAT-C9 | Setujui pengiriman, lalu berangkatkan dan isi checkpoint. | Stok gudang berkurang saat berangkat. Checkpoint tercatat berurutan. | Menunggu PBI-22, PBI-24 | | |
+
+### D. Kepala Wilayah
+
+| ID | Langkah | Hasil yang diharapkan | Status fitur | Hasil | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| UAT-D1 | Login sebagai Kepala Wilayah. | Panel menampilkan nama kecamatan penugasan, bukan kode mentah. | Siap | | |
+| UAT-D2 | Buka **Laporan saya**. | Daftar laporan milik wilayah sendiri tampil dengan status masing-masing. | Siap | | |
+| UAT-D3 | Buat laporan kebutuhan beras untuk 300 KK dengan lampiran foto, simpan sebagai draf, lalu ajukan. | Draf tersimpan. Setelah diajukan, laporan pindah dari status Draf. | Menunggu PBI-18 | | |
+| UAT-D4 | Ubah laporan berstatus Draf, lalu hapus draf lain. | Perubahan tersimpan dan draf terhapus beserta lampirannya. Tombol ubah dan hapus tidak muncul di laporan yang sudah diajukan. | Siap | | |
+| UAT-D5 | Konfirmasi penerimaan pengiriman: isi jumlah diterima, alasan selisih, dan foto bukti. | Stok wilayah bertambah sesuai jumlah diterima. Laporan berstatus selesai. | Menunggu PBI-23 | | |
+
+### E. Alur ujung ke ujung (demo utama)
+
+Jalankan berurutan setelah semua tiket di bagian 2 siap. Ini juga naskah demo Sprint Review, sekitar 10 menit.
+
+| Urutan | Peran | Aksi | Yang ditunjukkan ke penonton |
+| --- | --- | --- | --- |
+| 1 | Pengunjung | Buka beranda, ketuk Dayeuhkolot. | Stok beras menipis, estimasi hari aman rendah. |
+| 2 | Kepala Wilayah | Buat dan ajukan laporan kebutuhan beras. | Laporan masuk ke antrean Badan Resmi. |
+| 3 | Badan Resmi · Pengelola | Verifikasi laporan, buat rencana pengiriman dari gudang rekomendasi. | Nomor resi terbit. |
+| 4 | Badan Resmi · Pengelola | Setujui dan berangkatkan pengiriman. | Stok gudang berkurang. |
+| 5 | Pengunjung | Lacak pengiriman dengan nomor resi. | Checkpoint perjalanan. |
+| 6 | Kepala Wilayah | Konfirmasi penerimaan dengan selisih 5 kg dan foto. | Stok wilayah bertambah. |
+| 7 | Pengunjung | Buka lagi beranda, ketuk Dayeuhkolot. | Warna wilayah dan estimasi hari aman membaik. |
+| 8 | Superadmin | Buka dashboard. | Ringkasan laporan dan pengiriman terbaru. |
+
+### F. Pemeriksaan di HP
+
+Ulangi skenario bertanda Siap di HP dengan lebar 360–414px, lalu centang:
+
+- [ ] Tidak ada halaman yang bisa digeser ke samping, kecuali tabel lebar di dalam kotaknya sendiri.
+- [ ] Menu samping terbuka dari tombol garis tiga dan tertutup setelah memilih menu.
+- [ ] Mengetuk kolom isian tidak membuat halaman membesar sendiri (iOS Safari).
+- [ ] Tombol utama mudah diketuk dengan jempol.
+- [ ] Detail wilayah di peta terbuka sebagai panel bawah dan bisa ditutup.
+- [ ] Unggah surat tugas dan foto bisa langsung dari kamera atau galeri.
+
+## 4. Formulir responden
+
+Minimal 5 responden. Usahakan ada perwakilan setiap peran: kepala desa, lurah, atau camat; staf Bulog atau Dinas Ketahanan Pangan; dan warga umum.
+
+Salin satu formulir untuk setiap responden.
+
+```
+Responden ke-   :
+Nama/inisial    :
+Peran           : Kepala Wilayah / Badan Resmi / Pengunjung
+Instansi        :
+Perangkat       : Laptop / HP (merek, browser)
+Tanggal, jam    :
+Skenario diuji  : (contoh: UAT-A1–A4, UAT-D1–D4)
+
+Nilai 1 (sangat tidak setuju) sampai 5 (sangat setuju)
+1. Saya paham cara memakai aplikasi tanpa dijelaskan panjang.        [  ]
+2. Informasi stok dan estimasi hari aman mudah dimengerti.            [  ]
+3. Langkah mengajukan atau memproses kebutuhan terasa jelas.          [  ]
+4. Pesan galat membantu saya membetulkan isian.                       [  ]
+5. Tampilan di HP nyaman dipakai.                                     [  ]
+6. Saya mau memakai aplikasi ini untuk pekerjaan sebenarnya.          [  ]
+
+Bagian yang paling membingungkan :
+Fitur yang paling berguna        :
+Saran                            :
+```
+
+### Rekap nilai
+
+| Responden | Peran | P1 | P2 | P3 | P4 | P5 | P6 | Rata-rata |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | | | | | | | | |
+| R2 | | | | | | | | |
+| R3 | | | | | | | | |
+| R4 | | | | | | | | |
+| R5 | | | | | | | | |
+
+Target: rata-rata setiap pertanyaan minimal 4,0. Pertanyaan di bawah target masuk log temuan dengan prioritas Sedang.
+
+## 5. Log temuan
+
+Prioritas:
+
+- **Tinggi**: alur inti tidak bisa diselesaikan atau data salah. Wajib diperbaiki sebelum demo.
+- **Sedang**: alur bisa selesai tapi membingungkan atau lambat. Diperbaiki di Sprint 4.
+- **Rendah**: kosmetik. Masuk backlog.
+
+Temuan audit internal tanggal 8 Desember 2026 (bukan hasil UAT dengan responden) sudah dicatat di bawah.
+
+| ID | Sumber | Halaman | Temuan | Prioritas | PIC | Tiket | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T-01 | Audit HP | Semua formulir | Teks kolom isian 14px membuat iOS Safari memperbesar halaman saat kolom diketuk. | Sedang | Hadid | PSKE-147 | Diperbaiki: 16px di layar < 768px |
+| T-02 | Audit HP | Rincian akun, atur cakupan gudang | Kode tiket internal (PSKE-35/36/37, PSKE-49/50/51, Layar M-12) terlihat pengguna. | Rendah | Hadid | PSKE-147 | Diperbaiki |
+| T-03 | Audit HP | Panel Badan Resmi | Teks "(Layar M-12)" dan label "Sprint 3 · PBI-21" masih terlihat. | Rendah | Hadid | PSKE-149 | Menunggu PR #43 dan #48 masuk, lalu dirapikan |
+| T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | | | Terbuka: pertimbangkan tampilan kartu di HP |
+| T-05 | Audit HP | Verifikasi akun | Tab status terpotong di HP tanpa tanda bahwa bisa digeser. | Rendah | | | Terbuka |
+| T-06 | Audit HP | Header panel | Tinggi tautan logo 28px, di bawah anjuran 44px untuk area ketuk. | Rendah | | | Terbuka |
+| | UAT | | | | | | |
+
+## 6. Bukti
+
+Lampirkan setelah UAT benar-benar dilakukan:
+
+- [ ] Foto atau tangkapan layar sesi UAT (wajah responden disamarkan bila tidak ada izin).
+- [ ] Formulir responden yang sudah diisi (minimal 5).
+- [ ] Rekap nilai di bagian 4.
+- [ ] Log temuan di bagian 5 dengan status akhir.
+- [ ] Tautan PR perbaikan temuan prioritas Tinggi dan Sedang.

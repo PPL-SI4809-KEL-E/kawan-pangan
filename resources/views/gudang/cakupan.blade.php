@@ -16,8 +16,6 @@
         <div>
             <div class="breadcrumb-bar">
                 <a href="{{ $backRoute }}" class="btn btn-ghost btn-sm btn-back">← Kembali</a>
-                <span class="text-muted">·</span>
-                <span class="text-muted text-xs mono">Layar M-12 (PBI-10)</span>
             </div>
             <h1>Atur Cakupan Wilayah Gudang</h1>
             <p>
@@ -67,7 +65,7 @@
                 <div>
                     <h2 class="card-title">Kecamatan yang Dilayani</h2>
                     <p class="text-muted text-xs">
-                        Kecamatan yang menerima pasokan distribusi dari gudang ini (PSKE-49).
+                        Kecamatan yang menerima pasokan distribusi dari gudang ini.
                     </p>
                 </div>
                 <span class="badge badge-info num">{{ $daftarCakupan->count() }} Terdaftar</span>
@@ -178,7 +176,7 @@
                     <input type="checkbox" id="is_utama" name="is_utama" value="1" @checked(old('is_utama'))>
                     <span>
                         <strong>Tetapkan sebagai Gudang Utama</strong><br>
-                        <span class="text-muted">Hanya boleh ada 1 gudang utama per kecamatan (PSKE-50).</span>
+                        <span class="text-muted">Hanya boleh ada 1 gudang utama per kecamatan.</span>
                     </span>
                 </label>
                 @error('is_utama')
@@ -203,7 +201,7 @@
                     <h2 class="card-title">Kecamatan Tanpa Cakupan Gudang</h2>
                 </div>
                 <p class="text-muted text-xs">
-                    Kecamatan di wilayah {{ $wilayahKabupaten ? $wilayahKabupaten->nama : 'operasional' }} yang belum dilayani oleh gudang mana pun. Segera tetapkan cakupan agar ketahanan pangan desa dapat dipantau (PSKE-51).
+                    Kecamatan di wilayah {{ $wilayahKabupaten ? $wilayahKabupaten->nama : 'operasional' }} yang belum dilayani oleh gudang mana pun. Segera tetapkan cakupan agar ketahanan pangan desa dapat dipantau.
                 </p>
             </div>
             <span class="badge badge-kritis num">

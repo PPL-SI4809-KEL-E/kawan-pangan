@@ -102,7 +102,7 @@
     @if ($user->status === \App\Enums\StatusAkun::Menunggu)
         {{-- PSKE-35: Formulir Aktivasi & Penugasan --}}
         <div class="card card-accent-aman">
-            <h2 class="card-title">Aktivasi Akun & Tetapkan Penugasan (PSKE-35)</h2>
+            <h2 class="card-title">Aktivasi Akun & Tetapkan Penugasan</h2>
             <p class="card-lead">
                 Aktivasi wajib disertai penugasan wilayah atau instansi agar akun memiliki hak akses data yang sah.
             </p>
@@ -204,7 +204,7 @@
 
         {{-- PSKE-36: Formulir Penolakan --}}
         <div class="card card-accent-kritis">
-            <h2 class="card-title">Tolak Pendaftaran (PSKE-36)</h2>
+            <h2 class="card-title">Tolak Pendaftaran</h2>
             <p class="card-lead">
                 Penolakan wajib beralasan. Alasan akan ditampilkan ke pendaftar saat mencoba login.
             </p>
@@ -245,7 +245,7 @@
 
         {{-- PSKE-37: Nonaktifkan Akun --}}
         <div class="card card-accent-netral">
-            <h2 class="card-title">Nonaktifkan Akun (PSKE-37)</h2>
+            <h2 class="card-title">Nonaktifkan Akun</h2>
             <p class="card-lead">
                 Nonaktifkan akses login pengguna tanpa menghapus riwayat dokumen atau transaksi sebelumnya.
             </p>

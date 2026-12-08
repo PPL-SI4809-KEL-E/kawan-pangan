@@ -102,6 +102,9 @@
   font-size: var(--font-size-sm);
 }
 .sidebar-search input::placeholder { color: var(--color-sidebar-text); }
+@media (max-width: 767px) {
+  .sidebar-search input { font-size: 1rem; }
+}
 .sidebar-search input:focus { outline: none; border-color: var(--color-primary); background: var(--color-surface); box-shadow: 0 0 0 3px var(--color-primary-ring); }
 .sidebar-search .kbd { position: absolute; right: 8px; color: var(--color-sidebar-text); }
 
