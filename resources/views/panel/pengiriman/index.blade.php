@@ -93,9 +93,7 @@
     </div>
 
     @if ($daftarPengiriman->hasPages())
-        <div class="pagination-wrap">
-            {{ $daftarPengiriman->links() }}
-        </div>
+        @include('admin.partials.pagination', ['paginator' => $daftarPengiriman, 'label' => 'pengiriman'])
     @endif
 @endif
 @endsection
