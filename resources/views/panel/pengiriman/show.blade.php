@@ -1,0 +1,338 @@
+{{-- PBI-24 / PSKE-113 · Detail, keberangkatan, dan update checkpoint pengiriman (mobile-first 360px+) --}}
+@extends('layouts.panel')
+
+@section('title', 'Pengiriman '.$pengiriman->no_resi)
+
+@push('head')
+<style>
+  .kirim-detail-grid { display: grid; gap: var(--space-4); }
+  .kirim-meta-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin: 0; }
+  .kirim-meta-list dt { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+  .kirim-meta-list dd { margin: 2px 0 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+  .kirim-jenis-grid { display: grid; gap: var(--space-2); }
+  .kirim-jenis-opsi { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer; }
+  .kirim-jenis-opsi:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
+  .kirim-jenis-opsi input { margin-top: 3px; accent-color: var(--color-primary); }
+  .kirim-jenis-opsi strong { display: block; font-size: var(--font-size-sm); }
+  .kirim-jenis-opsi small { display: block; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+  .kirim-gps-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .kirim-foto-preview { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--font-size-xs); color: var(--color-primary); font-weight: var(--font-weight-medium); }
+  .kirim-action-desktop { margin-top: var(--space-4); }
+  @media (min-width: 768px) {
+    .kirim-jenis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kirim-action-bar { position: static; padding: 0; border-top: 0; background: transparent; backdrop-filter: none; margin-top: var(--space-4); }
+    .kirim-action-bar .btn-block { width: auto; min-width: 220px; }
+  }
+</style>
+@endpush
+
+@section('content')
+@php($info = $pengiriman->infoStatus())
+
+<div class="page-header">
+    <div>
+        <a class="btn btn-ghost btn-sm btn-back" href="{{ route('panel.instansi.pengiriman.index') }}">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Daftar pengiriman
+        </a>
+        <h1>Pengiriman <span class="mono">{{ $pengiriman->no_resi }}</span></h1>
+        <p>Pantau rute, berangkatkan armada, dan catat posisi checkpoint dari ponsel.</p>
+    </div>
+    <div>
+        <span class="badge {{ $info['kelas'] }}">{{ $info['label'] }}</span>
+    </div>
+</div>
+
+<div class="kirim-detail-grid">
+    {{-- Ringkasan Rute & Informasi --}}
+    <section class="sheet" aria-labelledby="judul-rute">
+        <div class="sheet-section">
+            <div class="sheet-head">
+                <h2 id="judul-rute">Rute dan petugas</h2>
+                @if ($pengiriman->is_contoh)
+                    <span class="badge badge-netral">Data contoh</span>
+                @endif
+            </div>
+            <ol class="route">
+                <li>
+                    <span class="route-label">Gudang asal</span>
+                    <span class="route-place">{{ $pengiriman->gudangAsal?->nama ?? '-' }}</span>
+                </li>
+                <li>
+                    <span class="route-label">Wilayah tujuan</span>
+                    <span class="route-place">{{ $pengiriman->wilayahTujuan?->nama ?? $pengiriman->kode_wilayah_tujuan }} <span class="mono text-xs text-muted">({{ $pengiriman->kode_wilayah_tujuan }})</span></span>
+                </li>
+            </ol>
+        </div>
+        <div class="sheet-section">
+            <dl class="kirim-meta-list">
+                <div>
+                    <dt>Petugas lapangan</dt>
+                    <dd>{{ $pengiriman->petugas?->name ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Disetujui pada</dt>
+                    <dd class="num">{{ $pengiriman->disetujui_pada ? $pengiriman->disetujui_pada->format('d M Y, H:i') : '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Berangkat pada</dt>
+                    <dd class="num">{{ $pengiriman->berangkat_pada ? $pengiriman->berangkat_pada->format('d M Y, H:i') : 'Belum berangkat' }}</dd>
+                </div>
+                <div>
+                    <dt>Estimasi tiba</dt>
+                    <dd class="num">{{ $pengiriman->estimasi_tiba ? $pengiriman->estimasi_tiba->format('d M Y, H:i') : '-' }}</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    {{-- Daftar Komoditas Dikirim --}}
+    <section class="sheet" aria-labelledby="judul-muatan">
+        <div class="sheet-section">
+            <div class="sheet-head">
+                <h2 id="judul-muatan">Muatan pengiriman</h2>
+                <span class="text-xs text-muted num">{{ $pengiriman->detail->count() }} komoditas</span>
+            </div>
+            @if ($pengiriman->detail->isEmpty())
+                <p class="text-sm text-muted">Belum ada item komoditas tercatat.</p>
+            @else
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Komoditas</th>
+                                <th scope="col" class="actions">Jumlah dikirim</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pengiriman->detail as $item)
+                                <tr>
+                                    <td><strong>{{ $item->komoditas?->nama ?? 'Komoditas #'.$item->komoditas_id }}</strong></td>
+                                    <td class="actions num">
+                                        {{ rtrim(rtrim(number_format((float) $item->jumlah_dikirim, 3, ',', '.'), '0'), ',') }}
+                                        {{ $item->komoditas?->satuan ?? '' }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </section>
+
+    {{-- Aksi 1: Berangkatkan Pengiriman (DISETUJUI -> DIKIRIM) --}}
+    @if ($bolehBerangkatkan)
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Berangkatkan pengiriman</h2>
+                    <span class="badge badge-info">Siap berangkat</span>
+                </div>
+                <p class="text-sm text-muted">Saat diberangkatkan, stok gudang asal dikurangi sesuai jumlah muatan, cadangan diselesaikan, dan checkpoint awal dicatat.</p>
+
+                <div class="grid grid-2" style="margin-top: var(--space-4);">
+                    <div class="field @error('lokasi') has-error @enderror">
+                        <label for="lokasi-berangkat">Titik keberangkatan (opsional)</label>
+                        <input class="input" id="lokasi-berangkat" name="lokasi" maxlength="255" value="{{ old('lokasi') }}" placeholder="Misalnya Pintu Muat Gudang {{ $pengiriman->gudangAsal?->nama }}">
+                        @error('lokasi')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="field @error('catatan') has-error @enderror">
+                        <label for="catatan-berangkat">Catatan keberangkatan (opsional)</label>
+                        <input class="input" id="catatan-berangkat" name="catatan" maxlength="500" value="{{ old('catatan') }}" placeholder="Misalnya nomor polisi kendaraan atau kondisi segel">
+                        @error('catatan')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-primary btn-block">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-truck"/></svg>
+                    Berangkatkan pengiriman
+                </button>
+            </div>
+        </form>
+    @endif
+
+    {{-- Aksi 2: Update Checkpoint (DIKIRIM -> PERJALANAN / TIBA) --}}
+    @if ($bolehUpdateCheckpoint)
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" enctype="multipart/form-data">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Perbarui checkpoint</h2>
+                    <span class="badge badge-waspada">Dalam perjalanan</span>
+                </div>
+
+                <fieldset class="field @error('jenis') has-error @enderror" style="border: 0; padding: 0;">
+                    <legend style="font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); margin-bottom: var(--space-2);">
+                        Status checkpoint <span class="required">*</span>
+                    </legend>
+                    <div class="kirim-jenis-grid">
+                        <label class="kirim-jenis-opsi">
+                            <input type="radio" name="jenis" value="PERJALANAN" @checked(old('jenis', 'PERJALANAN') === 'PERJALANAN')>
+                            <span>
+                                <strong>Masih dalam perjalanan</strong>
+                                <small>Catat lokasi singgah / pantauan rute.</small>
+                            </span>
+                        </label>
+                        <label class="kirim-jenis-opsi">
+                            <input type="radio" name="jenis" value="TIBA" @checked(old('jenis') === 'TIBA')>
+                            <span>
+                                <strong>Sudah tiba di tujuan</strong>
+                                <small>Status pengiriman berubah menjadi Tiba untuk dikonfirmasi penerima.</small>
+                            </span>
+                        </label>
+                    </div>
+                    @error('jenis')<span class="field-error">{{ $message }}</span>@enderror
+                </fieldset>
+
+                <div class="field @error('lokasi') has-error @enderror">
+                    <div class="kirim-gps-bar">
+                        <label for="lokasi-cp">Lokasi saat ini <span class="required">*</span></label>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-gps">
+                            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-locate"/></svg>
+                            Ambil koordinat GPS
+                        </button>
+                    </div>
+                    <input class="input" id="lokasi-cp" name="lokasi" maxlength="255" required value="{{ old('lokasi') }}" placeholder="Misalnya Posko Kecamatan Dayeuhkolot">
+                    <span class="field-help" id="status-gps">Isi nama lokasi. Tombol GPS opsional untuk melengkapi titik koordinat.</span>
+                    @error('lokasi')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="field @error('lat') has-error @enderror">
+                        <label for="lat-cp">Latitude (opsional)</label>
+                        <input class="input mono" id="lat-cp" name="lat" type="number" step="0.0000001" inputmode="decimal" value="{{ old('lat') }}" placeholder="-6.9876543">
+                        @error('lat')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="field @error('lng') has-error @enderror">
+                        <label for="lng-cp">Longitude (opsional)</label>
+                        <input class="input mono" id="lng-cp" name="lng" type="number" step="0.0000001" inputmode="decimal" value="{{ old('lng') }}" placeholder="107.6123456">
+                        @error('lng')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                </div>
+
+                <div class="field @error('foto') has-error @enderror">
+                    <label for="foto-cp">Foto bukti (opsional)</label>
+                    <label class="dropzone" for="foto-cp">
+                        <input type="file" id="foto-cp" name="foto" accept="image/jpeg,image/png" capture="environment">
+                        <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+                        <span class="dropzone-title">Ambil foto atau pilih gambar</span>
+                        <span class="dropzone-hint">JPG atau PNG, maksimal 5 MB.</span>
+                    </label>
+                    <span class="kirim-foto-preview" id="nama-foto-cp" hidden></span>
+                    @error('foto')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+
+                <div class="field @error('catatan') has-error @enderror" style="margin-bottom: 0;">
+                    <label for="catatan-cp">Catatan kondisi perjalanan (opsional)</label>
+                    <textarea class="textarea" id="catatan-cp" name="catatan" rows="2" maxlength="500" placeholder="Misalnya lalu lintas lancar, muatan dalam kondisi baik">{{ old('catatan') }}</textarea>
+                    @error('catatan')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-primary btn-block">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
+                    Simpan checkpoint
+                </button>
+            </div>
+        </form>
+    @elseif ($pengiriman->status === \App\Models\Pengiriman::STATUS_DIKIRIM && ! $bolehUpdateCheckpoint)
+        <div class="alert alert-warning" role="status">
+            Hanya petugas yang ditugaskan (<strong>{{ $pengiriman->petugas?->name ?? '-' }}</strong>) yang dapat memperbarui checkpoint perjalanan ini.
+        </div>
+    @endif
+
+    {{-- Timeline Riwayat Checkpoint --}}
+    <section class="sheet" aria-labelledby="judul-riwayat">
+        <div class="sheet-section">
+            <div class="sheet-head">
+                <h2 id="judul-riwayat">Riwayat checkpoint</h2>
+                <span class="text-xs text-muted num">{{ $pengiriman->checkpoints->count() }} catatan</span>
+            </div>
+
+            @if ($pengiriman->checkpoints->isEmpty())
+                <p class="text-sm text-muted">Belum ada checkpoint tercatat. Checkpoint awal dibuat otomatis saat pengiriman diberangkatkan.</p>
+            @else
+                <ol class="timeline">
+                    @foreach ($pengiriman->checkpoints as $cp)
+                        <li class="{{ $cp->jenis === 'TIBA' ? 'is-masuk' : 'is-keluar' }}">
+                            <p class="timeline-title">{{ $cp->labelJenis() }} — {{ $cp->lokasi ?? '-' }}</p>
+                            <p class="timeline-time num">
+                                {{ $cp->waktu ? $cp->waktu->format('d M Y, H:i') : '-' }}
+                                · oleh {{ $cp->petugas?->name ?? '-' }}
+                                @if ($cp->lat !== null && $cp->lng !== null)
+                                    · <span class="mono">({{ $cp->lat }}, {{ $cp->lng }})</span>
+                                @endif
+                            </p>
+                            @if ($cp->catatan)
+                                <p class="text-sm" style="margin: var(--space-1) 0 0;">{{ $cp->catatan }}</p>
+                            @endif
+                            @if ($cp->foto)
+                                <p style="margin: var(--space-1) 0 0;">
+                                    <a class="btn btn-ghost btn-sm" href="{{ route('panel.instansi.pengiriman.checkpoint.foto', [$pengiriman, $cp]) }}" target="_blank" rel="noopener">
+                                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-camera"/></svg>Lihat foto bukti
+                                    </a>
+                                </p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+        </div>
+    </section>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+(() => {
+    const btnGps = document.getElementById('btn-gps');
+    const latInput = document.getElementById('lat-cp');
+    const lngInput = document.getElementById('lng-cp');
+    const statusGps = document.getElementById('status-gps');
+
+    if (btnGps && latInput && lngInput) {
+        btnGps.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                if (statusGps) statusGps.textContent = 'Peramban tidak mendukung GPS. Isi nama lokasi secara manual.';
+                return;
+            }
+            btnGps.disabled = true;
+            if (statusGps) statusGps.textContent = 'Mengambil koordinat GPS...';
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    latInput.value = pos.coords.latitude.toFixed(7);
+                    lngInput.value = pos.coords.longitude.toFixed(7);
+                    if (statusGps) statusGps.textContent = 'Koordinat GPS berhasil diisi.';
+                    btnGps.disabled = false;
+                },
+                () => {
+                    if (statusGps) statusGps.textContent = 'Gagal membaca GPS. Pastikan izin lokasi aktif atau isi lokasi manual.';
+                    btnGps.disabled = false;
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        });
+    }
+
+    const fotoInput = document.getElementById('foto-cp');
+    const namaFoto = document.getElementById('nama-foto-cp');
+    if (fotoInput && namaFoto) {
+        fotoInput.addEventListener('change', () => {
+            const berkas = fotoInput.files?.[0];
+            if (berkas) {
+                namaFoto.textContent = `Berkas dipilih: ${berkas.name}`;
+                namaFoto.hidden = false;
+            } else {
+                namaFoto.textContent = '';
+                namaFoto.hidden = true;
+            }
+        });
+    }
+})();
+</script>
+@endpush
