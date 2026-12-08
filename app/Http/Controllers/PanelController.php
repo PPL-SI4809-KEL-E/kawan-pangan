@@ -23,6 +23,10 @@ class PanelController extends Controller
     public function admin(): View
     {
         $ambang = rescue(fn () => AmbangStatus::query()->find(1), null, false);
+        $gudang = Gudang::query()
+            ->selectRaw('COUNT(*) AS total, SUM(CASE WHEN aktif THEN 1 ELSE 0 END) AS aktif')
+            ->toBase()
+            ->first();
 
         return view('admin.dashboard', [
             'ringkasan' => [
@@ -31,8 +35,8 @@ class PanelController extends Controller
                     ->where('status', StatusAkun::Menunggu)
                     ->count(),
                 'wilayah' => Wilayah::query()->count(),
-                'gudang_aktif' => Gudang::query()->where('aktif', true)->count(),
-                'gudang_total' => Gudang::query()->count(),
+                'gudang_aktif' => (int) ($gudang->aktif ?? 0),
+                'gudang_total' => (int) ($gudang->total ?? 0),
                 'komoditas' => Komoditas::query()->count(),
                 'instansi' => Instansi::query()->count(),
                 'ambang_kritis' => (int) ($ambang->kritis_hari ?? 14),

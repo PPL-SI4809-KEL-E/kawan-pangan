@@ -79,12 +79,12 @@
                 <p>Lihat stok tiap gudang dan catat barang masuk, penyaluran, rusak, retur, atau stock opname.</p>
                 <span class="tile-foot">Buka daftar stok <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></span>
             </a>
-            <div class="tile is-soon" aria-disabled="true">
+            <a class="tile" href="{{ route('panel.instansi.pengiriman.index') }}">
                 <span class="tile-icon"><svg class="icon"><use href="#i-truck"/></svg></span>
-                <h3 class="tile-title">Penyaluran dan pengiriman</h3>
-                <p>Verifikasi laporan kebutuhan dan buat rencana pengiriman bantuan.</p>
-                <span class="tile-foot"><span class="badge badge-netral">Sprint 3 · PBI-21</span></span>
-            </div>
+                <h3 class="tile-title">Pengiriman bantuan</h3>
+                <p>Berangkatkan pengiriman yang sudah disetujui dan perbarui checkpoint perjalanan dari lapangan.</p>
+                <span class="tile-foot">Buka daftar pengiriman <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></span>
+            </a>
             <a class="tile" href="{{ url('/') }}">
                 <span class="tile-icon"><svg class="icon"><use href="#i-layers"/></svg></span>
                 <h3 class="tile-title">Peta ketersediaan</h3>

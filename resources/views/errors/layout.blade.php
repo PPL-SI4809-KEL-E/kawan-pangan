@@ -105,9 +105,9 @@
                                 <a class="btn btn-secondary btn-sm" href="{{ url('/') }}">Ke beranda</a>
                             @else
                                 <a class="btn btn-primary btn-sm" href="{{ url('/') }}">Kembali ke beranda</a>
-                                @hasSection('extra_action')
-                                    @yield('extra_action')
-                                @endif
+                            @endif
+                            @hasSection('extra_action')
+                                @yield('extra_action')
                             @endif
                         </div>
                     </div>
