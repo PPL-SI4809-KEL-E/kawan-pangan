@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\Role;
+use App\Models\Laporan;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -71,23 +72,27 @@ class LaporanPolicy
     }
 
     /**
-     * Kepala Wilayah hanya boleh mengubah laporan di wilayahnya sendiri.
+     * Kepala Wilayah hanya boleh mengubah laporan di wilayahnya sendiri,
+     * dan hanya selama laporan masih DRAF (PSKE-120).
      *
      * @param  Model  $laporan  Model laporan dengan atribut `kode_wilayah` (atau `wilayah_kode`).
      */
     public function update(User $user, Model $laporan): bool
     {
         return $user->role === Role::KepalaWilayah
-            && $this->wilayahCocok($user, $laporan);
+            && $this->wilayahCocok($user, $laporan)
+            && $this->masihDraf($laporan);
     }
 
     /**
-     * Kepala Wilayah hanya boleh menghapus/membatalkan laporan di wilayahnya sendiri.
+     * Kepala Wilayah hanya boleh menghapus laporan di wilayahnya sendiri,
+     * dan hanya selama laporan masih DRAF (PSKE-120).
      */
     public function delete(User $user, Model $laporan): bool
     {
         return $user->role === Role::KepalaWilayah
-            && $this->wilayahCocok($user, $laporan);
+            && $this->wilayahCocok($user, $laporan)
+            && $this->masihDraf($laporan);
     }
 
     /**
@@ -97,6 +102,15 @@ class LaporanPolicy
     {
         return $user->role === Role::BadanResmi
             && $user->instansi_id !== null;
+    }
+
+    /**
+     * Laporan yang sudah DIAJUKAN atau diproses tidak boleh diubah atau dihapus.
+     * Status kosong dianggap DRAF karena itu nilai default kolom `status`.
+     */
+    private function masihDraf(Model $laporan): bool
+    {
+        return ($laporan->getAttribute('status') ?? Laporan::STATUS_DRAF) === Laporan::STATUS_DRAF;
     }
 
     /**
