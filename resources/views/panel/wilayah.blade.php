@@ -1,4 +1,4 @@
-{{-- PBI-04 · Panel Kepala Wilayah (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, pembaruan Sprint 3: PSKE-140 --}}
+{{-- PBI-04 · Panel Kepala Wilayah (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, pembaruan Sprint 3: PSKE-140, ringkasan prioritas: PSKE-146 --}}
 @extends('layouts.panel')
 
 @section('title', 'Panel Kepala Wilayah')
@@ -22,6 +22,10 @@
             </span>
         </div>
     </section>
+
+    @isset($prioritas)
+        @include('panel.partials.prioritas', ['prioritas' => $prioritas, 'peran' => 'wilayah'])
+    @endisset
 
     <section>
         <div class="section-head">

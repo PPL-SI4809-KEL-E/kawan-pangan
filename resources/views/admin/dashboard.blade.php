@@ -1,4 +1,4 @@
-{{-- PBI-04 · M-10 Panel Superadmin (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, ringkasan nyata: PSKE-142 --}}
+{{-- PBI-04 · M-10 Panel Superadmin (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, ringkasan nyata: PSKE-142, ringkasan prioritas: PSKE-146 --}}
 @extends('layouts.admin')
 
 @section('title', 'Panel Superadmin')
@@ -31,6 +31,10 @@
             <span class="welcome-fact"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-warehouse"/></svg><strong class="num">{{ $fmt($r['gudang_aktif']) }}</strong> gudang aktif</span>
         </div>
     </section>
+
+    @isset($prioritas)
+        @include('panel.partials.prioritas', ['prioritas' => $prioritas, 'peran' => 'admin'])
+    @endisset
 
     <section>
         <div class="section-head">
