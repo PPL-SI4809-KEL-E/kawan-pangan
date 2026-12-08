@@ -13,6 +13,11 @@
   .kirim-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
   .kirim-resi { font-family: var(--font-mono); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text); }
   .kirim-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+  /* Di HP filter dilipat ke baris berikutnya supaya semua status terlihat (temuan UAT T-08). */
+  @media (max-width: 767px) {
+    .kirim-filter { flex-wrap: wrap; overflow-x: visible; }
+    .kirim-filter .btn { min-height: 44px; }
+  }
   @media (min-width: 768px) {
     .kirim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -85,7 +90,7 @@
                     <span>Petugas: <strong>{{ $item->petugas?->name ?? '-' }}</strong></span>
                     <span>Item: <strong class="num">{{ $item->detail->count() }}</strong> komoditas</span>
                     @if ($item->jadwal_berangkat)
-                        <span>Jadwal: <strong class="num">{{ $item->jadwal_berangkat->format('d M Y H:i') }}</strong></span>
+                        <span>Jadwal: <strong class="num">{{ $item->jadwal_berangkat->translatedFormat('d M Y H:i') }}</strong></span>
                     @endif
                 </div>
             </a>

@@ -49,13 +49,13 @@
                 </tr>
                 <tr>
                     <th scope="row">Terdaftar Pada</th>
-                    <td class="num">{{ $user->created_at?->format('d M Y, H:i') ?? '-' }}</td>
+                    <td class="num">{{ $user->created_at?->translatedFormat('d M Y, H:i') ?? '-' }}</td>
                 </tr>
                 @if ($user->diverifikasi_pada)
                     <tr>
                         <th scope="row">Diverifikasi Pada</th>
                         <td>
-                            <span class="num">{{ $user->diverifikasi_pada->format('d M Y, H:i') }}</span>
+                            <span class="num">{{ $user->diverifikasi_pada->translatedFormat('d M Y, H:i') }}</span>
                             @if ($user->verifikator)
                                 <div class="text-muted text-xs">Oleh: {{ $user->verifikator->name }}</div>
                             @endif

@@ -71,15 +71,15 @@
                 </div>
                 <div>
                     <dt>Disetujui pada</dt>
-                    <dd class="num">{{ $pengiriman->disetujui_pada ? $pengiriman->disetujui_pada->format('d M Y, H:i') : '-' }}</dd>
+                    <dd class="num">{{ $pengiriman->disetujui_pada ? $pengiriman->disetujui_pada->translatedFormat('d M Y, H:i') : '-' }}</dd>
                 </div>
                 <div>
                     <dt>Berangkat pada</dt>
-                    <dd class="num">{{ $pengiriman->berangkat_pada ? $pengiriman->berangkat_pada->format('d M Y, H:i') : 'Belum berangkat' }}</dd>
+                    <dd class="num">{{ $pengiriman->berangkat_pada ? $pengiriman->berangkat_pada->translatedFormat('d M Y, H:i') : 'Belum berangkat' }}</dd>
                 </div>
                 <div>
                     <dt>Estimasi tiba</dt>
-                    <dd class="num">{{ $pengiriman->estimasi_tiba ? $pengiriman->estimasi_tiba->format('d M Y, H:i') : '-' }}</dd>
+                    <dd class="num">{{ $pengiriman->estimasi_tiba ? $pengiriman->estimasi_tiba->translatedFormat('d M Y, H:i') : '-' }}</dd>
                 </div>
             </dl>
         </div>
@@ -261,7 +261,7 @@
                         <li class="{{ $cp->jenis === 'TIBA' ? 'is-masuk' : 'is-keluar' }}">
                             <p class="timeline-title">{{ $cp->labelJenis() }} — {{ $cp->lokasi ?? '-' }}</p>
                             <p class="timeline-time num">
-                                {{ $cp->waktu ? $cp->waktu->format('d M Y, H:i') : '-' }}
+                                {{ $cp->waktu ? $cp->waktu->translatedFormat('d M Y, H:i') : '-' }}
                                 · oleh {{ $cp->petugas?->name ?? '-' }}
                                 @if ($cp->lat !== null && $cp->lng !== null)
                                     · <span class="mono">({{ $cp->lat }}, {{ $cp->lng }})</span>
