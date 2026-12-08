@@ -32,14 +32,15 @@
 </nav>
 
 @if ($laporan->isEmpty())
+    @php($tanpaWilayah = trim((string) auth()->user()->kode_wilayah) === '')
     <div class="sheet">
         <div class="sheet-section">
-            <div class="state {{ trim((string) auth()->user()->kode_wilayah) === '' ? 'state-waspada' : '' }}">
+            <div class="state {{ $tanpaWilayah ? 'state-waspada' : '' }}">
                 <span class="state-icon" aria-hidden="true">
-                    <svg class="icon"><use href="{{ trim((string) auth()->user()->kode_wilayah) === '' ? '#i-alert' : '#i-file' }}"/></svg>
+                    <svg class="icon"><use href="{{ $tanpaWilayah ? '#i-alert' : '#i-file' }}"/></svg>
                 </span>
                 <div class="state-content">
-                    @if (trim((string) auth()->user()->kode_wilayah) === '')
+                    @if ($tanpaWilayah)
                         <p class="state-title">Wilayah penugasan belum diatur</p>
                         <p class="state-text">Akun Anda belum ditugaskan ke wilayah. Hubungi Superadmin.</p>
                     @elseif ($statusAktif)

@@ -46,7 +46,8 @@ class HalamanErrorTest extends TestCase
         $this->view('errors.419')
             ->assertSee('Sesi halaman sudah kedaluwarsa')
             ->assertSee('Kode 419')
-            ->assertSee('Masuk ulang');
+            ->assertSee('Masuk ulang')
+            ->assertDontSee('Kembali ke halaman sebelumnya');
 
         $this->view('errors.429')
             ->assertSee('Terlalu banyak percobaan')
@@ -55,5 +56,18 @@ class HalamanErrorTest extends TestCase
         $this->view('errors.500')
             ->assertSee('Terjadi gangguan di server')
             ->assertSee('Kode 500');
+    }
+
+    #[Test]
+    public function halaman_419_untuk_pengguna_masuk_tetap_menampilkan_tombol_kembali_ke_halaman_sebelumnya(): void
+    {
+        $kepalaWilayah = User::factory()->kepalaWilayah('32.04.12')->create();
+
+        $this->actingAs($kepalaWilayah)
+            ->view('errors.419')
+            ->assertSee('Kembali ke panel saya')
+            ->assertSee(url('/panel/wilayah'), false)
+            ->assertSee('Kembali ke halaman sebelumnya')
+            ->assertDontSee('Masuk ulang');
     }
 }
