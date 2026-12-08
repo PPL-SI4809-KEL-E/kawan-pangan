@@ -7,14 +7,14 @@
     <div class="page-actions"><button class="btn btn-primary" type="submit">Cari</button><a class="btn btn-secondary" href="{{ route('admin.komoditas.index') }}">Reset</a></div>
 </form>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar komoditas, geser untuk melihat semua kolom">
-    <table class="table"><thead><tr><th scope="col">Nama komoditas</th><th scope="col">Satuan</th><th scope="col">Aksi</th></tr></thead><tbody>
+    <table class="table"><thead><tr><th scope="col">Nama komoditas</th><th scope="col">Satuan</th><th scope="col" class="num">Kebutuhan/kapita/hari</th><th scope="col">Aksi</th></tr></thead><tbody>
     @forelse ($komoditas as $item)
-        <tr><td>{{ $item->nama }}</td><td>{{ $item->satuan }}</td><td><div class="page-actions">
+        <tr><td>{{ $item->nama }}</td><td>{{ $item->satuan }}</td><td class="num">{{ $item->kebutuhan_per_kapita_harian !== null ? rtrim(rtrim(number_format((float) $item->kebutuhan_per_kapita_harian, 3, ',', '.'), '0'), ',').' '.$item->satuan : 'Belum diatur' }}</td><td><div class="page-actions">
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.komoditas.edit', $item) }}" aria-label="Ubah {{ $item->nama }}">Ubah</a>
             <form method="post" action="{{ route('admin.komoditas.destroy', $item) }}" data-confirm="Hapus komoditas {{ $item->nama }}?">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
         </div></td></tr>
     @empty
-        <tr><td colspan="3">{{ request('q') ? 'Tidak ada komoditas yang sesuai pencarian.' : 'Belum ada komoditas. Tambahkan komoditas untuk memulai.' }}</td></tr>
+        <tr><td colspan="4">{{ request('q') ? 'Tidak ada komoditas yang sesuai pencarian.' : 'Belum ada komoditas. Tambahkan komoditas untuk memulai.' }}</td></tr>
     @endforelse
     </tbody></table>
 </div>
