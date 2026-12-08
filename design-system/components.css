@@ -226,6 +226,34 @@ input[type="file"]::file-selector-button {
 .col-status { width: 140px; white-space: nowrap; }
 .col-aksi { width: 180px; }
 
+/* .table-kartu: di HP tiap baris jadi kartu label–nilai, bukan tabel lebar yang digeser.
+   Setiap <td> wajib punya data-label (teks kolomnya); sel pertama jadi judul kartu. */
+@media (max-width: 767px) {
+  .table-wrap:has(> .table-kartu) { overflow: visible; background: none; border: 0; border-radius: 0; }
+  .table-kartu thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .table-kartu, .table-kartu tbody, .table-kartu tr, .table-kartu td { display: block; width: 100%; }
+  .table-kartu tbody { display: grid; gap: var(--space-3); }
+  .table-kartu tr {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-4);
+  }
+  .table-kartu tbody tr:hover { background: var(--color-surface); }
+  .table-kartu td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(7rem, 40%) 1fr;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .table-kartu td[data-label]::before { content: attr(data-label); color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .table-kartu tr > td:last-child { border-bottom: 0; }
+  .table-kartu tr > td:first-child { display: block; font-size: var(--font-size-base); padding-top: var(--space-3); }
+  .table-kartu tr > td:first-child::before { content: none; }
+}
+
 /* Pesan: .alert + .alert-error / -success / -warning / -info */
 .alert {
   display: flex;

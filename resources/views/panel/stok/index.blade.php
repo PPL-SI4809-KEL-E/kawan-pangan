@@ -60,7 +60,7 @@
 </form>
 
 <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar stok, geser untuk melihat semua kolom">
-    <table class="table">
+    <table class="table table-kartu">
         <thead>
             <tr>
                 <th scope="col">Komoditas</th>
@@ -80,19 +80,19 @@
             @forelse ($stok as $baris)
                 @php $est = $estimasi[$baris->id]; @endphp
                 <tr data-stok-id="{{ $baris->id }}">
-                    <td><strong>{{ $baris->komoditas->nama }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
-                    <td>{{ $baris->gudang->nama }}</td>
-                    <td>{{ $baris->komoditas->satuan }}</td>
-                    <td class="num">{{ $angka($baris->jumlah_fisik_layak) }}</td>
-                    <td class="num">{{ $angka($baris->cadangan_aktif) }}</td>
-                    <td class="num"><strong>{{ $angka($baris->tersedia) }}</strong></td>
-                    <td class="num">{{ $angka($est['pemakaian_harian']) }}</td>
-                    <td class="num">{{ $est['hari'] === null ? '–' : $angka($est['hari']) }}</td>
-                    <td>{{ $est['perkiraan_habis'] ?? '–' }}</td>
-                    <td>{{ ucfirst(strtolower(str_replace('_', ' ', $est['status']))) }}
+                    <td data-label="Komoditas"><strong>{{ $baris->komoditas->nama }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
+                    <td data-label="Gudang">{{ $baris->gudang->nama }}</td>
+                    <td data-label="Satuan">{{ $baris->komoditas->satuan }}</td>
+                    <td class="num" data-label="Stok fisik">{{ $angka($baris->jumlah_fisik_layak) }}</td>
+                    <td class="num" data-label="Cadangan">{{ $angka($baris->cadangan_aktif) }}</td>
+                    <td class="num" data-label="Tersedia"><strong>{{ $angka($baris->tersedia) }}</strong></td>
+                    <td class="num" data-label="Penggunaan harian (30 hari)">{{ $angka($est['pemakaian_harian']) }}</td>
+                    <td class="num" data-label="Hari tersisa">{{ $est['hari'] === null ? '–' : $angka($est['hari']) }}</td>
+                    <td data-label="Perkiraan habis">{{ $est['perkiraan_habis'] ?? '–' }}</td>
+                    <td data-label="Status">{{ ucfirst(strtolower(str_replace('_', ' ', $est['status']))) }}
                         @if ($est['pesan']) <small>{{ $est['pesan'] }}</small> @endif
                     </td>
-                    <td class="text-muted">{{ $baris->diperbarui_pada ? $baris->diperbarui_pada->translatedFormat('d M Y H:i') : 'Belum ada mutasi' }}</td>
+                    <td class="text-muted" data-label="Diperbarui">{{ $baris->diperbarui_pada ? $baris->diperbarui_pada->translatedFormat('d M Y H:i') : 'Belum ada mutasi' }}</td>
                 </tr>
             @empty
                 <tr>

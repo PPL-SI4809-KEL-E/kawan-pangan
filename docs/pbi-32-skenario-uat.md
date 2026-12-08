@@ -192,7 +192,7 @@ Temuan audit internal tanggal 8 Desember 2026 (bukan hasil UAT dengan responden)
 | T-01 | Audit HP | Semua formulir | Teks kolom isian 14px membuat iOS Safari memperbesar halaman saat kolom diketuk. | Sedang | Hadid | PSKE-147 | Diperbaiki: 16px di layar < 768px |
 | T-02 | Audit HP | Rincian akun, atur cakupan gudang | Kode tiket internal (PSKE-35/36/37, PSKE-49/50/51, Layar M-12) terlihat pengguna. | Rendah | Hadid | PSKE-147 | Diperbaiki |
 | T-03 | Audit HP | Panel Badan Resmi | Teks "(Layar M-12)" dan label "Sprint 3 · PBI-21" masih terlihat. | Rendah | Hadid | PSKE-149 | Menunggu PR #43 dan #48 masuk, lalu dirapikan |
-| T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | | | Terbuka: pertimbangkan tampilan kartu di HP |
+| T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | Hadid | PSKE-147 | Diperbaiki: tiap baris jadi kartu label–nilai di layar < 768px |
 | T-05 | Audit HP | Verifikasi akun | Tab status terpotong di HP tanpa tanda bahwa bisa digeser. | Rendah | | | Terbuka |
 | T-06 | Audit HP | Header panel | Tinggi tautan logo 28px, di bawah anjuran 44px untuk area ketuk. | Rendah | | | Terbuka |
 | | UAT | | | | | | |
