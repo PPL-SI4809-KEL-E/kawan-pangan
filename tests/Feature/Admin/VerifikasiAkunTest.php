@@ -56,6 +56,22 @@ class VerifikasiAkunTest extends TestCase
     }
 
     /**
+     * Tab status berupa navigasi; hanya tab yang dipilih bertanda aria-current (temuan UAT T-05).
+     */
+    public function test_tab_status_berupa_navigasi_dengan_tab_aktif_ditandai(): void
+    {
+        $html = $this->actingAs($this->superadmin)
+            ->get(route('admin.akun.index', ['status' => 'AKTIF']))
+            ->assertOk()
+            ->assertSee('<nav class="tab-bar" aria-label="Saring akun menurut status">', false)
+            ->getContent();
+
+        preg_match('/<nav class="tab-bar".*?<\/nav>/s', $html, $tab);
+        $this->assertSame(1, substr_count($tab[0], 'aria-current="page"'));
+        $this->assertMatchesRegularExpression('/aria-current="page"\s*>\s*Aktif\s*</', $tab[0]);
+    }
+
+    /**
      * PSKE-35 · Aktivasi Kepala Wilayah wajib disertai penugasan wilayah level kecamatan/desa.
      */
     public function test_aktivasi_kepala_wilayah_wajib_disertai_wilayah_kecamatan_atau_desa(): void

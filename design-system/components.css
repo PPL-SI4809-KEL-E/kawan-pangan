@@ -142,6 +142,12 @@ input[type="file"]::file-selector-button {
 .field-search { margin-bottom: var(--space-2); }
 .form-actions { margin-top: var(--space-4); }
 .tab-bar { display: flex; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); overflow-x: auto; }
+.tab-bar > * { flex: none; white-space: nowrap; }
+/* Di HP tab dilipat ke baris berikutnya, bukan terpotong di tepi layar; area ketuk 44px. */
+@media (max-width: 767px) {
+  .tab-bar { flex-wrap: wrap; overflow-x: visible; }
+  .tab-bar > .btn { min-height: 44px; }
+}
 .search-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 450px; }
 .search-bar .input { flex: 1 1 220px; width: auto; }
 
