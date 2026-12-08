@@ -12,7 +12,14 @@
         </div>
         <p>Pantau ketersediaan pangan di wilayah Anda dan kelola laporan kebutuhan bila stok mulai menipis.</p>
         <div class="welcome-facts">
-            <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-pin"/></svg>Wilayah penugasan <strong class="mono">{{ auth()->user()->kode_wilayah ?? 'Belum ditentukan' }}</strong></span>
+            @php($wilayahPenugasan = auth()->user()->wilayah)
+            <span class="welcome-fact"><svg class="icon icon-sm"><use href="#i-pin"/></svg>Wilayah penugasan
+                @if ($wilayahPenugasan)
+                    <strong>{{ $wilayahPenugasan->nama }}</strong> <span class="mono text-muted">{{ $wilayahPenugasan->kode }}</span>
+                @else
+                    <strong>{{ auth()->user()->kode_wilayah ?: 'Belum ditentukan' }}</strong>
+                @endif
+            </span>
         </div>
     </section>
 
@@ -38,7 +45,7 @@
                 <span class="tile-icon"><svg class="icon"><use href="#i-inbox"/></svg></span>
                 <h3 class="tile-title">Penerimaan bantuan</h3>
                 <p>Konfirmasi jumlah komoditas bantuan yang tiba, selisih, dan bukti foto.</p>
-                <span class="tile-foot"><span class="badge badge-netral">Sprint 3 · PBI-23</span></span>
+                <span class="tile-foot"><span class="badge badge-netral">Segera tersedia</span></span>
             </div>
         </div>
     </section>
