@@ -260,3 +260,89 @@
 @media (min-width: 768px) {
   .atlas-komoditas-wrap { padding-left: var(--space-6); padding-right: var(--space-6); }
 }
+
+/* Tambahan PSKE-145 (PBI-28): sebaran marker gudang, lingkaran radius, dan penanda wilayah belum tercakup */
+.atlas-lapisan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+.atlas-toggle,
+.atlas-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+.atlas-toggle input { margin: 0; accent-color: var(--color-primary); }
+.atlas-toggle-btn[aria-pressed="true"] {
+  border-color: var(--color-kritis);
+  background: var(--color-kritis-bg);
+  color: var(--color-kritis);
+}
+.atlas-toggle-btn:disabled { opacity: 0.5; cursor: default; }
+.atlas-toggle-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+.atlas-toggle-btn[aria-pressed="true"] .atlas-toggle-count { color: inherit; }
+.swatch-uncovered {
+  background: transparent;
+  border: 1.5px dashed var(--color-kritis);
+}
+
+.wil-row-uncovered {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border: 1px dashed var(--color-kritis);
+  border-radius: var(--radius-sm);
+  background: var(--color-kritis-bg);
+  color: var(--color-kritis);
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+}
+
+.peta-gudang-pin-wrap { background: transparent; border: 0; }
+.peta-gudang-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #FFFFFF;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-md);
+}
+.peta-gudang-pin svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gudang-popup { display: grid; gap: 3px; min-width: 180px; font-family: var(--font-family); font-size: var(--font-size-xs); color: var(--color-text); }
+.gudang-popup strong { font-size: var(--font-size-sm); }
+.gudang-popup-meta { color: var(--color-text-muted); }
+
+@media (min-width: 768px) {
+  .atlas-lapisan { padding-left: var(--space-6); padding-right: var(--space-6); }
+}

@@ -29,6 +29,9 @@ class LayananPetaChoropleth
         3 => 'Kecamatan',
     ];
 
+    /** Radius jangkauan bawaan (km) bila gudang belum mengisi radius_km (PSKE-145). */
+    public const RADIUS_BAWAAN_KM = 15.0;
+
     private const PRIORITAS_STATUS = [
         'kritis' => 5,
         'waspada' => 4,
@@ -96,6 +99,12 @@ class LayananPetaChoropleth
                 'komoditas_id' => $komoditasId,
                 'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
                 'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
+                'gudang' => [],
+                'ringkasan_cakupan' => [
+                    'jumlah_gudang' => 0,
+                    'tercakup' => 0,
+                    'belum_tercakup' => 0,
+                ],
                 'wilayah' => [],
             ];
         }
@@ -191,6 +200,9 @@ class LayananPetaChoropleth
             );
         })->values()->all();
 
+        $daftarGudangPeta = $this->susunSebaranGudang($gudangMap);
+        $belumTercakup = collect($hasilWilayah)->where('belum_tercakup', true)->count();
+
         return [
             'level' => $level,
             'level_nama' => self::LEVEL_NAMA[$level],
@@ -200,6 +212,12 @@ class LayananPetaChoropleth
             'komoditas_id' => $komoditasId,
             'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
             'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
+            'gudang' => $daftarGudangPeta,
+            'ringkasan_cakupan' => [
+                'jumlah_gudang' => count($daftarGudangPeta),
+                'tercakup' => count($hasilWilayah) - $belumTercakup,
+                'belum_tercakup' => $belumTercakup,
+            ],
             'wilayah' => $hasilWilayah,
         ];
     }
@@ -228,6 +246,8 @@ class LayananPetaChoropleth
 
         $gudangList = Gudang::query()
             ->where('aktif', true)
+            ->with('instansi:id,nama')
+            ->withCount('cakupan')
             ->when($kodeInduk !== null, function ($q) use ($kodeInduk) {
                 $q->where(function ($sub) use ($kodeInduk) {
                     $sub->where('kode_wilayah', $kodeInduk)
@@ -237,7 +257,7 @@ class LayananPetaChoropleth
                             ->orWhere('kode_kecamatan', 'like', $kodeInduk.'.%'));
                 });
             })
-            ->get(['id', 'nama', 'kode_wilayah'])
+            ->get(['id', 'nama', 'kode_wilayah', 'instansi_id', 'alamat', 'latitude', 'longitude', 'radius_km'])
             ->keyBy('id');
 
         foreach ($gudangList as $gudang) {
@@ -470,6 +490,7 @@ class LayananPetaChoropleth
             'cadangan_kg' => $rekapKg !== null ? round($rekapKg['cadangan_aktif'], 2) : 0.0,
             'rekap_satuan' => $rekapSatuanList,
             'jumlah_gudang' => $jumlahGudang,
+            'belum_tercakup' => $jumlahGudang === 0,
             'jumlah_gudang_lengkap' => $jumlahGudangLengkap,
             'kelengkapan_gudang' => [
                 'lengkap' => $jumlahGudangLengkap,
@@ -490,6 +511,37 @@ class LayananPetaChoropleth
             ],
             'aktivitas' => $aktivitas,
         ];
+    }
+
+    /**
+     * PSKE-145 (PBI-28): Susun daftar marker gudang aktif beserta radius jangkauan untuk level peta terbuka.
+     *
+     * @param  EloquentCollection<int, Gudang>  $gudangMap
+     * @return array<int, array<string, mixed>>
+     */
+    private function susunSebaranGudang(EloquentCollection $gudangMap): array
+    {
+        return $gudangMap->values()
+            ->filter(fn (Gudang $g) => $g->latitude !== null && $g->longitude !== null)
+            ->map(function (Gudang $g): array {
+                $radiusRaw = $g->radius_km !== null ? (float) $g->radius_km : null;
+                $pakaiBawaan = $radiusRaw === null || $radiusRaw <= 0.0;
+
+                return [
+                    'id' => (int) $g->id,
+                    'nama' => $g->nama,
+                    'instansi' => $g->instansi?->nama,
+                    'kode_wilayah' => $g->kode_wilayah,
+                    'alamat' => $g->alamat,
+                    'lat' => (float) $g->latitude,
+                    'lng' => (float) $g->longitude,
+                    'radius_km' => $pakaiBawaan ? self::RADIUS_BAWAAN_KM : round($radiusRaw, 2),
+                    'radius_bawaan' => $pakaiBawaan,
+                    'jumlah_cakupan' => (int) ($g->cakupan_count ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
