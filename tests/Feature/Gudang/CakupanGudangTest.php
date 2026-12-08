@@ -356,7 +356,7 @@ class CakupanGudangTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Atur Cakupan Wilayah Gudang');
-        $response->assertSee('Layar M-12');
+        $response->assertDontSee('Layar M-12');
         $response->assertSee($this->gudang->nama);
         $response->assertSee('Kecamatan Tanpa Cakupan Gudang');
     }
