@@ -250,7 +250,7 @@ input[type="file"]::file-selector-button {
   }
   .table-kartu td[data-label]::before { content: attr(data-label); color: var(--color-text-muted); font-size: var(--font-size-xs); }
   .table-kartu tr > td:last-child { border-bottom: 0; }
-  .table-kartu tr > td:first-child { display: block; font-size: var(--font-size-base); padding-top: var(--space-3); }
+  .table-kartu tr > td:first-child { display: block; font-size: var(--font-size-md); padding-top: var(--space-3); }
   .table-kartu tr > td:first-child::before { content: none; }
 }
 
