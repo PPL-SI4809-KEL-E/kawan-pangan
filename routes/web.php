@@ -13,6 +13,7 @@ use App\Http\Controllers\CakupanGudangController;
 use App\Http\Controllers\DaftarStokController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PengirimanController;
 use App\Http\Controllers\PetaChoroplethController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
@@ -88,6 +89,15 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
     // PSKE-107 · Catat mutasi stok oleh pengelola instansi (memakai LayananStok dari PSKE-52)
     Route::get('/stok/mutasi', [MutasiStokController::class, 'create'])->name('panel.instansi.stok.mutasi.create');
     Route::post('/stok/mutasi', [MutasiStokController::class, 'store'])->name('panel.instansi.stok.mutasi.store');
+
+    // PBI-24 / PSKE-113 · Berangkatkan pengiriman dan update checkpoint oleh petugas/pengelola
+    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
+        Route::get('/', [PengirimanController::class, 'index'])->name('index');
+        Route::get('/{pengiriman}', [PengirimanController::class, 'show'])->name('show');
+        Route::post('/{pengiriman}/berangkat', [PengirimanController::class, 'berangkatkan'])->name('berangkat');
+        Route::post('/{pengiriman}/checkpoint', [PengirimanController::class, 'simpanCheckpoint'])->name('checkpoint.store');
+        Route::get('/{pengiriman}/checkpoint/{checkpoint}/foto', [PengirimanController::class, 'fotoCheckpoint'])->name('checkpoint.foto');
+    });
 
     // PSKE-48 / Layar M-12 · Atur cakupan gudang oleh pengelola instansi (PSKE-49, PSKE-50, PSKE-51)
     Route::prefix('gudang/{gudang}/cakupan')->name('panel.instansi.gudang.cakupan.')->group(function () {
