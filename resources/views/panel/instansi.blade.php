@@ -1,4 +1,4 @@
-{{-- PBI-04 · Panel Badan Resmi (PSKE-16, PSKE-31). Tampilan v2: PSKE-92 --}}
+{{-- PBI-04 · Panel Badan Resmi (PSKE-16, PSKE-31). Tampilan v2: PSKE-92, ringkasan prioritas: PSKE-146 --}}
 @extends('layouts.panel')
 
 @section('title', 'Panel Badan Resmi')
@@ -19,11 +19,15 @@
         </div>
     </section>
 
+    @isset($prioritas)
+        @include('panel.partials.prioritas', ['prioritas' => $prioritas, 'peran' => 'instansi'])
+    @endisset
+
     {{-- Daftar gudang instansi dan akses Layar M-12 (PSKE-48 / PBI-10) --}}
     <section id="gudang">
         <div class="section-head">
             <h2>Gudang instansi</h2>
-            <p>Atur cakupan kecamatan dan gudang utama logistik pangan (Layar M-12).</p>
+            <p>Atur cakupan kecamatan dan gudang utama logistik pangan.</p>
         </div>
         @if (isset($gudangList) && $gudangList->isNotEmpty())
             <div class="table-wrap">
@@ -48,7 +52,7 @@
                                 </td>
                                 <td class="actions">
                                     @if (auth()->user()->isPengelolaInstansi())
-                                        <a href="{{ route('panel.instansi.gudang.cakupan.index', $gdg) }}" class="btn btn-primary btn-sm">Atur Cakupan (M-12)</a>
+                                        <a href="{{ route('panel.instansi.gudang.cakupan.index', $gdg) }}" class="btn btn-primary btn-sm">Atur cakupan</a>
                                     @else
                                         <span class="text-muted">Hanya pengelola</span>
                                     @endif
@@ -69,8 +73,8 @@
 
     <section>
         <div class="section-head">
-            <h2>Stok dan fitur berikutnya</h2>
-            <p>Fitur yang belum aktif menyusul sesuai jadwal sprint.</p>
+            <h2>Menu kerja</h2>
+            <p>Kelola stok, pengiriman bantuan, dan pantau peta ketersediaan.</p>
         </div>
         <div class="tile-grid">
             <a class="tile" href="{{ route('panel.instansi.stok.index') }}">

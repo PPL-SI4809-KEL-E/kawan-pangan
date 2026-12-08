@@ -83,7 +83,7 @@ class PetaChoroplethTest extends TestCase
             ->assertJsonPath('geojson_url', '/geojson/kecamatan/32.04.json');
 
         $kodesLv3 = collect($resLv3->json('wilayah'))->pluck('kode_wilayah')->all();
-        $this->assertEqualsCanonicalizing(['32.04.12', '32.04.13'], $kodesLv3);
+        $this->assertEqualsCanonicalizing(['32.04.12', '32.04.13', '32.04.14'], $kodesLv3);
         $this->assertNotContains('32.73.01', $kodesLv3);
 
         // Validasi parameter tidak sah ditolak 422

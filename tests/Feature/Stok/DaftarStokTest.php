@@ -147,6 +147,21 @@ class DaftarStokTest extends TestCase
             ->assertDontSee('888');
     }
 
+    public function test_tiap_sel_punya_label_untuk_tampilan_kartu_di_hp(): void
+    {
+        $this->buatStok($this->gudangA, $this->beras, '100.000');
+
+        $this->actingAs($this->pengelola())->get(route('panel.instansi.stok.index'))
+            ->assertOk()
+            ->assertSee('class="table table-kartu"', false)
+            ->assertSeeInOrder([
+                'data-label="Komoditas"', 'data-label="Gudang"', 'data-label="Satuan"',
+                'data-label="Stok fisik"', 'data-label="Cadangan"', 'data-label="Tersedia"',
+                'data-label="Penggunaan harian (30 hari)"', 'data-label="Hari tersisa"',
+                'data-label="Perkiraan habis"', 'data-label="Status"', 'data-label="Diperbarui"',
+            ], false);
+    }
+
     public function test_tersedia_tidak_pernah_negatif(): void
     {
         $user = $this->pengelola();
