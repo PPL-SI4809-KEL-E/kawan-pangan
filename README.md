@@ -169,6 +169,16 @@ DB_PASSWORD=<minta ke Hadid>
    ```bash
    curl -i http://localhost:8000/api/health
    ```
+5. (Opsional, untuk uji alur dan demo) Isi data simulasi dan akun demo per role. Kata sandi akun demo diambil dari `DEMO_PASSWORD` atau opsi `--password`, tidak pernah ditulis di kode:
+   ```bash
+   php artisan kawan:data-demo --force
+   ```
+   Command ini aman dijalankan berulang. Akun yang dibuat (semua aktif, ditandai data contoh):
+   * Kepala Wilayah Dayeuhkolot: `kepala.wilayah@demo.kawanpangan.test`
+   * Pengelola Bulog Jawa Barat: `pengelola.bulog@demo.kawanpangan.test`
+   * Petugas lapangan Bulog: `petugas.lapangan@demo.kawanpangan.test`
+
+   Pakai `--tanpa-akun` bila hanya perlu data wilayah, gudang, dan stok simulasi.
 
 ---
 
