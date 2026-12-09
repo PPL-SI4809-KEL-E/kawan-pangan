@@ -665,4 +665,264 @@ class LayananRekomendasiGudangTest extends TestCase
             )
         );
     }
+
+    public function test_rekomendasikan_gudang_mengembalikan_status_cakupan_utama_dan_pendukung(): void
+    {
+        $gudangUtama = Gudang::create([
+            'nama' => 'Gudang Utama Dayeuhkolot',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Dayeuhkolot',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '120.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '300.000',
+            'is_contoh' => false,
+        ]);
+
+        $hasilUtama = $this->layanan->rekomendasikanGudang(
+            $this->desa,
+            [$beras->id => '100.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertSame('32.04.12', $hasilUtama['kode_kecamatan']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA, $hasilUtama['status_rekomendasi']);
+        $this->assertFalse($hasilUtama['menggunakan_fallback']);
+        $this->assertSame($gudangUtama->id, $hasilUtama['gudang_rekomendasi']['gudang_id']);
+        $this->assertCount(2, $hasilUtama['daftar_kandidat']);
+
+        $hasilPendukung = $this->layanan->rekomendasikanGudang(
+            $this->desa,
+            [$beras->id => '200.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG, $hasilPendukung['status_rekomendasi']);
+        $this->assertFalse($hasilPendukung['menggunakan_fallback']);
+        $this->assertSame($gudangPendukung->id, $hasilPendukung['gudang_rekomendasi']['gudang_id']);
+    }
+
+    public function test_rekomendasikan_gudang_fallback_memprioritaskan_kabupaten_sama_saat_cakupan_kurang(): void
+    {
+        $kecamatanLainSatuKab = Wilayah::create([
+            'kode' => '32.04.13',
+            'nama' => 'Bojongsoang',
+            'kode_induk' => '32.04',
+        ]);
+
+        $kotaBandung = Wilayah::create([
+            'kode' => '32.73',
+            'nama' => 'Kota Bandung',
+            'kode_induk' => '32',
+        ]);
+
+        $kecamatanKotaBandung = Wilayah::create([
+            'kode' => '32.73.01',
+            'nama' => 'Sukasari',
+            'kode_induk' => $kotaBandung->kode,
+        ]);
+
+        $gudangCakupanKurang = Gudang::create([
+            'nama' => 'Gudang Cakupan Kurang',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Cakupan No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangFallbackLuarKab = Gudang::create([
+            'nama' => 'Gudang Fallback Luar Kabupaten',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $kecamatanKotaBandung->kode,
+            'alamat' => 'Jl. Sukasari No. 10',
+            'latitude' => -6.8700,
+            'longitude' => 107.5850,
+            'aktif' => true,
+        ]);
+
+        $gudangFallbackSatuKab = Gudang::create([
+            'nama' => 'Gudang Fallback Satu Kabupaten',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $kecamatanLainSatuKab->kode,
+            'alamat' => 'Jl. Bojongsoang No. 5',
+            'latitude' => -6.9800,
+            'longitude' => 107.6500,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangCakupanKurang->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangCakupanKurang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '40.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangFallbackLuarKab->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '500.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangFallbackSatuKab->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '150.000',
+            'is_contoh' => false,
+        ]);
+
+        $hasil = $this->layanan->rekomendasikanGudang(
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_FALLBACK_INSTANSI, $hasil['status_rekomendasi']);
+        $this->assertTrue($hasil['menggunakan_fallback']);
+        $this->assertSame($gudangFallbackSatuKab->id, $hasil['gudang_rekomendasi']['gudang_id']);
+        $this->assertSame(LayananRekomendasiGudang::CAKUPAN_LUAR, $hasil['gudang_rekomendasi']['status_cakupan']);
+        $this->assertSame(
+            [$gudangFallbackSatuKab->id, $gudangFallbackLuarKab->id, $gudangCakupanKurang->id],
+            $hasil['daftar_kandidat']->pluck('gudang_id')->all(),
+        );
+    }
+
+    public function test_rekomendasikan_gudang_parsial_dan_opsi_tanpa_fallback(): void
+    {
+        $gudangCakupan = Gudang::create([
+            'nama' => 'Gudang Cakupan Parsial',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Parsial No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangLuar = Gudang::create([
+            'nama' => 'Gudang Luar Parsial',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Luar No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangCakupan->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangCakupan->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '30.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangLuar->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '60.000',
+            'is_contoh' => false,
+        ]);
+
+        $hasilParsial = $this->layanan->rekomendasikanGudang(
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_PARSIAL, $hasilParsial['status_rekomendasi']);
+        $this->assertFalse($hasilParsial['menggunakan_fallback']);
+        $this->assertSame($gudangCakupan->id, $hasilParsial['gudang_rekomendasi']['gudang_id']);
+        $this->assertCount(2, $hasilParsial['daftar_kandidat']);
+
+        $tanpaFallback = $this->layanan->rekomendasikanGudang(
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+            $this->instansiUtama,
+            sertakanFallbackInstansi: false,
+        );
+
+        $this->assertCount(1, $tanpaFallback['daftar_kandidat']);
+        $this->assertSame($gudangCakupan->id, $tanpaFallback['gudang_rekomendasi']['gudang_id']);
+    }
+
+    public function test_rekomendasikan_gudang_tidak_tersedia_untuk_wilayah_invalid_atau_tanpa_gudang(): void
+    {
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        $hasilWilayahInvalid = $this->layanan->rekomendasikanGudang(
+            $this->kabupaten,
+            [$beras->id => '10.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertNull($hasilWilayahInvalid['kode_kecamatan']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_TIDAK_TERSEDIA, $hasilWilayahInvalid['status_rekomendasi']);
+        $this->assertNull($hasilWilayahInvalid['gudang_rekomendasi']);
+        $this->assertCount(0, $hasilWilayahInvalid['daftar_kandidat']);
+
+        $hasilTanpaGudang = $this->layanan->rekomendasikanGudang(
+            $this->kecamatan,
+            [$beras->id => '10.000'],
+            $this->instansiUtama,
+        );
+
+        $this->assertSame('32.04.12', $hasilTanpaGudang['kode_kecamatan']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_TIDAK_TERSEDIA, $hasilTanpaGudang['status_rekomendasi']);
+        $this->assertNull($hasilTanpaGudang['gudang_rekomendasi']);
+    }
 }

@@ -18,6 +18,18 @@ class LayananRekomendasiGudang
 
     public const CAKUPAN_PENDUKUNG = 'PENDUKUNG';
 
+    public const CAKUPAN_LUAR = 'LUAR_CAKUPAN';
+
+    public const STATUS_REKOMENDASI_CAKUPAN_UTAMA = 'CAKUPAN_UTAMA';
+
+    public const STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG = 'CAKUPAN_PENDUKUNG';
+
+    public const STATUS_REKOMENDASI_FALLBACK_INSTANSI = 'FALLBACK_INSTANSI';
+
+    public const STATUS_REKOMENDASI_PARSIAL = 'STOK_PARSIAL';
+
+    public const STATUS_REKOMENDASI_TIDAK_TERSEDIA = 'TIDAK_TERSEDIA';
+
     public function __construct(protected readonly LayananStok $layananStok = new LayananStok) {}
 
     /**
@@ -98,8 +110,51 @@ class LayananRekomendasiGudang
                     'nama_gudang' => (string) $gudang->nama,
                     'instansi_id' => (int) $gudang->instansi_id,
                     'kode_kecamatan' => $kodeKecamatan,
+                    'dalam_cakupan' => true,
+                    'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
                     'is_utama' => $isUtama,
                     'status_cakupan' => $isUtama ? self::CAKUPAN_UTAMA : self::CAKUPAN_PENDUKUNG,
+                ];
+            });
+    }
+
+    /**
+     * Ambil kandidat gudang aktif milik instansi yang berada di luar cakupan kecamatan tujuan
+     * sebagai alternatif fallback jika gudang cakupan belum ada atau stoknya kurang.
+     *
+     * @param  list<int>  $kecualikanGudangIds
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function ambilKandidatGudangLuarCakupan(
+        Wilayah|string $wilayahTujuan,
+        Instansi|int|null $instansi = null,
+        array $kecualikanGudangIds = [],
+    ): Collection {
+        $kodeKecamatan = $this->resolusiKodeKecamatan($wilayahTujuan);
+        if ($kodeKecamatan === null) {
+            return collect();
+        }
+
+        $instansiId = $instansi instanceof Instansi ? $instansi->id : $instansi;
+
+        return Gudang::query()
+            ->where('aktif', true)
+            ->when($instansiId !== null, fn (Builder $query) => $query->where('instansi_id', $instansiId))
+            ->when($kecualikanGudangIds !== [], fn (Builder $query) => $query->whereNotIn('id', $kecualikanGudangIds))
+            ->orderBy('nama')
+            ->orderBy('id')
+            ->get()
+            ->map(function (Gudang $gudang) use ($kodeKecamatan): array {
+                return [
+                    'gudang' => $gudang,
+                    'gudang_id' => (int) $gudang->id,
+                    'nama_gudang' => (string) $gudang->nama,
+                    'instansi_id' => (int) $gudang->instansi_id,
+                    'kode_kecamatan' => $kodeKecamatan,
+                    'dalam_cakupan' => false,
+                    'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
+                    'is_utama' => false,
+                    'status_cakupan' => self::CAKUPAN_LUAR,
                 ];
             });
     }
@@ -244,6 +299,96 @@ class LayananRekomendasiGudang
     }
 
     /**
+     * Hasilkan rekomendasi gudang asal lengkap beserta daftar kandidat terurut,
+     * status rekomendasi, indikator fallback, dan pesan alasan pemilihan.
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return array{
+     *     kode_kecamatan: string|null,
+     *     status_rekomendasi: string,
+     *     menggunakan_fallback: bool,
+     *     pesan: string,
+     *     gudang_rekomendasi: array<string, mixed>|null,
+     *     daftar_kandidat: Collection<int, array<string, mixed>>
+     * }
+     */
+    public function rekomendasikanGudang(
+        Wilayah|string $wilayahTujuan,
+        array $daftarKebutuhan = [],
+        Instansi|int|null $instansi = null,
+        ?int $kecualikanPengirimanId = null,
+        bool $sertakanFallbackInstansi = true,
+    ): array {
+        $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
+        $kodeKecamatan = $this->resolusiKodeKecamatan($wilayahTujuan);
+
+        if ($kodeKecamatan === null) {
+            return [
+                'kode_kecamatan' => null,
+                'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
+                'menggunakan_fallback' => false,
+                'pesan' => 'Wilayah tujuan tidak ditemukan atau belum berada pada tingkat kecamatan/desa.',
+                'gudang_rekomendasi' => null,
+                'daftar_kandidat' => collect(),
+            ];
+        }
+
+        $kandidatCakupan = $this->ambilKandidatGudangCakupan($kodeKecamatan, $instansi);
+        $semuaKandidat = $kandidatCakupan;
+
+        if ($sertakanFallbackInstansi) {
+            $idSudahAda = $kandidatCakupan->pluck('gudang_id')->map(fn ($id): int => (int) $id)->all();
+            $kandidatFallback = $this->ambilKandidatGudangLuarCakupan($kodeKecamatan, $instansi, $idSudahAda);
+            $semuaKandidat = $kandidatCakupan->concat($kandidatFallback);
+        }
+
+        if ($semuaKandidat->isEmpty()) {
+            return [
+                'kode_kecamatan' => $kodeKecamatan,
+                'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
+                'menggunakan_fallback' => false,
+                'pesan' => 'Belum ada gudang aktif yang tersedia untuk memenuhi pengiriman ke wilayah tujuan.',
+                'gudang_rekomendasi' => null,
+                'daftar_kandidat' => collect(),
+            ];
+        }
+
+        $daftarTerurut = $semuaKandidat
+            ->map(function (array $item) use ($kebutuhan, $kecualikanPengirimanId): array {
+                $evaluasi = $this->evaluasiDariKebutuhanTerformat(
+                    $item['gudang_id'],
+                    $kebutuhan,
+                    $kecualikanPengirimanId,
+                );
+
+                return array_merge($item, $evaluasi);
+            })
+            ->sort(fn (array $a, array $b): int => $this->bandingkanKandidat($a, $b))
+            ->values()
+            ->map(function (array $item, int $indeks): array {
+                $item['peringkat'] = $indeks + 1;
+
+                return $item;
+            });
+
+        /** @var array<string, mixed> $terbaik */
+        $terbaik = $daftarTerurut->first();
+        [$statusRekomendasi, $menggunakanFallback, $pesan] = $this->tentukanRingkasanRekomendasi(
+            $terbaik,
+            $kandidatCakupan->isNotEmpty(),
+        );
+
+        return [
+            'kode_kecamatan' => $kodeKecamatan,
+            'status_rekomendasi' => $statusRekomendasi,
+            'menggunakan_fallback' => $menggunakanFallback,
+            'pesan' => $pesan,
+            'gudang_rekomendasi' => $terbaik,
+            'daftar_kandidat' => $daftarTerurut,
+        ];
+    }
+
+    /**
      * Bandingkan dua kandidat gudang untuk menentukan urutan rekomendasi.
      *
      * @param  array<string, mixed>  $a
@@ -253,7 +398,9 @@ class LayananRekomendasiGudang
     {
         $perbandingan = [
             ((int) $b['memenuhi_semua']) <=> ((int) $a['memenuhi_semua']),
+            ((int) ($b['dalam_cakupan'] ?? true)) <=> ((int) ($a['dalam_cakupan'] ?? true)),
             ((int) $b['is_utama']) <=> ((int) $a['is_utama']),
+            ((int) ($b['sama_kabupaten'] ?? false)) <=> ((int) ($a['sama_kabupaten'] ?? false)),
             ((int) $b['jumlah_item_terpenuhi']) <=> ((int) $a['jumlah_item_terpenuhi']),
             bccomp((string) $a['total_kekurangan'], (string) $b['total_kekurangan'], 3),
             bccomp((string) $b['total_stok_tersedia'], (string) $a['total_stok_tersedia'], 3),
@@ -268,6 +415,69 @@ class LayananRekomendasiGudang
         }
 
         return 0;
+    }
+
+    /**
+     * Tentukan status rekomendasi, indikator fallback, dan pesan ringkasan berdasarkan kandidat terbaik.
+     *
+     * @param  array<string, mixed>  $terbaik
+     * @return array{0: string, 1: bool, 2: string}
+     */
+    private function tentukanRingkasanRekomendasi(array $terbaik, bool $adaGudangCakupan): array
+    {
+        $dalamCakupan = (bool) ($terbaik['dalam_cakupan'] ?? true);
+        $isUtama = (bool) ($terbaik['is_utama'] ?? false);
+        $memenuhiSemua = (bool) ($terbaik['memenuhi_semua'] ?? false);
+
+        if ($memenuhiSemua) {
+            if ($dalamCakupan && $isUtama) {
+                return [
+                    self::STATUS_REKOMENDASI_CAKUPAN_UTAMA,
+                    false,
+                    'Gudang utama untuk kecamatan tujuan tersedia dan stok mencukupi seluruh kebutuhan.',
+                ];
+            }
+
+            if ($dalamCakupan) {
+                return [
+                    self::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG,
+                    false,
+                    'Gudang pendukung untuk kecamatan tujuan direkomendasikan karena stok mencukupi seluruh kebutuhan.',
+                ];
+            }
+
+            $pesanFallback = $adaGudangCakupan
+                ? 'Stok pada gudang cakupan kecamatan tujuan belum mencukupi; direkomendasikan gudang alternatif instansi yang memenuhi kebutuhan.'
+                : 'Kecamatan tujuan belum memiliki gudang cakupan; direkomendasikan gudang aktif instansi yang memenuhi kebutuhan.';
+
+            return [
+                self::STATUS_REKOMENDASI_FALLBACK_INSTANSI,
+                true,
+                $pesanFallback,
+            ];
+        }
+
+        $pesanParsial = $dalamCakupan
+            ? 'Belum ada gudang yang memenuhi seluruh kebutuhan; ditampilkan gudang cakupan dengan ketersediaan stok terbaik.'
+            : 'Belum ada gudang cakupan maupun gudang instansi yang memenuhi seluruh kebutuhan; ditampilkan alternatif terdekat yang tersedia.';
+
+        return [
+            self::STATUS_REKOMENDASI_PARSIAL,
+            ! $dalamCakupan,
+            $pesanParsial,
+        ];
+    }
+
+    private function beradaDiKabupatenSama(string $kodeWilayahGudang, string $kodeKecamatanTujuan): bool
+    {
+        $bagianGudang = explode('.', trim($kodeWilayahGudang));
+        $bagianTujuan = explode('.', trim($kodeKecamatanTujuan));
+
+        if (count($bagianGudang) < 2 || count($bagianTujuan) < 2) {
+            return false;
+        }
+
+        return ($bagianGudang[0].'.'.$bagianGudang[1]) === ($bagianTujuan[0].'.'.$bagianTujuan[1]);
     }
 
     /**
