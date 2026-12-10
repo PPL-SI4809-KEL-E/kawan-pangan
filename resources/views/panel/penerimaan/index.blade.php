@@ -4,7 +4,7 @@
 <h1>Penerimaan bantuan</h1>
 <section class="card stack">
     @forelse ($pengiriman as $kiriman)
-        <span>{{ $kiriman->no_resi }}</span>
+        <a href="{{ route('panel.wilayah.penerimaan.edit', $kiriman) }}">Isi penerimaan · {{ $kiriman->no_resi }}</a>
     @empty
         <p>Belum ada pengiriman yang tiba di wilayah Anda.</p>
     @endforelse
