@@ -45,12 +45,12 @@
                 <p>Pantau status, ubah draf, dan lihat rincian laporan kebutuhan untuk wilayah Anda.</p>
                 <span class="tile-foot">Buka daftar laporan <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></span>
             </a>
-            <div class="tile is-soon" aria-disabled="true">
+            <a class="tile" href="{{ route('panel.wilayah.penerimaan.index') }}">
                 <span class="tile-icon"><svg class="icon"><use href="#i-inbox"/></svg></span>
                 <h3 class="tile-title">Penerimaan bantuan</h3>
                 <p>Konfirmasi jumlah komoditas bantuan yang tiba, selisih, dan bukti foto.</p>
-                <span class="tile-foot"><span class="badge badge-netral">Segera tersedia</span></span>
-            </div>
+                <span class="tile-foot">Buka pengiriman masuk</span>
+            </a>
         </div>
     </section>
 </div>

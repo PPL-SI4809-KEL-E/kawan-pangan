@@ -24,9 +24,7 @@
             'Utama' => [
                 ['label' => 'Dashboard', 'ikon' => 'i-home', 'url' => route('panel.wilayah'), 'aktif' => request()->routeIs('panel.wilayah')],
                 ['label' => 'Laporan kebutuhan', 'ikon' => 'i-file', 'url' => route('panel.wilayah.laporan.index'), 'aktif' => request()->routeIs('panel.wilayah.laporan.*')],
-            ],
-            'Segera hadir' => [
-                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'tag' => 'Segera'],
+                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'url' => route('panel.wilayah.penerimaan.index'), 'aktif' => request()->routeIs('panel.wilayah.penerimaan.*')],
             ],
         ];
     } else {
