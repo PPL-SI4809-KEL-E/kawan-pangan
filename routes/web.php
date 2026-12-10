@@ -64,6 +64,7 @@ Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->nam
     Route::get('/', [PanelController::class, 'wilayah']);
     Route::get('/penerimaan', [DrafPenerimaanController::class, 'index'])->name('.penerimaan.index');
     Route::get('/penerimaan/{pengiriman}', [DrafPenerimaanController::class, 'edit'])->name('.penerimaan.edit');
+    Route::put('/penerimaan/{pengiriman}', [DrafPenerimaanController::class, 'simpan'])->name('.penerimaan.simpan');
 });
 
 // PBI-19 · Ubah, hapus, dan pantau laporan kebutuhan milik wilayah (PSKE-108)

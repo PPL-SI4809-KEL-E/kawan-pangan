@@ -4,7 +4,9 @@
 <a href="{{ route('panel.wilayah.penerimaan.index') }}">Kembali ke pengiriman masuk</a>
 <h1>Penerimaan {{ $pengiriman->no_resi }}</h1>
 @php $draf = $pengiriman->draf_penerimaan ?? []; @endphp
-<div class="stack">
+<form class="stack" method="post" action="{{ route('panel.wilayah.penerimaan.simpan', $pengiriman) }}" enctype="multipart/form-data">
+    @csrf
+    @method('PUT')
     @foreach ($pengiriman->detail as $detail)
         @php $id = $detail->id; @endphp
         <fieldset class="card stack" data-dikirim="{{ $detail->jumlah_dikirim }}" style="min-width:0">
@@ -36,8 +38,9 @@
         @if (!empty($draf['foto']))
             <p>{{ count($draf['foto']) }} foto tersimpan. Pilih foto baru untuk mengganti semuanya.</p>
         @endif
+        <button class="btn btn-primary" @disabled($pengiriman->detail->isEmpty())>Simpan sebagai draf</button>
     </div>
-</div>
+</form>
 <script>
     const baris = document.querySelectorAll('[data-dikirim]');
     function perbaruiSelisih() {
