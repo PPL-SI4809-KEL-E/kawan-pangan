@@ -174,11 +174,25 @@ DB_PASSWORD=<minta ke Hadid>
    php artisan kawan:data-demo --force
    ```
    Command ini aman dijalankan berulang. Akun yang dibuat (semua aktif, ditandai data contoh):
+   * Superadmin demo: `admin@demo.kawanpangan.test` (terpisah dari Superadmin utama di `SUPERADMIN_EMAIL`)
    * Kepala Wilayah Dayeuhkolot: `kepala.wilayah@demo.kawanpangan.test`
    * Pengelola Bulog Jawa Barat: `pengelola.bulog@demo.kawanpangan.test`
    * Petugas lapangan Bulog: `petugas.lapangan@demo.kawanpangan.test`
 
    Pakai `--tanpa-akun` bila hanya perlu data wilayah, gudang, dan stok simulasi.
+
+### 4. Akun demo untuk dosen dan penguji
+
+Aplikasi live: https://si4809-kawan-pangan.laravel.cloud/login
+
+| Peran | Email | Yang bisa dicoba |
+| --- | --- | --- |
+| Superadmin | `admin@demo.kawanpangan.test` | Verifikasi akun, data master, ambang status, dashboard |
+| Kepala Wilayah | `kepala.wilayah@demo.kawanpangan.test` | Laporan kebutuhan Kec. Dayeuhkolot, dashboard wilayah |
+| Badan Resmi · Pengelola | `pengelola.bulog@demo.kawanpangan.test` | Daftar stok, catat mutasi, cakupan gudang, pengiriman |
+| Badan Resmi · Petugas | `petugas.lapangan@demo.kawanpangan.test` | Berangkatkan pengiriman dan isi checkpoint |
+
+Kata sandi **tidak** ditulis di repositori karena repositori ini publik. Kata sandi dibagikan langsung ke dosen lewat pesan pribadi. Semua akun memakai satu kata sandi yang sama dari `DEMO_PASSWORD`, dan bisa diganti dengan mengubah variabel itu lalu menjalankan ulang `php artisan kawan:data-demo --force`.
 
 ---
 
