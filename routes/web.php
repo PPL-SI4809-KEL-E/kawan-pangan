@@ -14,6 +14,7 @@ use App\Http\Controllers\DaftarStokController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PengirimanController;
+use App\Http\Controllers\DrafPenerimaanController;
 use App\Http\Controllers\PetaChoroplethController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
@@ -61,6 +62,7 @@ Route::middleware(['auth', 'role:SUPERADMIN'])->prefix('admin')->name('admin.')-
 
 Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->name('panel.wilayah')->group(function () {
     Route::get('/', [PanelController::class, 'wilayah']);
+    Route::get('/penerimaan', [DrafPenerimaanController::class, 'index'])->name('.penerimaan.index');
 });
 
 // PBI-19 · Ubah, hapus, dan pantau laporan kebutuhan milik wilayah (PSKE-108)
