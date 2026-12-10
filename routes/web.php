@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\OpsiRegistrasiController;
 use App\Http\Controllers\Auth\RegistrasiController;
 use App\Http\Controllers\CakupanGudangController;
 use App\Http\Controllers\DaftarStokController;
+use App\Http\Controllers\LacakPengirimanController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PengirimanController;
@@ -32,6 +33,11 @@ use Illuminate\Support\Facades\Route;
 
 // PSKE-69 + PSKE-106: beranda choropleth per level dengan ambang status Superadmin.
 Route::get('/', [PetaChoroplethController::class, 'beranda']);
+
+// PBI-25 · Lacak pengiriman publik dengan nomor resi (PSKE-143), dibatasi per IP agar resi tidak ditebak massal.
+Route::get('/lacak', [LacakPengirimanController::class, 'index'])
+    ->middleware('throttle:lacak')
+    ->name('lacak.index');
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
