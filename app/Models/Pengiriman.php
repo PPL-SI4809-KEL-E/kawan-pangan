@@ -44,6 +44,7 @@ class Pengiriman extends Model
     {
         return [
             'jadwal_berangkat' => 'datetime',
+            'draf_penerimaan' => 'array',
             'estimasi_tiba' => 'datetime',
             'disetujui_pada' => 'datetime',
             'berangkat_pada' => 'datetime',
