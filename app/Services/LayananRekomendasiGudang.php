@@ -6,10 +6,12 @@ use App\Models\Cadangan;
 use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
+use App\Models\Laporan;
 use App\Models\Stok;
 use App\Models\Wilayah;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LayananRekomendasiGudang
@@ -386,6 +388,71 @@ class LayananRekomendasiGudang
             'gudang_rekomendasi' => $terbaik,
             'daftar_kandidat' => $daftarTerurut,
         ];
+    }
+
+    /**
+     * Ambil daftar kebutuhan komoditas yang bernilai positif dari tabel detail_laporan.
+     *
+     * @return array<int, string>
+     */
+    public function ambilKebutuhanDariLaporan(Laporan|int $laporan): array
+    {
+        $laporanId = $laporan instanceof Laporan ? (int) $laporan->id : $laporan;
+
+        $daftarItem = DB::table('detail_laporan')
+            ->where('laporan_id', $laporanId)
+            ->orderBy('id')
+            ->get(['komoditas_id', 'jumlah_dibutuhkan'])
+            ->filter(fn (object $baris): bool => bccomp($this->formatKuantitas($baris->jumlah_dibutuhkan), '0.000', 3) > 0)
+            ->map(fn (object $baris): array => [
+                'komoditas_id' => (int) $baris->komoditas_id,
+                'jumlah_dibutuhkan' => $baris->jumlah_dibutuhkan,
+            ])
+            ->values()
+            ->all();
+
+        return $this->normalisasiKebutuhan($daftarItem);
+    }
+
+    /**
+     * Hasilkan rekomendasi gudang asal langsung dari data laporan kebutuhan
+     * menggunakan wilayah tujuan dan detail kebutuhan komoditas pada laporan tersebut.
+     *
+     * @return array{
+     *     laporan_id: int,
+     *     kode_laporan: string,
+     *     kode_kecamatan: string|null,
+     *     status_rekomendasi: string,
+     *     menggunakan_fallback: bool,
+     *     pesan: string,
+     *     gudang_rekomendasi: array<string, mixed>|null,
+     *     daftar_kandidat: Collection<int, array<string, mixed>>
+     * }
+     */
+    public function rekomendasikanUntukLaporan(
+        Laporan|int $laporan,
+        Instansi|int|null $instansi = null,
+        ?int $kecualikanPengirimanId = null,
+        bool $sertakanFallbackInstansi = true,
+    ): array {
+        $modelLaporan = $laporan instanceof Laporan
+            ? $laporan
+            : Laporan::findOrFail($laporan);
+
+        $kebutuhan = $this->ambilKebutuhanDariLaporan($modelLaporan);
+
+        $hasil = $this->rekomendasikanGudang(
+            wilayahTujuan: (string) $modelLaporan->kode_wilayah,
+            daftarKebutuhan: $kebutuhan,
+            instansi: $instansi,
+            kecualikanPengirimanId: $kecualikanPengirimanId,
+            sertakanFallbackInstansi: $sertakanFallbackInstansi,
+        );
+
+        return array_merge([
+            'laporan_id' => (int) $modelLaporan->id,
+            'kode_laporan' => (string) $modelLaporan->kode_laporan,
+        ], $hasil);
     }
 
     /**

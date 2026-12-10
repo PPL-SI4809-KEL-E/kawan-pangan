@@ -9,12 +9,14 @@ use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananRekomendasiGudang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -924,5 +926,176 @@ class LayananRekomendasiGudangTest extends TestCase
         $this->assertSame('32.04.12', $hasilTanpaGudang['kode_kecamatan']);
         $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_TIDAK_TERSEDIA, $hasilTanpaGudang['status_rekomendasi']);
         $this->assertNull($hasilTanpaGudang['gudang_rekomendasi']);
+    }
+
+    public function test_rekomendasikan_untuk_laporan_membaca_wilayah_dan_detail_kebutuhan(): void
+    {
+        $gudangUtama = Gudang::create([
+            'nama' => 'Gudang Utama Laporan',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama Laporan No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Laporan',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung Laporan No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $minyak = Komoditas::create(['nama' => 'Minyak Goreng', 'satuan' => 'liter']);
+
+        Stok::create([
+            'gudang_id' => $gudangUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '250.000',
+            'is_contoh' => false,
+        ]);
+        Stok::create([
+            'gudang_id' => $gudangUtama->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => '15.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '200.000',
+            'is_contoh' => false,
+        ]);
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => '60.000',
+            'is_contoh' => false,
+        ]);
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->desa->kode,
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-UJI-2026-001',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan bantuan pangan pascabanjir.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            [
+                'laporan_id' => $laporan->id,
+                'komoditas_id' => $beras->id,
+                'jumlah_dibutuhkan' => '150.000',
+                'stok_dilaporkan' => '10.000',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'laporan_id' => $laporan->id,
+                'komoditas_id' => $minyak->id,
+                'jumlah_dibutuhkan' => '40.000',
+                'stok_dilaporkan' => '5.000',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $hasil = $this->layanan->rekomendasikanUntukLaporan($laporan->id, $this->instansiUtama);
+
+        $this->assertSame($laporan->id, $hasil['laporan_id']);
+        $this->assertSame('LAP-UJI-2026-001', $hasil['kode_laporan']);
+        $this->assertSame('32.04.12', $hasil['kode_kecamatan']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG, $hasil['status_rekomendasi']);
+        $this->assertFalse($hasil['menggunakan_fallback']);
+        $this->assertSame($gudangPendukung->id, $hasil['gudang_rekomendasi']['gudang_id']);
+        $this->assertTrue($hasil['gudang_rekomendasi']['memenuhi_semua']);
+        $this->assertSame('190.000', $hasil['gudang_rekomendasi']['total_dibutuhkan']);
+    }
+
+    public function test_rekomendasikan_untuk_laporan_tanpa_detail_tetap_memprioritaskan_gudang_utama(): void
+    {
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Kosong Detail',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangUtama = Gudang::create([
+            'nama' => 'Gudang Utama Kosong Detail',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->kecamatan->kode,
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-UJI-2026-002',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Laporan awal tanpa rincian komoditas.',
+            'urgensi' => 'SEDANG',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $hasil = $this->layanan->rekomendasikanUntukLaporan($laporan, $this->instansiUtama);
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA, $hasil['status_rekomendasi']);
+        $this->assertSame($gudangUtama->id, $hasil['gudang_rekomendasi']['gudang_id']);
+        $this->assertSame(0, $hasil['gudang_rekomendasi']['total_item']);
     }
 }
