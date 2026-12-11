@@ -8,6 +8,7 @@ use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Laporan;
 use App\Models\Stok;
+use App\Models\User;
 use App\Models\Wilayah;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -445,6 +446,100 @@ class LayananRekomendasiGudang
             wilayahTujuan: (string) $modelLaporan->kode_wilayah,
             daftarKebutuhan: $kebutuhan,
             instansi: $instansi,
+            kecualikanPengirimanId: $kecualikanPengirimanId,
+            sertakanFallbackInstansi: $sertakanFallbackInstansi,
+        );
+
+        return array_merge([
+            'laporan_id' => (int) $modelLaporan->id,
+            'kode_laporan' => (string) $modelLaporan->kode_laporan,
+        ], $hasil);
+    }
+
+    /**
+     * Hasilkan rekomendasi gudang asal dengan ruang lingkup instansi mengikuti peran pengguna.
+     * Superadmin dapat melihat lintas instansi, Badan Resmi dibatasi pada instansinya sendiri,
+     * dan peran lain mengembalikan hasil tidak tersedia secara fail-closed.
+     *
+     * @param  array<int|string, mixed>  $daftarKebutuhan
+     * @return array{
+     *     kode_kecamatan: string|null,
+     *     status_rekomendasi: string,
+     *     menggunakan_fallback: bool,
+     *     pesan: string,
+     *     gudang_rekomendasi: array<string, mixed>|null,
+     *     daftar_kandidat: Collection<int, array<string, mixed>>
+     * }
+     */
+    public function rekomendasikanUntukPengguna(
+        User $pengguna,
+        Wilayah|string $wilayahTujuan,
+        array $daftarKebutuhan = [],
+        ?int $kecualikanPengirimanId = null,
+        bool $sertakanFallbackInstansi = true,
+    ): array {
+        $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
+
+        if ($pengguna->isSuperadmin()) {
+            return $this->rekomendasikanGudang(
+                wilayahTujuan: $wilayahTujuan,
+                daftarKebutuhan: $kebutuhan,
+                instansi: null,
+                kecualikanPengirimanId: $kecualikanPengirimanId,
+                sertakanFallbackInstansi: $sertakanFallbackInstansi,
+            );
+        }
+
+        if ($pengguna->isBadanResmi() && $pengguna->instansi_id !== null) {
+            return $this->rekomendasikanGudang(
+                wilayahTujuan: $wilayahTujuan,
+                daftarKebutuhan: $kebutuhan,
+                instansi: (int) $pengguna->instansi_id,
+                kecualikanPengirimanId: $kecualikanPengirimanId,
+                sertakanFallbackInstansi: $sertakanFallbackInstansi,
+            );
+        }
+
+        return [
+            'kode_kecamatan' => $this->resolusiKodeKecamatan($wilayahTujuan),
+            'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
+            'menggunakan_fallback' => false,
+            'pesan' => 'Pengguna tidak memiliki instansi pengelola gudang untuk meminta rekomendasi pengiriman.',
+            'gudang_rekomendasi' => null,
+            'daftar_kandidat' => collect(),
+        ];
+    }
+
+    /**
+     * Hasilkan rekomendasi gudang asal dari data laporan dengan ruang lingkup instansi pengguna.
+     *
+     * @return array{
+     *     laporan_id: int,
+     *     kode_laporan: string,
+     *     kode_kecamatan: string|null,
+     *     status_rekomendasi: string,
+     *     menggunakan_fallback: bool,
+     *     pesan: string,
+     *     gudang_rekomendasi: array<string, mixed>|null,
+     *     daftar_kandidat: Collection<int, array<string, mixed>>
+     * }
+     */
+    public function rekomendasikanLaporanUntukPengguna(
+        User $pengguna,
+        Laporan|int $laporan,
+        ?int $kecualikanPengirimanId = null,
+        bool $sertakanFallbackInstansi = true,
+    ): array {
+        $modelLaporan = $laporan instanceof Laporan
+            ? $laporan
+            : Laporan::findOrFail($laporan);
+
+        $kebutuhan = $this->ambilKebutuhanDariLaporan($modelLaporan);
+
+        $hasil = $this->rekomendasikanUntukPengguna(
+            pengguna: $pengguna,
+            wilayahTujuan: (string) $modelLaporan->kode_wilayah,
+            daftarKebutuhan: $kebutuhan,
             kecualikanPengirimanId: $kecualikanPengirimanId,
             sertakanFallbackInstansi: $sertakanFallbackInstansi,
         );

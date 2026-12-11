@@ -1098,4 +1098,206 @@ class LayananRekomendasiGudangTest extends TestCase
         $this->assertSame($gudangUtama->id, $hasil['gudang_rekomendasi']['gudang_id']);
         $this->assertSame(0, $hasil['gudang_rekomendasi']['total_item']);
     }
+
+    public function test_rekomendasikan_untuk_pengguna_membatasi_gudang_sesuai_peran_dan_instansi(): void
+    {
+        $gudangInstansiLainUtama = Gudang::create([
+            'nama' => 'Gudang Utama Instansi Lain',
+            'instansi_id' => $this->instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Instansi Lain No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangInstansiUtamaPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Instansi Utama',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Instansi Utama No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangInstansiLainUtama->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangInstansiUtamaPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiLainUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '500.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiUtamaPendukung->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '200.000',
+            'is_contoh' => false,
+        ]);
+
+        $pengelolaInstansiUtama = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansiUtama->id,
+        ]);
+        $pengelolaInstansiUtama->forceFill(['jabatan' => User::JABATAN_PENGELOLA])->save();
+
+        $hasilPengelola = $this->layanan->rekomendasikanUntukPengguna(
+            $pengelolaInstansiUtama,
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+        );
+
+        $this->assertCount(1, $hasilPengelola['daftar_kandidat']);
+        $this->assertSame($gudangInstansiUtamaPendukung->id, $hasilPengelola['gudang_rekomendasi']['gudang_id']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG, $hasilPengelola['status_rekomendasi']);
+
+        $superadmin = User::factory()->create([
+            'role' => Role::Superadmin->value,
+            'status' => StatusAkun::Aktif->value,
+        ]);
+
+        $hasilSuperadmin = $this->layanan->rekomendasikanUntukPengguna(
+            $superadmin,
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+        );
+
+        $this->assertCount(2, $hasilSuperadmin['daftar_kandidat']);
+        $this->assertSame($gudangInstansiLainUtama->id, $hasilSuperadmin['gudang_rekomendasi']['gudang_id']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA, $hasilSuperadmin['status_rekomendasi']);
+
+        $kepalaWilayah = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->kecamatan->kode,
+        ]);
+
+        $hasilKepalaWilayah = $this->layanan->rekomendasikanUntukPengguna(
+            $kepalaWilayah,
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+        );
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_TIDAK_TERSEDIA, $hasilKepalaWilayah['status_rekomendasi']);
+        $this->assertNull($hasilKepalaWilayah['gudang_rekomendasi']);
+        $this->assertCount(0, $hasilKepalaWilayah['daftar_kandidat']);
+
+        $badanResmiTanpaInstansi = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => null,
+        ]);
+
+        $hasilTanpaInstansi = $this->layanan->rekomendasikanUntukPengguna(
+            $badanResmiTanpaInstansi,
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+        );
+
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_TIDAK_TERSEDIA, $hasilTanpaInstansi['status_rekomendasi']);
+        $this->assertNull($hasilTanpaInstansi['gudang_rekomendasi']);
+    }
+
+    public function test_rekomendasikan_laporan_untuk_pengguna_menghubungkan_laporan_dan_instansi(): void
+    {
+        $gudangInstansiUtama = Gudang::create([
+            'nama' => 'Gudang Instansi Utama Terpilih',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Utama No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangInstansiLain = Gudang::create([
+            'nama' => 'Gudang Instansi Lain Terisolasi',
+            'instansi_id' => $this->instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Lain No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangInstansiLain->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiUtama->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '180.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiLain->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '500.000',
+            'is_contoh' => false,
+        ]);
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->desa->kode,
+        ]);
+
+        $pengelola = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansiUtama->id,
+        ]);
+        $pengelola->forceFill(['jabatan' => User::JABATAN_PENGELOLA])->save();
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-UJI-2026-003',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan beras warga desa.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $laporan->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_dibutuhkan' => '120.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $hasil = $this->layanan->rekomendasikanLaporanUntukPengguna($pengelola, $laporan);
+
+        $this->assertSame($laporan->id, $hasil['laporan_id']);
+        $this->assertSame('LAP-UJI-2026-003', $hasil['kode_laporan']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_FALLBACK_INSTANSI, $hasil['status_rekomendasi']);
+        $this->assertTrue($hasil['menggunakan_fallback']);
+        $this->assertSame($gudangInstansiUtama->id, $hasil['gudang_rekomendasi']['gudang_id']);
+        $this->assertCount(1, $hasil['daftar_kandidat']);
+    }
 }
