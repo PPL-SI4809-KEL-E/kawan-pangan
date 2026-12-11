@@ -38,6 +38,8 @@ class LacakPengirimanController extends Controller
                         'wilayahTujuan.induk:kode,nama',
                         'detail:id,pengiriman_id,komoditas_id,jumlah_dikirim',
                         'detail.komoditas:id,nama,satuan',
+                        // Hanya kolom publik checkpoint: tanpa petugas_id, foto, catatan, dan koordinat.
+                        'checkpoints' => fn ($q) => $q->select(['id', 'pengiriman_id', 'jenis', 'lokasi', 'waktu']),
                     ])
                     ->first();
 

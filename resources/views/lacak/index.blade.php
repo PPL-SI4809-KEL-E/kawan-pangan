@@ -115,6 +115,27 @@
                     </tr>
                 </table>
 
+                <h3 class="card-title lacak-sub" id="judul-perjalanan">Perjalanan</h3>
+                @if ($pengiriman->checkpoints->isEmpty())
+                    <p class="text-sm text-muted" data-lacak="belum-berangkat">
+                        @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DIBATALKAN)
+                            Pengiriman dibatalkan sebelum berangkat.
+                        @else
+                            Belum ada catatan perjalanan. Riwayat muncul setelah pengiriman diberangkatkan dari gudang.
+                        @endif
+                    </p>
+                @else
+                    {{-- Urutan terbaru di atas, sama seperti relasi checkpoints(). --}}
+                    <ol class="timeline" aria-labelledby="judul-perjalanan">
+                        @foreach ($pengiriman->checkpoints as $cp)
+                            <li class="{{ $cp->jenis === \App\Models\Checkpoint::JENIS_TIBA ? 'is-masuk' : 'is-keluar' }}" data-checkpoint="{{ $cp->jenis }}">
+                                <p class="timeline-title">{{ $cp->labelJenis() }}@if (filled($cp->lokasi)) · {{ $cp->lokasi }}@endif</p>
+                                <p class="timeline-time num">{{ $cp->waktu?->translatedFormat('d M Y H:i') ?? 'Waktu tidak tercatat' }}</p>
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+
                 @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DIBATALKAN)
                     <p class="alert alert-info" role="note">Pengiriman ini dibatalkan. Hubungi petugas atau kantor kelurahan untuk informasi pengganti.</p>
                 @endif
