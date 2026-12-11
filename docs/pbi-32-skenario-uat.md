@@ -52,7 +52,7 @@ Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setela
 | Persetujuan dan pembatalan pengiriman | PBI-22 (PSKE-111) | Rizky | Menunggu |
 | Berangkatkan pengiriman dan checkpoint | PBI-24 (PSKE-113) | Naufan | Menunggu (PR #43) |
 | Konfirmasi penerimaan per item | PBI-23 (PSKE-112) | Syamsul | Menunggu |
-| Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Menunggu |
+| Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Siap diuji (`/lacak`) |
 | Artikel dan kontak | PBI-27 (PSKE-144) | Yudha | Menunggu |
 | Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Menunggu |
 | Dashboard ringkasan | PBI-30 (PSKE-142, PSKE-146) | Hadid | Sebagian (panel Superadmin siap) |
@@ -70,7 +70,7 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | UAT-A2 | Ketuk salah satu kecamatan di peta. | Detail wilayah muncul: stok per komoditas, estimasi hari aman, waktu pembaruan dalam WIB. Di HP detail muncul sebagai panel bawah. | Siap | | |
 | UAT-A3 | Cari "Dayeuhkolot" di kolom pencarian peta. | Peta berpindah ke Dayeuhkolot dan detailnya terbuka. | Siap | | |
 | UAT-A4 | Buka alamat yang tidak ada, misalnya `/halaman-tidak-ada`. | Halaman 404 berbahasa Indonesia dengan tombol kembali ke beranda. | Siap | | |
-| UAT-A5 | Lacak pengiriman dengan nomor resi. | Status dan riwayat checkpoint tampil tanpa data pribadi. | Menunggu PBI-25 | | |
+| UAT-A5 | Buka `/lacak`, masukkan nomor resi (juga coba resi salah). | Status, asal, tujuan, muatan, dan riwayat checkpoint tampil tanpa nama, foto, catatan, atau koordinat petugas. Resi salah memunculkan pesan "tidak ditemukan". | Siap diuji | | |
 | UAT-A6 | Buka artikel dan kontak. | Artikel terbit dan kontak instansi tampil. | Menunggu PBI-27 | | |
 
 ### B. Registrasi dan Superadmin
