@@ -11,11 +11,11 @@ class Gudang extends Model
 {
     protected $table = 'gudang';
 
-    protected $fillable = ['nama', 'instansi_id', 'kode_wilayah', 'alamat', 'latitude', 'longitude', 'aktif'];
+    protected $fillable = ['nama', 'instansi_id', 'kode_wilayah', 'alamat', 'latitude', 'longitude', 'radius_km', 'aktif'];
 
     protected function casts(): array
     {
-        return ['latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'aktif' => 'boolean'];
+        return ['latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'radius_km' => 'decimal:2', 'aktif' => 'boolean'];
     }
 
     public function instansi(): BelongsTo
