@@ -91,6 +91,19 @@
                     <p class="sebaran-catatan" id="sebaran-netral" hidden></p>
                 </div>
 
+                <div class="atlas-lapisan" id="peta-lapisan" aria-label="Sebaran gudang dan cakupan" hidden>
+                    <label class="atlas-toggle">
+                        <input type="checkbox" id="toggle-gudang" checked>
+                        <span>Gudang &amp; radius</span>
+                        <span class="atlas-toggle-count" id="jumlah-gudang-peta">0</span>
+                    </label>
+                    <button type="button" class="atlas-toggle-btn" id="toggle-belum-tercakup" aria-pressed="false">
+                        <span class="swatch swatch-uncovered" aria-hidden="true"></span>
+                        <span>Belum tercakup</span>
+                        <span class="atlas-toggle-count" id="jumlah-belum-tercakup">0</span>
+                    </button>
+                </div>
+
                 <div class="atlas-komoditas-wrap" id="peta-komoditas-wrap" hidden>
                     <label class="sr-only" for="peta-komoditas">Filter komoditas</label>
                     <select class="select atlas-komoditas" id="peta-komoditas" aria-label="Filter komoditas">
