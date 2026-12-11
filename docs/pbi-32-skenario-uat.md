@@ -34,7 +34,7 @@ Langkah sebelum UAT (dikerjakan Scrum Master):
 
 Semua akun demo bertanda data contoh. Jangan pakai akun demo untuk data sungguhan.
 
-## 2. Status fitur per 8 Desember 2026
+## 2. Status fitur per 9 Desember 2026
 
 Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setelah tiketnya masuk `main`.
 
@@ -50,12 +50,12 @@ Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setela
 | Verifikasi, tolak, dan tutup laporan | PBI-20 (PSKE-109) | Calista | Menunggu |
 | Rencana pengiriman dan rekomendasi gudang | PBI-21 (PSKE-110) | Rizky | Menunggu |
 | Persetujuan dan pembatalan pengiriman | PBI-22 (PSKE-111) | Rizky | Menunggu |
-| Berangkatkan pengiriman dan checkpoint | PBI-24 (PSKE-113) | Naufan | Menunggu (PR #43) |
+| Berangkatkan pengiriman dan checkpoint | PBI-24 (PSKE-113) | Naufan | Siap |
 | Konfirmasi penerimaan per item | PBI-23 (PSKE-112) | Syamsul | Menunggu |
 | Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Menunggu |
 | Artikel dan kontak | PBI-27 (PSKE-144) | Yudha | Menunggu |
-| Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Menunggu |
-| Dashboard ringkasan | PBI-30 (PSKE-142, PSKE-146) | Hadid | Sebagian (panel Superadmin siap) |
+| Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Menunggu (PR #53) |
+| Dashboard ringkasan | PBI-30 (PSKE-142, PSKE-146) | Hadid | Siap |
 | Halaman error 403, 404, 419, 429, 500 | PSKE-141 | Hadid | Siap |
 
 ## 3. Skenario uji
@@ -85,7 +85,7 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | UAT-B6 | Nonaktifkan akun UAT-B4. | Akun tidak bisa login, riwayatnya tetap ada di daftar akun. | Siap | | |
 | UAT-B7 | Ubah ambang status stok, lalu buka beranda. | Warna wilayah di peta mengikuti ambang baru. | Siap | | |
 | UAT-B8 | Tambah komoditas, instansi, dan gudang baru. | Data baru muncul di daftar dan bisa dipilih di formulir terkait. | Siap | | |
-| UAT-B9 | Buka dashboard Superadmin. | Angka akun menunggu, wilayah terdaftar, dan gudang aktif sesuai data. | Siap | | |
+| UAT-B9 | Buka dashboard Superadmin. | Angka akun menunggu, wilayah terdaftar, dan gudang aktif sesuai data. Bagian **Prioritas hari ini** menampilkan stok kritis, laporan menunggu verifikasi, dan pengiriman aktif, masing-masing dengan waktu pembaruan. | Siap | | |
 
 ### C. Badan Resmi
 
@@ -99,17 +99,20 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | UAT-C6 | Login sebagai Petugas, coba buka halaman catat mutasi. | Akses ditolak (403) karena hanya Pengelola yang boleh mencatat mutasi. | Siap | | |
 | UAT-C7 | Verifikasi laporan kebutuhan yang masuk, tolak satu dengan alasan. | Status laporan berubah dan Kepala Wilayah melihat alasannya. | Menunggu PBI-20 | | |
 | UAT-C8 | Buat rencana pengiriman dari laporan terverifikasi, pilih gudang rekomendasi. | Rencana tersimpan dengan nomor resi. | Menunggu PBI-21 | | |
-| UAT-C9 | Setujui pengiriman, lalu berangkatkan dan isi checkpoint. | Stok gudang berkurang saat berangkat. Checkpoint tercatat berurutan. | Menunggu PBI-22, PBI-24 | | |
+| UAT-C9 | Setujui pengiriman, lalu berangkatkan dan isi checkpoint. | Stok gudang berkurang saat berangkat. Checkpoint tercatat berurutan. | Menunggu PBI-22 | | |
+| UAT-C10 | Login sebagai Petugas, buka **Pengiriman**, buka `RESI-SIM-BDG-001` yang sudah disetujui, tekan **Berangkatkan**, lalu isi checkpoint dengan foto dari kamera. | Status jadi Dikirim dan stok gudang asal berkurang. Checkpoint muncul berurutan di riwayat dengan waktu WIB. | Siap | | |
+| UAT-C11 | Login sebagai Pengelola, buka dashboard. | **Prioritas hari ini** hanya menghitung gudang instansi sendiri: stok kritis, laporan menunggu verifikasi, dan pengiriman aktif dari gudangnya, masing-masing dengan waktu pembaruan. | Siap | | |
 
 ### D. Kepala Wilayah
 
 | ID | Langkah | Hasil yang diharapkan | Status fitur | Hasil | Catatan |
 | --- | --- | --- | --- | --- | --- |
 | UAT-D1 | Login sebagai Kepala Wilayah. | Panel menampilkan nama kecamatan penugasan, bukan kode mentah. | Siap | | |
-| UAT-D2 | Buka **Laporan saya**. | Daftar laporan milik wilayah sendiri tampil dengan status masing-masing. | Siap | | |
+| UAT-D2 | Buka **Laporan saya**. | Daftar laporan milik wilayah sendiri tampil dengan status masing-masing (data demo: `LPR-DEMO-001` Draf, `002` Diajukan, `003` Ditolak dengan alasan). | Siap | | |
 | UAT-D3 | Buat laporan kebutuhan beras untuk 300 KK dengan lampiran foto, simpan sebagai draf, lalu ajukan. | Draf tersimpan. Setelah diajukan, laporan pindah dari status Draf. | Menunggu PBI-18 | | |
 | UAT-D4 | Ubah laporan berstatus Draf, lalu hapus draf lain. | Perubahan tersimpan dan draf terhapus beserta lampirannya. Tombol ubah dan hapus tidak muncul di laporan yang sudah diajukan. | Siap | | |
 | UAT-D5 | Konfirmasi penerimaan pengiriman: isi jumlah diterima, alasan selisih, dan foto bukti. | Stok wilayah bertambah sesuai jumlah diterima. Laporan berstatus selesai. | Menunggu PBI-23 | | |
+| UAT-D6 | Buka dashboard Kepala Wilayah. | **Prioritas hari ini** menampilkan komoditas kritis di wilayah sendiri, laporan yang sedang diproses beserta jumlah draf, dan pengiriman aktif menuju wilayah, masing-masing dengan waktu pembaruan. | Siap | | |
 
 ### E. Alur ujung ke ujung (demo utama)
 
@@ -185,16 +188,22 @@ Prioritas:
 - **Sedang**: alur bisa selesai tapi membingungkan atau lambat. Diperbaiki di Sprint 4.
 - **Rendah**: kosmetik. Masuk backlog.
 
-Temuan audit internal tanggal 8 Desember 2026 (bukan hasil UAT dengan responden) sudah dicatat di bawah.
+Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT dengan responden) sudah dicatat di bawah.
 
 | ID | Sumber | Halaman | Temuan | Prioritas | PIC | Tiket | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-01 | Audit HP | Semua formulir | Teks kolom isian 14px membuat iOS Safari memperbesar halaman saat kolom diketuk. | Sedang | Hadid | PSKE-147 | Diperbaiki: 16px di layar < 768px |
 | T-02 | Audit HP | Rincian akun, atur cakupan gudang | Kode tiket internal (PSKE-35/36/37, PSKE-49/50/51, Layar M-12) terlihat pengguna. | Rendah | Hadid | PSKE-147 | Diperbaiki |
-| T-03 | Audit HP | Panel Badan Resmi | Teks "(Layar M-12)" dan label "Sprint 3 · PBI-21" masih terlihat. | Rendah | Hadid | PSKE-149 | Menunggu PR #43 dan #48 masuk, lalu dirapikan |
-| T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | Hadid | PSKE-147 | Diperbaiki: tiap baris jadi kartu label–nilai di layar < 768px |
-| T-05 | Audit HP | Verifikasi akun | Tab status terpotong di HP tanpa tanda bahwa bisa digeser. | Rendah | | | Terbuka |
-| T-06 | Audit HP | Header panel | Tinggi tautan logo 28px, di bawah anjuran 44px untuk area ketuk. | Rendah | | | Terbuka |
+| T-03 | Audit HP | Panel Badan Resmi | Teks "(Layar M-12)" dan label "Sprint 3 · PBI-21" masih terlihat. | Rendah | Hadid | PSKE-146 | Diperbaiki (PR #52) |
+| T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | Hadid | PSKE-147 | Diperbaiki (PR #54): tiap baris jadi kartu label–nilai di layar < 768px |
+| T-05 | Audit HP | Verifikasi akun | Tab status terpotong di HP tanpa tanda bahwa bisa digeser. | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #55): tab dilipat ke baris kedua, tinggi 44px |
+| T-06 | Audit HP | Header panel | Tinggi tautan logo 28px, di bawah anjuran 44px untuk area ketuk. | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #55): tinggi 44px |
+| T-07 | Audit HP | Beranda | Pilihan komoditas di atlas teksnya 14px, iOS Safari memperbesar halaman saat diketuk. | Sedang | Hadid | PSKE-147 | Terbuka: menunggu PR #53 karena mengubah `beranda.css` yang sama |
+| T-08 | Audit HP | Daftar pengiriman | Filter status terpotong; "Dalam perjalanan" dan "Tiba di tujuan" di luar layar. | Sedang | Hadid | PSKE-147 | Diperbaiki (PR #56): filter dilipat ke baris kedua, tinggi 44px |
+| T-09 | Audit HP | Pengiriman, rincian akun | Tanggal tampil dalam bahasa Inggris ("09 Dec 2026"). | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #56): "09 Des 2026" |
+| T-10 | Audit HP | Akun, master gudang, wilayah, laporan, gudang instansi, cakupan, instansi, komoditas | Tabel lebar (450–894px) masih harus digeser ke samping. Di akun dan master gudang kolom Aksi di luar layar. | Sedang | Hadid | PSKE-147 | Terbuka: pakai `.table-kartu` seperti daftar stok |
+| T-11 | Audit HP | Tautan kembali, filter laporan | Tombol kecil (`btn-sm`) tingginya 32px, di bawah anjuran 44px. | Rendah | | | Terbuka |
+| T-12 | Audit HP | Login, atur cakupan | Area ketuk "Ingat saya" 22px. Kode gudang di atur cakupan teksnya di bawah 12px. | Rendah | | | Terbuka |
 | | UAT | | | | | | |
 
 ## 6. Bukti
