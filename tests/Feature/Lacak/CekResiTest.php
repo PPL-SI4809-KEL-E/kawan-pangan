@@ -120,4 +120,21 @@ class CekResiTest extends TestCase
 
         $this->get(route('lacak.index', ['resi' => 'KRM-X-31']))->assertStatus(429);
     }
+
+    #[Test]
+    public function beranda_menautkan_halaman_lacak(): void
+    {
+        $this->get('/')->assertOk()->assertSee('href="'.route('lacak.index').'"', false);
+    }
+
+    #[Test]
+    public function detail_pengiriman_panel_menautkan_halaman_lacak_publik(): void
+    {
+        $pengiriman = $this->buatPengiriman();
+
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee(route('lacak.index', ['resi' => 'KRM-2026-0001']), false);
+    }
 }
