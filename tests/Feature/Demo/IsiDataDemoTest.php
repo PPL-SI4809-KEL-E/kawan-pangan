@@ -6,8 +6,11 @@ use App\Console\Commands\IsiDataDemo;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Models\Gudang;
+use App\Models\Laporan;
+use App\Models\Pengiriman;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -91,5 +94,64 @@ class IsiDataDemoTest extends TestCase
 
         $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertFailed();
         $this->assertSame(0, Gudang::query()->count());
+    }
+
+    #[Test]
+    public function kepala_wilayah_demo_punya_laporan_contoh_per_status(): void
+    {
+        $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
+        $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
+
+        $kepala = User::query()->where('email', IsiDataDemo::AKUN_DEMO['kepala']['email'])->firstOrFail();
+        $laporan = Laporan::query()->where('pelapor_id', $kepala->id)->with('detail')->get()->keyBy('kode_laporan');
+
+        $this->assertCount(3, $laporan, 'Dijalankan dua kali tetap tiga laporan, tidak dobel.');
+        $this->assertSame(Laporan::STATUS_DRAF, $laporan['LPR-DEMO-001']->status);
+        $this->assertSame(Laporan::STATUS_DIAJUKAN, $laporan['LPR-DEMO-002']->status);
+        $this->assertSame(Laporan::STATUS_DITOLAK, $laporan['LPR-DEMO-003']->status);
+        $this->assertNotNull($laporan['LPR-DEMO-003']->alasan_penolakan);
+        $this->assertTrue($laporan->every(fn (Laporan $l) => $l->is_contoh && $l->detail->count() === 1));
+
+        $this->actingAs($kepala)->get(route('panel.wilayah.laporan.index'))
+            ->assertOk()
+            ->assertSee('LPR-DEMO-001')
+            ->assertSee('LPR-DEMO-003');
+    }
+
+    #[Test]
+    public function petugas_demo_ditugaskan_ke_satu_pengiriman_dan_bisa_berangkatkan(): void
+    {
+        $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
+
+        $petugas = User::query()->where('email', IsiDataDemo::AKUN_DEMO['petugas']['email'])->firstOrFail();
+        $pengiriman = Pengiriman::query()->where('no_resi', IsiDataDemo::RESI_PETUGAS_DEMO)->firstOrFail();
+
+        $this->assertSame($petugas->id, $pengiriman->petugas_id);
+        $this->assertTrue($petugas->can('update', $pengiriman));
+        $this->assertTrue($petugas->can('updateCheckpoint', $pengiriman));
+    }
+
+    #[Test]
+    public function tanggal_pengiriman_memakai_nama_bulan_indonesia(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-08 10:00', config('app.timezone')));
+
+        try {
+            $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
+            $petugas = User::query()->where('email', IsiDataDemo::AKUN_DEMO['petugas']['email'])->firstOrFail();
+            $pengiriman = Pengiriman::query()->where('no_resi', IsiDataDemo::RESI_PETUGAS_DEMO)->firstOrFail();
+
+            $this->actingAs($petugas)->get(route('panel.instansi.pengiriman.index'))
+                ->assertOk()
+                ->assertSee('09 Des 2026 08:00')
+                ->assertDontSee('09 Dec 2026');
+
+            $this->actingAs($petugas)->get(route('panel.instansi.pengiriman.show', $pengiriman))
+                ->assertOk()
+                ->assertSee('Des 2026')
+                ->assertDontSee('Dec 2026');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

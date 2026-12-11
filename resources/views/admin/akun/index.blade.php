@@ -13,7 +13,7 @@
     </div>
 
     {{-- Tab Filter Status --}}
-    <div class="tab-bar">
+    <nav class="tab-bar" aria-label="Saring akun menurut status">
         @php
             $daftarTab = [
                 'MENUNGGU' => ['label' => 'Menunggu Verifikasi', 'badge' => 'badge-waspada'],
@@ -28,6 +28,7 @@
             <a
                 href="{{ route('admin.akun.index', ['status' => $key, 'q' => $pencarian]) }}"
                 class="btn btn-sm {{ $statusDipilih === $key ? 'btn-primary' : 'btn-ghost' }}"
+                @if ($statusDipilih === $key) aria-current="page" @endif
             >
                 {{ $tab['label'] }}
                 @if ($key !== 'SEMUA')
@@ -37,7 +38,7 @@
                 @endif
             </a>
         @endforeach
-    </div>
+    </nav>
 
     {{-- Form Pencarian --}}
     <form method="GET" action="{{ route('admin.akun.index') }}" class="search-bar">

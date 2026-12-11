@@ -10,17 +10,18 @@ use App\Models\Instansi;
 use App\Models\Komoditas;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananRingkasanPanel;
 use Illuminate\View\View;
 
 /**
- * Kontroler panel/dashboard per role (PSKE-31, PBI-25 / PSKE-142).
+ * Kontroler panel/dashboard per role (PSKE-31, PBI-30 / PSKE-142, PSKE-146).
  */
 class PanelController extends Controller
 {
     /**
      * Panel untuk peran Superadmin (/admin) beserta ringkasan angka nyata (PSKE-142).
      */
-    public function admin(): View
+    public function admin(LayananRingkasanPanel $ringkasanPanel): View
     {
         $ambang = rescue(fn () => AmbangStatus::query()->find(1), null, false);
         $gudang = Gudang::query()
@@ -42,21 +43,24 @@ class PanelController extends Controller
                 'ambang_kritis' => (int) ($ambang->kritis_hari ?? 14),
                 'ambang_aman' => (int) ($ambang->aman_hari ?? 30),
             ],
+            'prioritas' => $ringkasanPanel->untuk(auth()->user()),
         ]);
     }
 
     /**
      * Panel untuk peran Kepala Wilayah (/panel/wilayah).
      */
-    public function wilayah(): View
+    public function wilayah(LayananRingkasanPanel $ringkasanPanel): View
     {
-        return view('panel.wilayah');
+        return view('panel.wilayah', [
+            'prioritas' => $ringkasanPanel->untuk(auth()->user()),
+        ]);
     }
 
     /**
      * Panel untuk peran Badan Resmi (/panel/instansi).
      */
-    public function instansi(): View
+    public function instansi(LayananRingkasanPanel $ringkasanPanel): View
     {
         $user = auth()->user();
         $gudangList = $user && $user->instansi_id
@@ -65,6 +69,7 @@ class PanelController extends Controller
 
         return view('panel.instansi', [
             'gudangList' => $gudangList,
+            'prioritas' => $ringkasanPanel->untuk($user),
         ]);
     }
 }
