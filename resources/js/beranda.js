@@ -278,6 +278,11 @@ async function mulai() {
     const drillWrap = document.getElementById('peta-drill-wrap');
     const drillBtn = document.getElementById('peta-drill-btn');
     const drillLabel = document.getElementById('peta-drill-label');
+    const lapisanWrap = document.getElementById('peta-lapisan');
+    const toggleGudang = document.getElementById('toggle-gudang');
+    const toggleBelumTercakup = document.getElementById('toggle-belum-tercakup');
+    const jumlahGudangPetaEl = document.getElementById('jumlah-gudang-peta');
+    const jumlahBelumTercakupEl = document.getElementById('jumlah-belum-tercakup');
     const tombolFilter = [...document.querySelectorAll('[data-filter]')];
     const desktop = window.matchMedia('(min-width: 1024px)');
 
@@ -289,6 +294,8 @@ async function mulai() {
 
     let filter = 'semua';
     let terpilih = null;
+    let tampilkanGudang = toggleGudang ? toggleGudang.checked : true;
+    let hanyaBelumTercakup = false;
     let data = [];
     let urut = [];
     let payloadAktif = awal.payload;
@@ -311,6 +318,7 @@ async function mulai() {
         worldCopyJump: false,
     }) : null;
     const grupLapisan = peta && L ? L.featureGroup().addTo(peta) : null;
+    const grupGudang = peta && L ? L.featureGroup().addTo(peta) : null;
     if (peta) {
         L.control.zoom({ position: 'bottomright' }).addTo(peta);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -371,14 +379,69 @@ async function mulai() {
 
     function gayaLapisan(w, aktif) {
         const poligon = penanda.get(w?.id)?.options?.className === 'peta-polygon';
+        const belumTercakup = Boolean(w?.belum_tercakup);
+        const warnaGaris = aktif ? TINTA : (belumTercakup ? '#B3321C' : '#FFFFFF');
+        const putus = belumTercakup ? '5 4' : null;
         if (poligon) {
             return aktif
-                ? { color: TINTA, weight: 2.8, fillOpacity: 0.92 }
-                : { color: '#FFFFFF', weight: 1.6, fillOpacity: 0.78 };
+                ? { color: warnaGaris, weight: 2.8, dashArray: putus, fillOpacity: 0.92 }
+                : { color: warnaGaris, weight: belumTercakup ? 2 : 1.6, dashArray: putus, fillOpacity: belumTercakup ? 0.58 : 0.78 };
         }
         return aktif
-            ? { color: TINTA, weight: 3, fillOpacity: 1 }
-            : { color: '#FFFFFF', weight: 2, fillOpacity: 1 };
+            ? { color: warnaGaris, weight: 3, dashArray: putus, fillOpacity: 1 }
+            : { color: warnaGaris, weight: 2, dashArray: putus, fillOpacity: 1 };
+    }
+
+    // PSKE-145 (PBI-28): Gambar marker gudang aktif beserta lingkaran radius jangkauannya di peta.
+    function buatPopupGudang(g) {
+        const box = el('div', 'gudang-popup');
+        box.append(el('strong', '', g.nama));
+        if (g.instansi) box.append(el('span', 'gudang-popup-meta', g.instansi));
+        const teksRadius = `${angka.format(g.radius_km)} km${g.radius_bawaan ? ' (bawaan)' : ''}`;
+        box.append(el('span', '', `Radius jangkauan: ${teksRadius}`));
+        box.append(el('span', '', `Cakupan tercatat: ${angka.format(g.jumlah_cakupan ?? 0)} kecamatan`));
+        if (g.alamat) box.append(el('span', 'gudang-popup-meta', g.alamat));
+        return box;
+    }
+
+    function gambarGudang(map, Leaflet, payload) {
+        if (!map || !Leaflet || !grupGudang) return;
+        grupGudang.clearLayers();
+        if (!tampilkanGudang) return;
+
+        const daftarGudang = Array.isArray(payload?.gudang) ? payload.gudang : [];
+        const warnaUtama = token('--color-primary', '#0E5E6F');
+        const ikonGudang = Leaflet.divIcon({
+            className: 'peta-gudang-pin-wrap',
+            html: '<span class="peta-gudang-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8"/><path d="M7 17h10"/></svg></span>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+        });
+
+        daftarGudang.forEach((g) => {
+            if (!Number.isFinite(Number(g.lat)) || !Number.isFinite(Number(g.lng))) return;
+            const latLng = [Number(g.lat), Number(g.lng)];
+            const radiusKm = Number(g.radius_km) > 0 ? Number(g.radius_km) : 15;
+
+            Leaflet.circle(latLng, {
+                radius: radiusKm * 1000,
+                color: warnaUtama,
+                weight: 1.5,
+                dashArray: '5 5',
+                fillColor: warnaUtama,
+                fillOpacity: 0.08,
+                interactive: false,
+                className: 'peta-radius-gudang',
+            }).addTo(grupGudang);
+
+            const marker = Leaflet.marker(latLng, {
+                icon: ikonGudang,
+                zIndexOffset: 500,
+            }).addTo(grupGudang);
+
+            marker.bindTooltip(`${g.nama} · radius ${angka.format(radiusKm)} km`, { direction: 'top', offset: [0, -12] });
+            marker.bindPopup(buatPopupGudang(g));
+        });
     }
 
     function tandai(id, aktif) {
@@ -414,12 +477,14 @@ async function mulai() {
                 style(feature) {
                     const w = cariWilayahUntukFeature(feature, byKode, byNama);
                     if (w) {
+                        const belum = Boolean(w.belum_tercakup);
                         return {
-                            color: '#FFFFFF',
-                            weight: 1.6,
+                            color: belum ? '#B3321C' : '#FFFFFF',
+                            weight: belum ? 2 : 1.6,
+                            dashArray: belum ? '5 4' : null,
                             opacity: 1,
                             fillColor: WARNA[w.status],
-                            fillOpacity: 0.78,
+                            fillOpacity: belum ? 0.58 : 0.78,
                             className: 'peta-polygon',
                         };
                     }
@@ -439,14 +504,18 @@ async function mulai() {
                         matchedLayers.push(layer);
                         penanda.set(w.id, layer);
 
+                        const hintBelum = w.belum_tercakup ? ' · belum tercakup gudang' : '';
                         const hintDrill = w.bisa_drill_down ? ' (klik ganda untuk buka)' : '';
-                        layer.bindTooltip(`${w.nama}, ${LABEL[w.status]}${hintDrill}`, { sticky: true });
+                        layer.bindTooltip(`${w.nama}, ${LABEL[w.status]}${hintBelum}${hintDrill}`, { sticky: true });
                         layer.on('click', () => pilih(w.id, { dariPeta: true }));
                         layer.on('mouseover', () => {
-                            if (terpilih !== w.id) layer.setStyle({ fillOpacity: 0.9, weight: 2.2 });
+                            if (terpilih !== w.id) layer.setStyle({ fillOpacity: 0.9, weight: 2.4 });
                         });
                         layer.on('mouseout', () => {
-                            if (terpilih !== w.id) layer.setStyle({ fillOpacity: 0.78, weight: 1.6 });
+                            if (terpilih !== w.id) {
+                                const belum = Boolean(w.belum_tercakup);
+                                layer.setStyle({ fillOpacity: belum ? 0.58 : 0.78, weight: belum ? 2 : 1.6 });
+                            }
                         });
                         if (w.bisa_drill_down) {
                             layer.on('dblclick', (e) => {
@@ -522,6 +591,9 @@ async function mulai() {
         const sub = el('span', 'wil-row-sub', subText);
         if (subText) sub.title = subText;
         utama.append(el('span', 'wil-row-name', w.nama), sub);
+        if (w.belum_tercakup) {
+            utama.append(el('span', 'wil-row-uncovered', 'Belum tercakup'));
+        }
 
         const angkaHari = teksHari(w.hari);
         const stokAda = adaStok(w);
@@ -546,7 +618,9 @@ async function mulai() {
         const kata = cari.value.trim().toLocaleLowerCase('id');
         let tampil = 0;
         urut.forEach((w) => {
-            const cocok = (filter === 'semua' || w.status === filter) && (!kata || w.nama.toLocaleLowerCase('id').includes(kata));
+            const cocok = (filter === 'semua' || w.status === filter)
+                && (!hanyaBelumTercakup || Boolean(w.belum_tercakup))
+                && (!kata || w.nama.toLocaleLowerCase('id').includes(kata));
             const li = baris.get(w.id);
             if (li) li.hidden = !cocok;
             const lapis = penanda.get(w.id);
@@ -580,6 +654,17 @@ async function mulai() {
         if (!simulasi) {
             bukaLevel(payloadAktif?.level ?? 1, payloadAktif?.kode_induk ?? null, komoditasAktif);
         }
+    });
+
+    toggleGudang?.addEventListener('change', () => {
+        tampilkanGudang = toggleGudang.checked;
+        gambarGudang(peta, L, payloadAktif);
+    });
+
+    toggleBelumTercakup?.addEventListener('click', () => {
+        hanyaBelumTercakup = !hanyaBelumTercakup;
+        toggleBelumTercakup.setAttribute('aria-pressed', String(hanyaBelumTercakup));
+        terapkanFilter();
     });
 
     function renderBreadcrumbs(payload) {
@@ -895,10 +980,27 @@ async function mulai() {
         }
 
         filter = 'semua';
+        hanyaBelumTercakup = false;
         tombolFilter.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.filter === 'semua')));
+        if (toggleBelumTercakup) toggleBelumTercakup.setAttribute('aria-pressed', 'false');
+
+        // PSKE-145: Perbarui ringkasan jumlah gudang dan wilayah belum tercakup
+        const daftarGudang = Array.isArray(payload?.gudang) ? payload.gudang : [];
+        const jmlBelumTercakup = data.filter((w) => w.belum_tercakup).length;
+        if (lapisanWrap) {
+            if (!simulasi && (daftarGudang.length > 0 || jmlBelumTercakup > 0)) {
+                if (jumlahGudangPetaEl) jumlahGudangPetaEl.textContent = angka.format(daftarGudang.length);
+                if (jumlahBelumTercakupEl) jumlahBelumTercakupEl.textContent = angka.format(jmlBelumTercakup);
+                if (toggleBelumTercakup) toggleBelumTercakup.disabled = jmlBelumTercakup === 0;
+                lapisanWrap.hidden = false;
+            } else {
+                lapisanWrap.hidden = true;
+            }
+        }
 
         await gambarWilayah(peta, L, payload, tokenIni);
         if (tokenIni !== renderToken) return;
+        gambarGudang(peta, L, payload);
 
         // Di desktop, wilayah paling kritis langsung tampil di panel detail tanpa menggeser bingkai level.
         if (desktop.matches && urut.length) pilih(urut[0].id, { tanpaFly: true });
