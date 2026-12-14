@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Pengiriman extends Model
 {
@@ -83,6 +84,11 @@ class Pengiriman extends Model
     public function petugas(): BelongsTo
     {
         return $this->belongsTo(User::class, 'petugas_id');
+    }
+
+    public function detail(): HasMany
+    {
+        return $this->hasMany(DetailPengiriman::class, 'pengiriman_id');
     }
 
     /**
