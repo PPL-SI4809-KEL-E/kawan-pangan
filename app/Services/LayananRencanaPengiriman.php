@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Models\Gudang;
+use App\Models\Komoditas;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\User;
@@ -108,6 +109,72 @@ class LayananRencanaPengiriman
     }
 
     /**
+     * Validasi daftar item komoditas yang akan disimpan ke detail_pengiriman.
+     * Menolak daftar kosong, duplikasi komoditas, komoditas tidak terdaftar, atau jumlah <= 0.
+     *
+     * @param  array<int|string, mixed>  $daftarItem
+     * @return list<array{komoditas_id: int, jumlah_dikirim: string}>
+     */
+    public function validasiDetailPengiriman(array $daftarItem): array
+    {
+        if ($daftarItem === []) {
+            throw ValidationException::withMessages([
+                'detail' => ['Rencana pengiriman wajib memuat minimal satu komoditas.'],
+            ]);
+        }
+
+        $hasil = [];
+        $sudahAda = [];
+
+        foreach ($daftarItem as $item) {
+            if (! is_array($item)) {
+                throw ValidationException::withMessages([
+                    'detail' => ['Format item detail pengiriman tidak valid.'],
+                ]);
+            }
+
+            $komoditasIdRaw = $item['komoditas_id'] ?? null;
+            $jumlahRaw = $item['jumlah_dikirim'] ?? $item['jumlah'] ?? null;
+
+            if (is_bool($komoditasIdRaw) || ! is_numeric($komoditasIdRaw) || (int) $komoditasIdRaw <= 0 || (string) (int) $komoditasIdRaw !== trim((string) $komoditasIdRaw)) {
+                throw ValidationException::withMessages([
+                    'detail' => ['ID komoditas pada detail pengiriman tidak valid.'],
+                ]);
+            }
+
+            $komoditasId = (int) $komoditasIdRaw;
+            if (isset($sudahAda[$komoditasId])) {
+                throw ValidationException::withMessages([
+                    'detail' => ['Komoditas tidak boleh duplikat dalam satu rencana pengiriman.'],
+                ]);
+            }
+
+            $jumlahFormatted = $this->formatKuantitas($jumlahRaw);
+            if (bccomp($jumlahFormatted, '0.000', 3) <= 0) {
+                throw ValidationException::withMessages([
+                    'detail' => ['Jumlah dikirim pada setiap komoditas harus lebih besar dari nol.'],
+                ]);
+            }
+
+            $sudahAda[$komoditasId] = true;
+            $hasil[] = [
+                'komoditas_id' => $komoditasId,
+                'jumlah_dikirim' => $jumlahFormatted,
+            ];
+        }
+
+        $komoditasIds = array_keys($sudahAda);
+        $jumlahTersediaDiDb = Komoditas::whereIn('id', $komoditasIds)->count();
+        if ($jumlahTersediaDiDb !== count($komoditasIds)) {
+            throw ValidationException::withMessages([
+                'detail' => ['Terdapat komoditas yang tidak ditemukan pada data master.'],
+            ]);
+        }
+
+        return $hasil;
+    }
+
+    /**
      * Hasilkan nomor resi unik berformat KP-YYYYMMDD-XXXXXX yang belum tercatat pada tabel pengiriman.
      */
     public function buatNomorResiUnik(?DateTimeInterface $waktu = null): string
@@ -142,5 +209,23 @@ class LayananRencanaPengiriman
                 $namaField => [$pesanError],
             ]);
         }
+    }
+
+    private function formatKuantitas(mixed $nilai): string
+    {
+        if (is_bool($nilai) || (is_float($nilai) && (is_nan($nilai) || is_infinite($nilai)))) {
+            throw ValidationException::withMessages([
+                'detail' => ['Jumlah dikirim tidak valid.'],
+            ]);
+        }
+
+        $str = is_string($nilai) ? trim($nilai) : (is_int($nilai) || is_float($nilai) ? (string) $nilai : '');
+        if ($str === '' || ! is_numeric($str)) {
+            throw ValidationException::withMessages([
+                'detail' => ['Jumlah dikirim harus berupa angka.'],
+            ]);
+        }
+
+        return number_format((float) $str, 3, '.', '');
     }
 }
