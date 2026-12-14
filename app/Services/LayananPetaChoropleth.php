@@ -33,11 +33,21 @@ class LayananPetaChoropleth
     /** Radius jangkauan bawaan (km) bila gudang belum mengisi radius_km (PSKE-145). */
     public const RADIUS_BAWAAN_KM = PemetaanGudangPeta::RADIUS_BAWAAN_KM;
 
+    private LayananEstimasiStok $layananEstimasi;
+
+    private PemetaanGudangPeta $pemetaanGudang;
+
+    private AgregasiWilayahPeta $agregasiWilayah;
+
     public function __construct(
-        private readonly LayananEstimasiStok $layananEstimasi,
-        private readonly PemetaanGudangPeta $pemetaanGudang,
-        private readonly AgregasiWilayahPeta $agregasiWilayah,
-    ) {}
+        LayananEstimasiStok $layananEstimasi,
+        PemetaanGudangPeta $pemetaanGudang,
+        AgregasiWilayahPeta $agregasiWilayah,
+    ) {
+        $this->layananEstimasi = $layananEstimasi;
+        $this->pemetaanGudang = $pemetaanGudang;
+        $this->agregasiWilayah = $agregasiWilayah;
+    }
 
     /**
      * Ambil payload peta lengkap untuk tepat satu level dan induk tertentu.
@@ -59,16 +69,12 @@ class LayananPetaChoropleth
             ->orderBy('nama')
             ->get(['kode', 'nama', 'level', 'kode_induk', 'jumlah_penduduk', 'lat', 'lng', 'is_contoh']);
 
-        $breadcrumbs = $this->bangunBreadcrumbs($level, $indukModel);
-        $daftarKomoditas = Komoditas::where('aktif', true)
-            ->orderBy('nama')
-            ->get(['id', 'nama', 'satuan', 'kebutuhan_per_kapita_harian']);
-
+        $meta = $this->siapkanMetaLevel($level, $kodeInduk, $indukModel, $komoditasId);
         if ($daftarWilayah->isEmpty()) {
-            return $this->susunPayloadLevel($level, $kodeInduk, $indukModel, $breadcrumbs, $komoditasId, $daftarKomoditas, [], []);
+            return $this->susunPayloadLevel($meta, [], []);
         }
 
-        $konteks = $this->bangunKonteksAgregasi($level, $kodeInduk, $indukModel, $daftarWilayah, $komoditasId, $acuan);
+        $konteks = $this->bangunKonteksAgregasi($meta, $daftarWilayah, $acuan);
         $hasilWilayah = $daftarWilayah
             ->map(fn (Wilayah $wilayah) => $this->agregasiWilayah->susunRingkasan($wilayah, $konteks))
             ->values()
@@ -76,16 +82,7 @@ class LayananPetaChoropleth
 
         $daftarGudangPeta = $this->pemetaanGudang->susunSebaranGudang($konteks->gudangMap);
 
-        return $this->susunPayloadLevel(
-            $level,
-            $kodeInduk,
-            $indukModel,
-            $breadcrumbs,
-            $komoditasId,
-            $daftarKomoditas,
-            $daftarGudangPeta,
-            $hasilWilayah,
-        );
+        return $this->susunPayloadLevel($meta, $daftarGudangPeta, $hasilWilayah);
     }
 
     /**
@@ -97,6 +94,25 @@ class LayananPetaChoropleth
             && Schema::hasTable('gudang')
             && Schema::hasTable('stok')
             && Wilayah::where('level', 1)->exists();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function siapkanMetaLevel(int $level, ?string $kodeInduk, ?Wilayah $indukModel, ?int $komoditasId): array
+    {
+        $daftarKomoditas = Komoditas::where('aktif', true)
+            ->orderBy('nama')
+            ->get(['id', 'nama', 'satuan', 'kebutuhan_per_kapita_harian']);
+
+        return [
+            'level' => $level,
+            'kode_induk' => $kodeInduk,
+            'induk_model' => $indukModel,
+            'komoditas_id' => $komoditasId,
+            'breadcrumbs' => $this->bangunBreadcrumbs($level, $indukModel),
+            'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
+        ];
     }
 
     /**
@@ -128,16 +144,17 @@ class LayananPetaChoropleth
     }
 
     /**
+     * @param  array<string, mixed>  $meta
      * @param  Collection<int, Wilayah>  $daftarWilayah
      */
-    private function bangunKonteksAgregasi(
-        int $level,
-        ?string $kodeInduk,
-        ?Wilayah $indukModel,
-        Collection $daftarWilayah,
-        ?int $komoditasId,
-        Carbon $acuan,
-    ): KonteksAgregasiPeta {
+    private function bangunKonteksAgregasi(array $meta, Collection $daftarWilayah, Carbon $acuan): KonteksAgregasiPeta
+    {
+        $level = (int) $meta['level'];
+        $kodeInduk = $meta['kode_induk'];
+        /** @var ?Wilayah $indukModel */
+        $indukModel = $meta['induk_model'];
+        $komoditasId = $meta['komoditas_id'];
+
         $kodeList = $daftarWilayah->pluck('kode')->all();
         $jumlahAnakMap = $level < 3
             ? Wilayah::whereIn('kode_induk', $kodeList)
@@ -147,29 +164,22 @@ class LayananPetaChoropleth
                 ->all()
             : [];
 
-        [$gudangPerWilayah, $gudangMap, $gudangUtamaKecamatan] = $this->pemetaanGudang
-            ->petakanGudangUnikPerWilayah($level, $kodeInduk, $kodeList);
-
-        $semuaGudangIds = collect($gudangPerWilayah)
+        $pemetaanGudang = $this->pemetaanGudang->petakanGudangUnikPerWilayah($level, $kodeInduk, $kodeList);
+        $semuaGudangIds = collect($pemetaanGudang[0])
             ->flatMap(fn (array $ids) => $ids)
             ->unique()
             ->values()
             ->all();
 
-        [$stokGrouped, $mutasiPerGudang] = $this->ambilStokDanMutasi($semuaGudangIds, $komoditasId, $acuan);
-
-        return new KonteksAgregasiPeta(
-            level: $level,
-            labelInduk: $indukModel?->nama ?? 'Indonesia',
-            gudangPerWilayah: $gudangPerWilayah,
-            gudangMap: $gudangMap,
-            gudangUtamaKecamatan: $gudangUtamaKecamatan,
-            stokGrouped: $stokGrouped,
-            mutasiPerGudang: $mutasiPerGudang,
-            jumlahAnakMap: $jumlahAnakMap,
-            acuan: $acuan,
-            ambang: AmbangStatus::aktif(),
-        );
+        return new KonteksAgregasiPeta([
+            'level' => $level,
+            'label_induk' => $indukModel?->nama ?? 'Indonesia',
+            'pemetaan_gudang' => $pemetaanGudang,
+            'stok_mutasi' => $this->ambilStokDanMutasi($semuaGudangIds, $komoditasId, $acuan),
+            'jumlah_anak_map' => $jumlahAnakMap,
+            'acuan' => $acuan,
+            'ambang' => AmbangStatus::aktif(),
+        ]);
     }
 
     /**
@@ -214,22 +224,17 @@ class LayananPetaChoropleth
     }
 
     /**
-     * @param  array<int, array<string, mixed>>  $breadcrumbs
-     * @param  Collection<int, Komoditas>  $daftarKomoditas
+     * @param  array<string, mixed>  $meta
      * @param  array<int, array<string, mixed>>  $daftarGudangPeta
      * @param  array<int, array<string, mixed>>  $hasilWilayah
      * @return array<string, mixed>
      */
-    private function susunPayloadLevel(
-        int $level,
-        ?string $kodeInduk,
-        ?Wilayah $indukModel,
-        array $breadcrumbs,
-        ?int $komoditasId,
-        Collection $daftarKomoditas,
-        array $daftarGudangPeta,
-        array $hasilWilayah,
-    ): array {
+    private function susunPayloadLevel(array $meta, array $daftarGudangPeta, array $hasilWilayah): array
+    {
+        $level = (int) $meta['level'];
+        $kodeInduk = $meta['kode_induk'];
+        /** @var ?Wilayah $indukModel */
+        $indukModel = $meta['induk_model'];
         $belumTercakup = collect($hasilWilayah)->where('belum_tercakup', true)->count();
 
         return [
@@ -237,9 +242,9 @@ class LayananPetaChoropleth
             'level_nama' => self::LEVEL_NAMA[$level],
             'kode_induk' => $kodeInduk,
             'induk' => $indukModel ? ['kode' => $indukModel->kode, 'nama' => $indukModel->nama] : null,
-            'breadcrumbs' => $breadcrumbs,
-            'komoditas_id' => $komoditasId,
-            'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
+            'breadcrumbs' => $meta['breadcrumbs'],
+            'komoditas_id' => $meta['komoditas_id'],
+            'daftar_komoditas' => $meta['daftar_komoditas'],
             'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
             'gudang' => $daftarGudangPeta,
             'ringkasan_cakupan' => [

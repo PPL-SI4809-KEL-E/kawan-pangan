@@ -24,10 +24,17 @@ class AgregasiWilayahPeta
         'tanpa_data' => 1,
     ];
 
+    private readonly LayananEstimasiStok $layananEstimasi;
+
+    private readonly PemetaanGudangPeta $pemetaanGudang;
+
     public function __construct(
-        private readonly LayananEstimasiStok $layananEstimasi,
-        private readonly PemetaanGudangPeta $pemetaanGudang,
-    ) {}
+        LayananEstimasiStok $layananEstimasi,
+        PemetaanGudangPeta $pemetaanGudang,
+    ) {
+        $this->layananEstimasi = $layananEstimasi;
+        $this->pemetaanGudang = $pemetaanGudang;
+    }
 
     /**
      * @return array<string, mixed>
