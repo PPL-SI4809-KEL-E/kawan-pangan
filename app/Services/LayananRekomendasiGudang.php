@@ -61,7 +61,7 @@ class LayananRekomendasiGudang
     }
 
     /**
-     * Ambil daftar kandidat gudang aktif yang mencakup kecamatan tujuan,
+     * Ambil daftar kandidat gudang aktif milik instansi aktif yang mencakup kecamatan tujuan,
      * dengan urutan memprioritaskan gudang utama terlebih dahulu.
      *
      * @return Collection<int, array{
@@ -69,7 +69,10 @@ class LayananRekomendasiGudang
      *     gudang_id: int,
      *     nama_gudang: string,
      *     instansi_id: int,
+     *     nama_instansi: string,
      *     kode_kecamatan: string,
+     *     dalam_cakupan: bool,
+     *     sama_kabupaten: bool,
      *     is_utama: bool,
      *     status_cakupan: string
      * }>
@@ -86,10 +89,11 @@ class LayananRekomendasiGudang
         $instansiId = $instansi instanceof Instansi ? $instansi->id : $instansi;
 
         return CakupanGudang::query()
-            ->with('gudang')
+            ->with('gudang.instansi')
             ->where('kode_kecamatan', $kodeKecamatan)
             ->whereHas('gudang', function (Builder $query) use ($instansiId): void {
-                $query->where('aktif', true);
+                $query->where('aktif', true)
+                    ->whereHas('instansi', fn (Builder $instansiQuery) => $instansiQuery->where('aktif', true));
 
                 if ($instansiId !== null) {
                     $query->where('instansi_id', $instansiId);
@@ -112,6 +116,7 @@ class LayananRekomendasiGudang
                     'gudang_id' => (int) $gudang->id,
                     'nama_gudang' => (string) $gudang->nama,
                     'instansi_id' => (int) $gudang->instansi_id,
+                    'nama_instansi' => (string) ($gudang->instansi?->nama ?? ''),
                     'kode_kecamatan' => $kodeKecamatan,
                     'dalam_cakupan' => true,
                     'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
@@ -122,7 +127,7 @@ class LayananRekomendasiGudang
     }
 
     /**
-     * Ambil kandidat gudang aktif milik instansi yang berada di luar cakupan kecamatan tujuan
+     * Ambil kandidat gudang aktif milik instansi aktif yang berada di luar cakupan kecamatan tujuan
      * sebagai alternatif fallback jika gudang cakupan belum ada atau stoknya kurang.
      *
      * @param  list<int>  $kecualikanGudangIds
@@ -141,7 +146,9 @@ class LayananRekomendasiGudang
         $instansiId = $instansi instanceof Instansi ? $instansi->id : $instansi;
 
         return Gudang::query()
+            ->with('instansi')
             ->where('aktif', true)
+            ->whereHas('instansi', fn (Builder $instansiQuery) => $instansiQuery->where('aktif', true))
             ->when($instansiId !== null, fn (Builder $query) => $query->where('instansi_id', $instansiId))
             ->when($kecualikanGudangIds !== [], fn (Builder $query) => $query->whereNotIn('id', $kecualikanGudangIds))
             ->orderBy('nama')
@@ -153,6 +160,7 @@ class LayananRekomendasiGudang
                     'gudang_id' => (int) $gudang->id,
                     'nama_gudang' => (string) $gudang->nama,
                     'instansi_id' => (int) $gudang->instansi_id,
+                    'nama_instansi' => (string) ($gudang->instansi?->nama ?? ''),
                     'kode_kecamatan' => $kodeKecamatan,
                     'dalam_cakupan' => false,
                     'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),

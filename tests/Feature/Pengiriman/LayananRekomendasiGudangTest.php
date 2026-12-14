@@ -1300,4 +1300,66 @@ class LayananRekomendasiGudangTest extends TestCase
         $this->assertSame($gudangInstansiUtama->id, $hasil['gudang_rekomendasi']['gudang_id']);
         $this->assertCount(1, $hasil['daftar_kandidat']);
     }
+
+    public function test_rekomendasi_mengabaikan_instansi_nonaktif_dan_menyertakan_nama_instansi(): void
+    {
+        $instansiNonaktif = Instansi::create([
+            'nama' => 'Instansi Nonaktif Uji',
+            'alamat' => 'Jl. Nonaktif No. 99',
+            'latitude' => -6.9900,
+            'longitude' => 107.6300,
+        ]);
+        $instansiNonaktif->forceFill(['aktif' => false])->save();
+
+        $gudangInstansiNonaktif = Gudang::create([
+            'nama' => 'Gudang Milik Instansi Nonaktif',
+            'instansi_id' => $instansiNonaktif->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Nonaktif No. 1',
+            'latitude' => -6.9810,
+            'longitude' => 107.6210,
+            'aktif' => true,
+        ]);
+
+        $gudangInstansiAktif = Gudang::create([
+            'nama' => 'Gudang Milik Instansi Aktif',
+            'instansi_id' => $this->instansiUtama->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Aktif No. 2',
+            'latitude' => -6.9820,
+            'longitude' => 107.6220,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangInstansiNonaktif->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiNonaktif->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '900.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangInstansiAktif->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => '150.000',
+            'is_contoh' => false,
+        ]);
+
+        $hasil = $this->layanan->rekomendasikanGudang(
+            $this->kecamatan,
+            [$beras->id => '100.000'],
+        );
+
+        $this->assertCount(1, $hasil['daftar_kandidat']);
+        $this->assertSame($gudangInstansiAktif->id, $hasil['gudang_rekomendasi']['gudang_id']);
+        $this->assertSame('Dinas Ketahanan Pangan', $hasil['gudang_rekomendasi']['nama_instansi']);
+    }
 }
