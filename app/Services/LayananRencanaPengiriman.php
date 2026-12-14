@@ -12,6 +12,7 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class LayananRencanaPengiriman
 {
@@ -78,6 +79,35 @@ class LayananRencanaPengiriman
     }
 
     /**
+     * Validasi dan parse jadwal berangkat serta estimasi tiba (opsional).
+     * Estimasi tiba, jika diisi, tidak boleh lebih awal dari jadwal berangkat.
+     *
+     * @return array{jadwal_berangkat: Carbon, estimasi_tiba: Carbon|null}
+     */
+    public function validasiJadwalPengiriman(
+        DateTimeInterface|string $jadwalBerangkat,
+        DateTimeInterface|string|null $estimasiTiba = null,
+    ): array {
+        $berangkat = $this->parseWaktu($jadwalBerangkat, 'jadwal_berangkat', 'Jadwal berangkat tidak valid.');
+        $estimasi = null;
+
+        if ($estimasiTiba !== null && (! is_string($estimasiTiba) || trim($estimasiTiba) !== '')) {
+            $estimasi = $this->parseWaktu($estimasiTiba, 'estimasi_tiba', 'Estimasi tiba tidak valid.');
+
+            if ($estimasi->lt($berangkat)) {
+                throw ValidationException::withMessages([
+                    'estimasi_tiba' => ['Estimasi tiba tidak boleh lebih awal daripada jadwal berangkat.'],
+                ]);
+            }
+        }
+
+        return [
+            'jadwal_berangkat' => $berangkat,
+            'estimasi_tiba' => $estimasi,
+        ];
+    }
+
+    /**
      * Hasilkan nomor resi unik berformat KP-YYYYMMDD-XXXXXX yang belum tercatat pada tabel pengiriman.
      */
     public function buatNomorResiUnik(?DateTimeInterface $waktu = null): string
@@ -90,5 +120,27 @@ class LayananRencanaPengiriman
         } while (Pengiriman::where('no_resi', $nomorResi)->exists());
 
         return $nomorResi;
+    }
+
+    private function parseWaktu(DateTimeInterface|string $nilai, string $namaField, string $pesanError): Carbon
+    {
+        if ($nilai instanceof DateTimeInterface) {
+            return Carbon::instance($nilai);
+        }
+
+        $teks = trim($nilai);
+        if ($teks === '') {
+            throw ValidationException::withMessages([
+                $namaField => [$pesanError],
+            ]);
+        }
+
+        try {
+            return Carbon::parse($teks);
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                $namaField => [$pesanError],
+            ]);
+        }
     }
 }
