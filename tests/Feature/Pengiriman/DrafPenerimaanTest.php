@@ -3,8 +3,10 @@
 namespace Tests\Feature\Pengiriman;
 
 use App\Models\Gudang;
+use App\Models\Laporan;
 use App\Models\MutasiStok;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use Database\Seeders\DataSimulasiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,6 +81,56 @@ class DrafPenerimaanTest extends TestCase
         $this->get($this->url)->assertForbidden();
         $this->put($this->url)->assertForbidden();
         $this->put($this->url, ['final' => '1'])->assertForbidden();
+    }
+
+    public function test_konfirmasi_memakai_foto_draf_dan_mencatat_stok_sekali(): void
+    {
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-UJI-PENERIMAAN',
+            'pelapor_id' => auth()->id(),
+            'kode_wilayah' => $this->kiriman->kode_wilayah_tujuan,
+            'jenis' => 'KEKURANGAN_STOK',
+            'deskripsi' => 'Uji konfirmasi penerimaan.',
+            'urgensi' => 'SEDANG',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+        ]);
+        $this->kiriman->update(['laporan_id' => $laporan->id]);
+        $gudang = $this->buatGudangTujuan();
+        $detail = $this->kiriman->detail()->sole();
+        $isian = [
+            'item' => [$this->item => ['jumlah' => '5.125', 'alasan' => 'Kurang dari surat jalan']],
+            'gudang_tujuan_id' => $gudang->id,
+        ];
+        $this->put($this->url, $isian + ['foto' => [
+            UploadedFile::fake()->image('satu.jpg'),
+            UploadedFile::fake()->image('dua.png'),
+            UploadedFile::fake()->image('tiga.jpg'),
+        ]])->assertSessionHasNoErrors();
+        $foto = $this->kiriman->fresh()->draf_penerimaan['foto'];
+        $payload = $isian + ['final' => '1'];
+        $tujuan = route('panel.wilayah.penerimaan.index');
+        $this->put($this->url, $payload)->assertRedirect($tujuan)->assertSessionHasNoErrors();
+        $this->put($this->url, $payload)->assertRedirect($tujuan)->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('penerimaan', 1);
+        $penerimaan = DB::table('penerimaan')->sole();
+        $this->assertSame($foto[0], $penerimaan->bukti_foto);
+        $this->assertSame(array_slice($foto, 1), json_decode($penerimaan->bukti_foto_lainnya, true));
+        Storage::disk('local')->assertExists($foto);
+        $this->assertDatabaseHas('detail_penerimaan', [
+            'penerimaan_id' => $penerimaan->id,
+            'komoditas_id' => $detail->komoditas_id,
+            'jumlah_dikirim' => $detail->jumlah_dikirim,
+            'jumlah_diterima' => '5.125',
+            'alasan_selisih' => 'Kurang dari surat jalan',
+        ]);
+        $saldo = Stok::where('gudang_id', $gudang->id)->where('komoditas_id', $detail->komoditas_id)->sole();
+        $this->assertSame('5.125', $saldo->jumlah_fisik_layak);
+        $this->assertSame(1, MutasiStok::where('stok_id', $saldo->id)->where('pengiriman_id', $this->kiriman->id)->count());
+        $this->assertSame(Pengiriman::STATUS_SELESAI, $this->kiriman->fresh()->status);
+        $this->assertNull($this->kiriman->fresh()->draf_penerimaan);
+        $this->assertSame(Laporan::STATUS_SELESAI, $laporan->fresh()->status);
     }
 
     public function test_konfirmasi_memerlukan_jumlah_foto_dan_gudang_yang_sah(): void
