@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Pengiriman;
 
+use App\Models\Gudang;
+use App\Models\MutasiStok;
 use App\Models\Pengiriman;
 use App\Models\User;
 use Database\Seeders\DataSimulasiSeeder;
@@ -76,5 +78,50 @@ class DrafPenerimaanTest extends TestCase
         $this->get(route('panel.wilayah.penerimaan.index'))->assertDontSee($this->kiriman->no_resi);
         $this->get($this->url)->assertForbidden();
         $this->put($this->url)->assertForbidden();
+        $this->put($this->url, ['final' => '1'])->assertForbidden();
+    }
+
+    public function test_konfirmasi_memerlukan_jumlah_foto_dan_gudang_yang_sah(): void
+    {
+        $id = $this->item;
+        $gudang = $this->buatGudangTujuan();
+        $payload = ['final' => '1', 'gudang_tujuan_id' => $gudang->id];
+        $this->put($this->url, $payload + ['item' => [$id => []]])->assertSessionHasErrors("item.$id.jumlah");
+        $isian = ['item' => [$id => ['jumlah' => '1', 'alasan' => 'Lainnya']]];
+        $this->put($this->url, $payload + $isian)->assertSessionHasErrors('foto');
+        $gudang->update(['aktif' => false]);
+        $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
+            ->assertSessionHasErrors('gudang_tujuan_id');
+        $gudang->update(['aktif' => true, 'kode_wilayah' => $this->kiriman->gudangAsal->kode_wilayah]);
+        $this->assertNotSame($this->kiriman->kode_wilayah_tujuan, $gudang->kode_wilayah);
+        $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
+            ->assertSessionHasErrors('gudang_tujuan_id');
+        $this->assertDatabaseCount('penerimaan', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_konfirmasi_jumlah_nol_mencatat_selisih_tanpa_mutasi_masuk(): void
+    {
+        $this->put($this->url, [
+            'final' => '1',
+            'item' => [$this->item => ['jumlah' => '0', 'alasan' => 'Lainnya']],
+            'foto' => [UploadedFile::fake()->image('bukti.png')],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('detail_penerimaan', ['jumlah_diterima' => 0, 'alasan_selisih' => 'Lainnya']);
+        $this->assertDatabaseMissing('mutasi_stok', ['pengiriman_id' => $this->kiriman->id, 'jenis' => MutasiStok::JENIS_PENERIMAAN]);
+    }
+
+    private function buatGudangTujuan(): Gudang
+    {
+        return Gudang::create([
+            'nama' => 'Gudang penerima uji',
+            'kode_wilayah' => $this->kiriman->kode_wilayah_tujuan,
+            'instansi_id' => $this->kiriman->gudangAsal->instansi_id,
+            'alamat' => 'Jalan Uji No. 1',
+            'latitude' => -7,
+            'longitude' => 107,
+            'aktif' => true,
+        ]);
     }
 }
