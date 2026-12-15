@@ -46,6 +46,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->ip());
         });
 
+        /*
+         * PSKE-143 · Pembatasan lacak resi publik per IP supaya nomor resi
+         * tidak bisa ditebak beruntun. 30 pencarian per menit cukup untuk warga.
+         */
+        RateLimiter::for('lacak', function (Request $request) {
+            return Limit::perMinute(30)->by($request->ip());
+        });
+
         /**
          * PSKE-98 · Pembatasan percobaan login per IP untuk mencegah password spraying.
          * Maksimal 20 percobaan per menit per alamat IP.
