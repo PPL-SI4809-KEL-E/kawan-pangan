@@ -29,6 +29,17 @@
     @endforeach
     <div class="card stack">
         <p data-ringkasan></p>
+        <label class="field">Gudang tujuan
+            <select class="select" name="gudang_tujuan_id">
+                <option value="">Pilih gudang tujuan</option>
+                @foreach ($gudangTujuan as $gudang)
+                    <option value="{{ $gudang->id }}" @selected((string) old('gudang_tujuan_id', $draf['gudang_tujuan_id'] ?? '') === (string) $gudang->id)>{{ $gudang->nama }}</option>
+                @endforeach
+            </select>
+        </label>
+        @if ($gudangTujuan->isEmpty())
+            <p>Wilayah tujuan belum memiliki gudang aktif. Simpan draf hingga ada gudang yang bisa menerima barang.</p>
+        @endif
         <label class="field">Catatan (opsional)
             <textarea class="input" name="catatan" maxlength="500">{{ old('catatan', $draf['catatan'] ?? '') }}</textarea>
         </label>
@@ -38,7 +49,9 @@
         @if (!empty($draf['foto']))
             <p>{{ count($draf['foto']) }} foto tersimpan. Pilih foto baru untuk mengganti semuanya.</p>
         @endif
-        <button class="btn btn-primary" @disabled($pengiriman->detail->isEmpty())>Simpan sebagai draf</button>
+        <button class="btn btn-secondary" @disabled($pengiriman->detail->isEmpty())>Simpan sebagai draf</button>
+        <button class="btn btn-primary" name="final" value="1" @disabled($pengiriman->detail->isEmpty())>Kirim konfirmasi</button>
+        <p>Konfirmasi bersifat final. Stok gudang bertambah sesuai jumlah yang diterima.</p>
     </div>
 </form>
 <script>
