@@ -26,7 +26,7 @@ Langkah sebelum UAT (dikerjakan Scrum Master):
 
 | Peran | Email | Penugasan |
 | --- | --- | --- |
-| Superadmin | sesuai `SUPERADMIN_EMAIL` | Seluruh data |
+| Superadmin | `admin@demo.kawanpangan.test` | Seluruh data |
 | Kepala Wilayah | `kepala.wilayah@demo.kawanpangan.test` | Kec. Dayeuhkolot (32.04.12) |
 | Badan Resmi · Pengelola | `pengelola.bulog@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
 | Badan Resmi · Petugas | `petugas.lapangan@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
