@@ -29,7 +29,7 @@ class PenugasanPanelTest extends TestCase
             ->assertOk()
             ->assertSee('Dayeuhkolot')
             ->assertSee('32.04.12')
-            ->assertSee('Segera tersedia')
+            ->assertSee(route('panel.wilayah.penerimaan.index'))
             ->assertDontSee('Sprint 3');
     }
 

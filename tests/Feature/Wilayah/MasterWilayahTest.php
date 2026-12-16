@@ -100,6 +100,22 @@ class MasterWilayahTest extends TestCase
         $this->assertSame(0, Wilayah::findOrFail('32.04.12.2001')->jumlah_penduduk);
     }
 
+    public function test_impor_menyimpan_sisa_batch_pada_tingkat_yang_sama(): void
+    {
+        $this->hierarki();
+        $baris = ['kode,nama,kode_induk,jumlah_penduduk'];
+        for ($nomor = 3000; $nomor <= 3100; $nomor++) {
+            $baris[] = "32.04.12.{$nomor},Desa {$nomor},32.04.12,0";
+        }
+
+        $this->actingAs($this->admin())->post('/admin/wilayah/impor', [
+            'berkas' => $this->csv(implode("\n", $baris)),
+        ])->assertSessionHasNoErrors()->assertSessionHas('sukses', 'Impor berhasil: 101 wilayah baru, 0 wilayah diperbarui.');
+
+        $this->assertDatabaseCount('wilayah', 105);
+        $this->assertDatabaseHas('wilayah', ['kode' => '32.04.12.3100', 'jumlah_penduduk' => 0]);
+    }
+
     public static function csvTidakValid(): array
     {
         return [
