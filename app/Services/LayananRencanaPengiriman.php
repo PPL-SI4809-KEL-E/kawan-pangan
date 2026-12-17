@@ -45,6 +45,51 @@ class LayananRencanaPengiriman
     }
 
     /**
+     * Pastikan pembuat rencana pengiriman adalah Superadmin aktif atau Pengelola Instansi aktif
+     * yang memiliki kewenangan atas gudang asal yang dipilih.
+     */
+    public function validasiPembuatRencana(User|int $pembuat, Gudang|int $gudangAsal): User
+    {
+        $modelGudang = $gudangAsal instanceof Gudang
+            ? $gudangAsal
+            : Gudang::find($gudangAsal);
+
+        if ($modelGudang === null || ! $modelGudang->aktif) {
+            throw ValidationException::withMessages([
+                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
+            ]);
+        }
+
+        $modelPembuat = $pembuat instanceof User
+            ? $pembuat
+            : User::find($pembuat);
+
+        if ($modelPembuat === null || $modelPembuat->status !== StatusAkun::Aktif) {
+            throw ValidationException::withMessages([
+                'pembuat_id' => ['Akun pembuat rencana pengiriman tidak ditemukan atau tidak aktif.'],
+            ]);
+        }
+
+        if ($modelPembuat->isSuperadmin()) {
+            return $modelPembuat;
+        }
+
+        if (! $modelPembuat->isPengelolaInstansi()) {
+            throw ValidationException::withMessages([
+                'pembuat_id' => ['Hanya Pengelola Instansi atau Superadmin yang dapat membuat rencana pengiriman.'],
+            ]);
+        }
+
+        if (! $modelPembuat->menguasaiInstansi((int) $modelGudang->instansi_id)) {
+            throw ValidationException::withMessages([
+                'gudang_asal_id' => ['Gudang asal harus berasal dari instansi yang Anda kelola.'],
+            ]);
+        }
+
+        return $modelPembuat;
+    }
+
+    /**
      * Pastikan petugas pengiriman adalah akun Badan Resmi yang aktif
      * dan berasal dari instansi yang sama dengan gudang asal.
      */
