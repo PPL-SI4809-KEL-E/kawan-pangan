@@ -10,6 +10,7 @@
             'Utama' => [
                 ['label' => 'Dashboard', 'ikon' => 'i-home', 'url' => route('admin.dashboard'), 'aktif' => request()->routeIs('admin.dashboard')],
                 ['label' => 'Verifikasi akun', 'ikon' => 'i-user-check', 'url' => route('admin.akun.index'), 'aktif' => request()->routeIs('admin.akun.*')],
+                ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('admin.pengiriman.index'), 'aktif' => request()->routeIs('admin.pengiriman.*')],
             ],
             'Data master' => [
                 ['label' => 'Wilayah', 'ikon' => 'i-map', 'url' => route('admin.wilayah.index'), 'aktif' => request()->routeIs('admin.wilayah.*')],
@@ -38,9 +39,7 @@
                 ...($pengguna->isPengelolaInstansi() ? [
                     ['label' => 'Catat mutasi', 'ikon' => 'i-arrow-in', 'url' => route('panel.instansi.stok.mutasi.create'), 'aktif' => request()->routeIs('panel.instansi.stok.mutasi.*')],
                 ] : []),
-            ],
-            'Segera hadir' => [
-                ['label' => 'Penyaluran', 'ikon' => 'i-truck', 'tag' => 'Sprint 3'],
+                ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('panel.instansi.pengiriman.index'), 'aktif' => request()->routeIs('panel.instansi.pengiriman.*')],
             ],
         ];
     }
