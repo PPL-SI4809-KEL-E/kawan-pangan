@@ -4,14 +4,18 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananRekomendasiGudang;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class RencanaPengirimanWebTest extends TestCase
@@ -171,5 +175,44 @@ class RencanaPengirimanWebTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseCount('pengiriman', 0);
+    }
+
+    public function test_endpoint_rekomendasi_json_mengembalikan_gudang_utama_instansi_dan_menolak_petugas(): void
+    {
+        CakupanGudang::create([
+            'gudang_id' => $this->gudang->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $this->gudang->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '300.000',
+            'is_contoh' => false,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '100.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertJsonPath('laporan_id', $this->laporanTerverifikasi->id)
+            ->assertJsonPath('kode_laporan', 'LAP-WEB-001')
+            ->assertJsonPath('kode_kecamatan', '32.04.12')
+            ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA)
+            ->assertJsonPath('menggunakan_fallback', false)
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id);
+
+        $this->actingAs($this->petugas)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertForbidden();
     }
 }
