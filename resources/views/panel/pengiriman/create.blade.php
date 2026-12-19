@@ -1,0 +1,355 @@
+@extends('layouts.panel')
+
+@section('title', 'Buat Rencana Pengiriman')
+
+@php
+    $detailAwal = old('detail');
+    if (! is_array($detailAwal) || $detailAwal === []) {
+        $detailAwal = [];
+        foreach ($kebutuhanAwal as $komoditasId => $jumlah) {
+            $detailAwal[] = [
+                'komoditas_id' => $komoditasId,
+                'jumlah_dikirim' => $jumlah,
+            ];
+        }
+        if ($detailAwal === []) {
+            $detailAwal[] = ['komoditas_id' => '', 'jumlah_dikirim' => ''];
+        }
+    }
+
+    $gudangRekomendasiId = $rekomendasiAwal['gudang_rekomendasi']['gudang_id'] ?? null;
+    $gudangTerpilih = old('gudang_asal_id', $gudangRekomendasiId);
+    $laporanTerpilihNilai = old('laporan_id', $laporanTerpilih?->id);
+
+    $petaPetugas = $petugasPerInstansi->map(fn ($daftar) => $daftar->map(fn ($u) => [
+        'id' => $u->id,
+        'nama' => $u->name,
+        'email' => $u->email,
+    ])->values())->all();
+@endphp
+
+@section('content')
+<div class="page-header">
+    <div>
+        <a class="btn btn-ghost btn-sm btn-back" href="{{ route($prefixRute.'.index') }}">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Daftar pengiriman
+        </a>
+        <h1>Buat rencana pengiriman</h1>
+        <p>Susun pengiriman berstatus <strong>DIRENCANAKAN</strong> dari laporan terverifikasi dengan bantuan rekomendasi gudang asal.</p>
+    </div>
+</div>
+
+@if ($errors->any())
+    <div class="alert alert-error" role="alert">
+        <strong>Periksa kembali isian formulir:</strong>
+        <ul>
+            @foreach ($errors->all() as $pesan)
+                <li>{{ $pesan }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+@if ($daftarLaporan->isEmpty())
+    <div class="sheet"><div class="sheet-section">
+        <div class="state">
+            <span class="state-icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+            <div class="state-content">
+                <p class="state-title">Belum ada laporan berstatus DIVERIFIKASI</p>
+                <p class="state-text">Rencana pengiriman hanya dapat dibuat dari laporan kebutuhan yang sudah diverifikasi.</p>
+            </div>
+        </div>
+    </div></div>
+@elseif ($daftarGudang->isEmpty())
+    <div class="sheet"><div class="sheet-section">
+        <div class="state">
+            <span class="state-icon" aria-hidden="true"><svg class="icon"><use href="#i-warehouse"/></svg></span>
+            <div class="state-content">
+                <p class="state-title">Belum ada gudang aktif yang tersedia</p>
+                <p class="state-text">Pastikan instansi Anda memiliki minimal satu gudang aktif sebelum membuat rencana pengiriman.</p>
+            </div>
+        </div>
+    </div></div>
+@else
+<form class="sheet" method="POST" action="{{ route($prefixRute.'.store') }}" novalidate>
+    @csrf
+
+    <div class="sheet-section">
+        <div class="field @error('laporan_id') has-error @enderror">
+            <label for="laporan_id">Laporan kebutuhan (terverifikasi) <span class="required">*</span></label>
+            <select
+                class="select"
+                id="laporan_id"
+                name="laporan_id"
+                required
+                data-url-rekomendasi="{{ route($prefixRute.'.rekomendasi', ['laporan' => '__LAPORAN__']) }}"
+            >
+                <option value="">Pilih laporan terverifikasi</option>
+                @foreach ($daftarLaporan as $lap)
+                    <option value="{{ $lap->id }}" @selected((string) $laporanTerpilihNilai === (string) $lap->id)>
+                        {{ $lap->kode_laporan }} — {{ $lap->wilayah?->nama ?? $lap->kode_wilayah }} ({{ $lap->urgensi }})
+                    </option>
+                @endforeach
+            </select>
+            @error('laporan_id')<span class="field-error">{{ $message }}</span>@enderror
+        </div>
+
+        <div id="panel-rekomendasi" class="card mt-3" @if (! $rekomendasiAwal) hidden @endif>
+            <strong>Rekomendasi gudang asal</strong>
+            <p id="rekomendasi-pesan" class="text-muted">
+                {{ $rekomendasiAwal['pesan'] ?? '' }}
+            </p>
+            <div id="rekomendasi-ringkasan">
+                @if ($rekomendasiAwal && $rekomendasiAwal['gudang_rekomendasi'])
+                    <p>
+                        Gudang disarankan:
+                        <strong>{{ $rekomendasiAwal['gudang_rekomendasi']['nama_gudang'] }}</strong>
+                        <span class="badge badge-info">{{ $rekomendasiAwal['gudang_rekomendasi']['status_cakupan'] }}</span>
+                    </p>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-section">
+        <div class="grid grid-2">
+            <div class="field @error('gudang_asal_id') has-error @enderror">
+                <label for="gudang_asal_id">Gudang asal <span class="required">*</span></label>
+                <select class="select" id="gudang_asal_id" name="gudang_asal_id" required>
+                    <option value="">Pilih gudang asal</option>
+                    @foreach ($daftarGudang as $gdg)
+                        <option
+                            value="{{ $gdg->id }}"
+                            data-instansi="{{ $gdg->instansi_id }}"
+                            @selected((string) $gudangTerpilih === (string) $gdg->id)
+                        >
+                            {{ $gdg->nama }}@if ($gdg->instansi) — {{ $gdg->instansi->nama }}@endif
+                        </option>
+                    @endforeach
+                </select>
+                @error('gudang_asal_id')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
+
+            <div class="field @error('petugas_id') has-error @enderror">
+                <label for="petugas_id">Petugas pengantar <span class="required">*</span></label>
+                <select class="select" id="petugas_id" name="petugas_id" required data-old-petugas="{{ old('petugas_id') }}">
+                    <option value="">Pilih petugas instansi</option>
+                    @foreach ($petugasPerInstansi as $instansiId => $daftarPetugas)
+                        @foreach ($daftarPetugas as $ptg)
+                            <option
+                                value="{{ $ptg->id }}"
+                                data-instansi="{{ $instansiId }}"
+                                @selected((string) old('petugas_id') === (string) $ptg->id)
+                            >
+                                {{ $ptg->name }} ({{ $ptg->email }})
+                            </option>
+                        @endforeach
+                    @endforeach
+                </select>
+                @error('petugas_id')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-section">
+        <div class="grid grid-2">
+            <div class="field @error('jadwal_berangkat') has-error @enderror">
+                <label for="jadwal_berangkat">Jadwal berangkat <span class="required">*</span></label>
+                <input
+                    class="input"
+                    id="jadwal_berangkat"
+                    name="jadwal_berangkat"
+                    type="datetime-local"
+                    value="{{ old('jadwal_berangkat') }}"
+                    required
+                >
+                @error('jadwal_berangkat')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
+
+            <div class="field @error('estimasi_tiba') has-error @enderror">
+                <label for="estimasi_tiba">Estimasi tiba</label>
+                <input
+                    class="input"
+                    id="estimasi_tiba"
+                    name="estimasi_tiba"
+                    type="datetime-local"
+                    value="{{ old('estimasi_tiba') }}"
+                >
+                <span class="field-help">Opsional; jika diisi, tidak boleh lebih awal dari jadwal berangkat.</span>
+                @error('estimasi_tiba')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-section">
+        <div class="page-header">
+            <div>
+                <h2>Rincian komoditas dikirim</h2>
+                <p class="text-muted">Tambahkan minimal satu komoditas dengan jumlah lebih besar dari nol.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-tambah-item">+ Tambah komoditas</button>
+        </div>
+
+        @error('detail')<p class="field-error">{{ $message }}</p>@enderror
+
+        <div id="daftar-detail-item">
+            @foreach ($detailAwal as $indeks => $baris)
+                <div class="grid grid-2 detail-baris mt-2">
+                    <div class="field @error("detail.$indeks.komoditas_id") has-error @enderror">
+                        <label>Komoditas <span class="required">*</span></label>
+                        <select class="select" name="detail[{{ $indeks }}][komoditas_id]" required>
+                            <option value="">Pilih komoditas</option>
+                            @foreach ($daftarKomoditas as $kmd)
+                                <option value="{{ $kmd->id }}" @selected((string) ($baris['komoditas_id'] ?? '') === (string) $kmd->id)>
+                                    {{ $kmd->nama }} ({{ $kmd->satuan }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error("detail.$indeks.komoditas_id")<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="field @error("detail.$indeks.jumlah_dikirim") has-error @enderror">
+                        <label>Jumlah dikirim <span class="required">*</span></label>
+                        <div class="cluster">
+                            <input
+                                class="input"
+                                type="number"
+                                inputmode="decimal"
+                                min="0.001"
+                                step="0.001"
+                                name="detail[{{ $indeks }}][jumlah_dikirim]"
+                                value="{{ $baris['jumlah_dikirim'] ?? '' }}"
+                                required
+                            >
+                            <button type="button" class="btn btn-ghost btn-sm btn-hapus-item">Hapus</button>
+                        </div>
+                        @error("detail.$indeks.jumlah_dikirim")<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+
+    <div class="sheet-section">
+        <div class="page-actions">
+            <button class="btn btn-primary" type="submit">Simpan rencana pengiriman</button>
+            <a class="btn btn-secondary" href="{{ route($prefixRute.'.index') }}">Batal</a>
+        </div>
+    </div>
+</form>
+
+<template id="template-detail-baris">
+    <div class="grid grid-2 detail-baris mt-2">
+        <div class="field">
+            <label>Komoditas <span class="required">*</span></label>
+            <select class="select" name="detail[__INDEX__][komoditas_id]" required>
+                <option value="">Pilih komoditas</option>
+                @foreach ($daftarKomoditas as $kmd)
+                    <option value="{{ $kmd->id }}">{{ $kmd->nama }} ({{ $kmd->satuan }})</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="field">
+            <label>Jumlah dikirim <span class="required">*</span></label>
+            <div class="cluster">
+                <input class="input" type="number" inputmode="decimal" min="0.001" step="0.001" name="detail[__INDEX__][jumlah_dikirim]" required>
+                <button type="button" class="btn btn-ghost btn-sm btn-hapus-item">Hapus</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const petaPetugas = @json($petaPetugas);
+    const selectLaporan = document.getElementById('laporan_id');
+    const selectGudang = document.getElementById('gudang_asal_id');
+    const selectPetugas = document.getElementById('petugas_id');
+    const panelRekomendasi = document.getElementById('panel-rekomendasi');
+    const pesanRekomendasi = document.getElementById('rekomendasi-pesan');
+    const ringkasanRekomendasi = document.getElementById('rekomendasi-ringkasan');
+    const wadahDetail = document.getElementById('daftar-detail-item');
+    const templateBaris = document.getElementById('template-detail-baris');
+    const tombolTambah = document.getElementById('btn-tambah-item');
+
+    let indeksBerikutnya = wadahDetail ? wadahDetail.querySelectorAll('.detail-baris').length : 1;
+
+    function saringPetugas() {
+        if (!selectGudang || !selectPetugas) return;
+        const opsiGudang = selectGudang.options[selectGudang.selectedIndex];
+        const instansiId = opsiGudang ? opsiGudang.dataset.instansi : '';
+        const nilaiSebelumnya = selectPetugas.value || selectPetugas.dataset.oldPetugas || '';
+        const daftar = instansiId && petaPetugas[instansiId] ? petaPetugas[instansiId] : [];
+
+        selectPetugas.innerHTML = '<option value="">Pilih petugas instansi</option>';
+        daftar.forEach((ptg) => {
+            const opt = document.createElement('option');
+            opt.value = String(ptg.id);
+            opt.textContent = `${ptg.nama} (${ptg.email})`;
+            if (String(ptg.id) === String(nilaiSebelumnya)) {
+                opt.selected = true;
+            }
+            selectPetugas.appendChild(opt);
+        });
+    }
+
+    async function muatRekomendasi(laporanId) {
+        if (!panelRekomendasi || !selectLaporan) return;
+        if (!laporanId) {
+            panelRekomendasi.hidden = true;
+            return;
+        }
+
+        const urlTemplate = selectLaporan.dataset.urlRekomendasi || '';
+        const url = urlTemplate.replace('__LAPORAN__', encodeURIComponent(laporanId));
+
+        try {
+            const respons = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!respons.ok) return;
+            const data = await respons.json();
+
+            panelRekomendasi.hidden = false;
+            pesanRekomendasi.textContent = data.pesan || '';
+            ringkasanRekomendasi.innerHTML = '';
+
+            if (data.gudang_rekomendasi) {
+                const p = document.createElement('p');
+                p.textContent = `Gudang disarankan: ${data.gudang_rekomendasi.nama_gudang} (${data.gudang_rekomendasi.status_cakupan})`;
+                ringkasanRekomendasi.appendChild(p);
+
+                if (selectGudang) {
+                    selectGudang.value = String(data.gudang_rekomendasi.gudang_id);
+                    saringPetugas();
+                }
+            }
+        } catch (err) {
+            // Biarkan pengguna tetap dapat memilih gudang secara manual jika jaringan bermasalah.
+        }
+    }
+
+    if (selectGudang) {
+        selectGudang.addEventListener('change', saringPetugas);
+        saringPetugas();
+    }
+
+    if (selectLaporan) {
+        selectLaporan.addEventListener('change', () => muatRekomendasi(selectLaporan.value));
+    }
+
+    if (tombolTambah && wadahDetail && templateBaris) {
+        tombolTambah.addEventListener('click', () => {
+            const html = templateBaris.innerHTML.replaceAll('__INDEX__', String(indeksBerikutnya++));
+            wadahDetail.insertAdjacentHTML('beforeend', html);
+        });
+
+        wadahDetail.addEventListener('click', (e) => {
+            const tombolHapus = e.target.closest('.btn-hapus-item');
+            if (!tombolHapus) return;
+            if (wadahDetail.querySelectorAll('.detail-baris').length <= 1) return;
+            tombolHapus.closest('.detail-baris')?.remove();
+        });
+    }
+});
+</script>
+@endif
+@endsection
