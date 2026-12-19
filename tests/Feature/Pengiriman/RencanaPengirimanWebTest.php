@@ -215,4 +215,44 @@ class RencanaPengirimanWebTest extends TestCase
             ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
             ->assertForbidden();
     }
+
+    public function test_superadmin_dapat_mengakses_dan_menyimpan_rencana_pengiriman_di_panel_admin(): void
+    {
+        $superadmin = User::factory()->create([
+            'role' => Role::Superadmin->value,
+            'status' => StatusAkun::Aktif->value,
+        ]);
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Daftar pengiriman')
+            ->assertSee('Buat rencana pengiriman');
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.create'))
+            ->assertOk()
+            ->assertSee('LAP-WEB-001');
+
+        $respons = $this->actingAs($superadmin)->post(route('admin.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-21T09:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '80'],
+            ],
+        ]);
+
+        $respons->assertRedirect(route('admin.pengiriman.index'));
+        $respons->assertSessionHas('sukses');
+
+        $this->assertDatabaseHas('pengiriman', [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'pembuat_id' => $superadmin->id,
+            'petugas_id' => $this->petugas->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+        ]);
+    }
 }
