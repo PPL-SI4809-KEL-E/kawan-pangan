@@ -255,4 +255,29 @@ class RencanaPengirimanWebTest extends TestCase
             'status' => Pengiriman::STATUS_DIRENCANAKAN,
         ]);
     }
+
+    public function test_form_rencana_pengiriman_menolak_komoditas_duplikat_jumlah_nol_dan_estimasi_mundur(): void
+    {
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-21T12:00',
+            'estimasi_tiba' => '2026-12-21T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '0'],
+            ],
+        ]);
+
+        $respons->assertSessionHasErrors([
+            'estimasi_tiba',
+            'detail.0.komoditas_id',
+            'detail.1.komoditas_id',
+            'detail.1.jumlah_dikirim',
+        ]);
+
+        $this->assertDatabaseCount('pengiriman', 0);
+        $this->assertDatabaseCount('detail_pengiriman', 0);
+    }
 }
