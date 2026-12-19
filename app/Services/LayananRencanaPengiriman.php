@@ -11,7 +11,9 @@ use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\User;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -88,6 +90,73 @@ class LayananRencanaPengiriman
                 'detail.komoditas',
             ]);
         });
+    }
+
+    /**
+     * Ambil daftar laporan berstatus DIVERIFIKASI yang siap dibuatkan rencana pengiriman.
+     *
+     * @return Collection<int, Laporan>
+     */
+    public function ambilLaporanTerverifikasi(): Collection
+    {
+        return Laporan::query()
+            ->with('wilayah')
+            ->where('status', Laporan::STATUS_DIVERIFIKASI)
+            ->orderByDesc('diverifikasi_pada')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Ambil daftar petugas aktif (Badan Resmi) yang berasal dari instansi yang sama dengan gudang asal.
+     *
+     * @return Collection<int, User>
+     */
+    public function ambilPetugasInstansi(Gudang|int $gudangAsal): Collection
+    {
+        $instansiId = $gudangAsal instanceof Gudang
+            ? $gudangAsal->instansi_id
+            : Gudang::whereKey($gudangAsal)->value('instansi_id');
+
+        if ($instansiId === null) {
+            return collect();
+        }
+
+        return User::query()
+            ->where('role', Role::BadanResmi->value)
+            ->where('status', StatusAkun::Aktif->value)
+            ->where('instansi_id', (int) $instansiId)
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Ambil daftar gudang aktif milik instansi aktif yang dapat dipilih oleh pembuat rencana pengiriman.
+     *
+     * @return Collection<int, Gudang>
+     */
+    public function ambilGudangUntukPembuat(User $pembuat): Collection
+    {
+        if ($pembuat->status !== StatusAkun::Aktif) {
+            return collect();
+        }
+
+        if (! $pembuat->isSuperadmin() && ! $pembuat->isPengelolaInstansi()) {
+            return collect();
+        }
+
+        return Gudang::query()
+            ->with('instansi')
+            ->where('aktif', true)
+            ->whereHas('instansi', fn (Builder $query) => $query->where('aktif', true))
+            ->when(
+                ! $pembuat->isSuperadmin(),
+                fn (Builder $query) => $query->where('instansi_id', (int) $pembuat->instansi_id),
+            )
+            ->orderBy('nama')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
