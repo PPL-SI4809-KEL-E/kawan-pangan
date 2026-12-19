@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Komoditas;
 use App\Models\Laporan;
@@ -11,6 +12,7 @@ use App\Models\Pengiriman;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -18,6 +20,75 @@ use Throwable;
 class LayananRencanaPengiriman
 {
     public const PREFIX_RESI = 'KP';
+
+    /**
+     * Buat rencana pengiriman baru berstatus DIRENCANAKAN dari laporan yang sudah diverifikasi,
+     * lengkap dengan nomor resi unik, petugas instansi, jadwal berangkat, dan detail komoditas.
+     *
+     * @param  array<int|string, mixed>  $daftarDetail
+     */
+    public function buatRencanaPengiriman(
+        Laporan|int $laporan,
+        Gudang|int $gudangAsal,
+        User|int $pembuat,
+        User|int $petugas,
+        DateTimeInterface|string $jadwalBerangkat,
+        array $daftarDetail,
+        DateTimeInterface|string|null $estimasiTiba = null,
+    ): Pengiriman {
+        $modelLaporan = $this->validasiLaporanTerverifikasi($laporan);
+        $modelGudang = $gudangAsal instanceof Gudang ? $gudangAsal : Gudang::find($gudangAsal);
+
+        if ($modelGudang === null || ! $modelGudang->aktif) {
+            throw ValidationException::withMessages([
+                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
+            ]);
+        }
+
+        $modelPembuat = $this->validasiPembuatRencana($pembuat, $modelGudang);
+        $modelPetugas = $this->validasiPetugasInstansi($petugas, $modelGudang);
+        $jadwal = $this->validasiJadwalPengiriman($jadwalBerangkat, $estimasiTiba);
+        $detailTervalidasi = $this->validasiDetailPengiriman($daftarDetail);
+
+        return DB::transaction(function () use (
+            $modelLaporan,
+            $modelGudang,
+            $modelPembuat,
+            $modelPetugas,
+            $jadwal,
+            $detailTervalidasi
+        ): Pengiriman {
+            $pengiriman = Pengiriman::create([
+                'no_resi' => $this->buatNomorResiUnik(),
+                'laporan_id' => $modelLaporan->id,
+                'gudang_asal_id' => $modelGudang->id,
+                'kode_wilayah_tujuan' => $modelLaporan->kode_wilayah,
+                'pembuat_id' => $modelPembuat->id,
+                'petugas_id' => $modelPetugas->id,
+                'jadwal_berangkat' => $jadwal['jadwal_berangkat'],
+                'estimasi_tiba' => $jadwal['estimasi_tiba'],
+                'status' => Pengiriman::STATUS_DIRENCANAKAN,
+                'is_contoh' => (bool) $modelLaporan->is_contoh,
+            ]);
+
+            foreach ($detailTervalidasi as $item) {
+                DetailPengiriman::create([
+                    'pengiriman_id' => $pengiriman->id,
+                    'komoditas_id' => $item['komoditas_id'],
+                    'jumlah_dikirim' => $item['jumlah_dikirim'],
+                ]);
+            }
+
+            return $pengiriman->load([
+                'laporan',
+                'gudangAsal',
+                'wilayahTujuan',
+                'pembuat',
+                'petugas',
+                'detail.komoditas',
+            ]);
+        });
+    }
 
     /**
      * Pastikan laporan kebutuhan tersedia dan sudah berstatus DIVERIFIKASI
