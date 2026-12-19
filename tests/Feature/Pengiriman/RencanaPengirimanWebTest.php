@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature\Pengiriman;
+
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\Gudang;
+use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Laporan;
+use App\Models\Pengiriman;
+use App\Models\User;
+use App\Models\Wilayah;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class RencanaPengirimanWebTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Instansi $instansi;
+
+    private Gudang $gudang;
+
+    private Wilayah $kecamatan;
+
+    private Wilayah $desa;
+
+    private User $pengelola;
+
+    private User $petugas;
+
+    private User $pelapor;
+
+    private Komoditas $beras;
+
+    private Laporan $laporanTerverifikasi;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat']);
+        Wilayah::create(['kode' => '32.04', 'nama' => 'Kabupaten Bandung', 'kode_induk' => '32']);
+
+        $this->kecamatan = Wilayah::create([
+            'kode' => '32.04.12',
+            'nama' => 'Dayeuhkolot',
+            'kode_induk' => '32.04',
+        ]);
+
+        $this->desa = Wilayah::create([
+            'kode' => '32.04.12.2001',
+            'nama' => 'Citeureup',
+            'kode_induk' => '32.04.12',
+        ]);
+
+        $this->instansi = Instansi::create([
+            'nama' => 'Dinas Ketahanan Pangan',
+            'alamat' => 'Jl. Raya Soreang No. 1',
+            'latitude' => -7.0305,
+            'longitude' => 107.5180,
+        ]);
+
+        $this->gudang = Gudang::create([
+            'nama' => 'Gudang Logistik Dayeuhkolot',
+            'instansi_id' => $this->instansi->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Raya Dayeuhkolot No. 5',
+            'latitude' => -6.9881,
+            'longitude' => 107.6263,
+            'aktif' => true,
+        ]);
+
+        $this->pengelola = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->pengelola->forceFill(['jabatan' => User::JABATAN_PENGELOLA])->save();
+
+        $this->petugas = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->petugas->forceFill(['jabatan' => User::JABATAN_PETUGAS])->save();
+
+        $this->pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->desa->kode,
+        ]);
+
+        $this->beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        $this->laporanTerverifikasi = Laporan::create([
+            'kode_laporan' => 'LAP-WEB-001',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan pangan warga desa.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now()->subHours(2),
+            'diverifikasi_pada' => now()->subHour(),
+            'is_contoh' => false,
+        ]);
+    }
+
+    public function test_pengelola_instansi_dapat_membuka_halaman_dan_menyimpan_rencana_pengiriman(): void
+    {
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Daftar pengiriman')
+            ->assertSee('Buat rencana pengiriman');
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.create', ['laporan' => $this->laporanTerverifikasi->id]))
+            ->assertOk()
+            ->assertSee('Buat rencana pengiriman')
+            ->assertSee('LAP-WEB-001');
+
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-20T08:00',
+            'estimasi_tiba' => '2026-12-20T14:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '125.5'],
+            ],
+        ]);
+
+        $respons->assertRedirect(route('panel.instansi.pengiriman.index'));
+        $respons->assertSessionHas('sukses');
+
+        $pengiriman = Pengiriman::first();
+        $this->assertNotNull($pengiriman);
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->status);
+        $this->assertDatabaseHas('detail_pengiriman', [
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dikirim' => '125.500',
+        ]);
+    }
+
+    public function test_petugas_lapangan_boleh_melihat_daftar_tetapi_ditolak_membuat_rencana(): void
+    {
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Daftar pengiriman')
+            ->assertDontSee('Buat rencana pengiriman');
+
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.pengiriman.create'))
+            ->assertForbidden();
+
+        $this->actingAs($this->petugas)
+            ->post(route('panel.instansi.pengiriman.store'), [
+                'laporan_id' => $this->laporanTerverifikasi->id,
+                'gudang_asal_id' => $this->gudang->id,
+                'petugas_id' => $this->petugas->id,
+                'jadwal_berangkat' => '2026-12-20T08:00',
+                'detail' => [
+                    ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+                ],
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('pengiriman', 0);
+    }
+}
