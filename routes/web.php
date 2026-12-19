@@ -14,6 +14,7 @@ use App\Http\Controllers\DaftarStokController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PetaChoroplethController;
+use App\Http\Controllers\RencanaPengirimanController;
 use App\Http\Middleware\SuperadminAktif;
 use Illuminate\Support\Facades\Route;
 
@@ -78,6 +79,14 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
         Route::patch('/{cakupan}/utama', [CakupanGudangController::class, 'toggleUtama'])->name('toggle-utama');
         Route::delete('/{cakupan}', [CakupanGudangController::class, 'destroy'])->name('destroy');
     });
+
+    // Rencana pengiriman, rekomendasi gudang, dan resi untuk pengelola instansi
+    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
+        Route::get('/', [RencanaPengirimanController::class, 'index'])->name('index');
+        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
+        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
+        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
 });
 
 // PBI-08 · Master wilayah Kemendagri (PSKE-19).
@@ -117,4 +126,12 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
     });
 
     Route::resource('gudang', GudangController::class)->except('show');
+
+    // Rencana pengiriman, rekomendasi gudang, dan resi untuk superadmin
+    Route::prefix('pengiriman')->name('pengiriman.')->group(function () {
+        Route::get('/', [RencanaPengirimanController::class, 'index'])->name('index');
+        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
+        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
+        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
 });
