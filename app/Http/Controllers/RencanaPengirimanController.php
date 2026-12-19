@@ -129,6 +129,14 @@ class RencanaPengirimanController extends Controller
             ->values()
             ->all();
 
+        $kebutuhanLaporan = collect($this->layananRekomendasi->ambilKebutuhanDariLaporan($laporanTerverifikasi))
+            ->map(fn (string $jumlah, int $komoditasId): array => [
+                'komoditas_id' => $komoditasId,
+                'jumlah_dikirim' => $jumlah,
+            ])
+            ->values()
+            ->all();
+
         return response()->json([
             'laporan_id' => $hasil['laporan_id'],
             'kode_laporan' => $hasil['kode_laporan'],
@@ -140,6 +148,7 @@ class RencanaPengirimanController extends Controller
                 ? $this->ringkasKandidat($hasil['gudang_rekomendasi'])
                 : null,
             'daftar_kandidat' => $kandidatRingkas,
+            'kebutuhan_laporan' => $kebutuhanLaporan,
         ]);
     }
 

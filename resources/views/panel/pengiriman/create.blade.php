@@ -293,6 +293,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function isiDetailDariLaporan(daftarKebutuhan) {
+        if (!wadahDetail || !templateBaris || !Array.isArray(daftarKebutuhan) || daftarKebutuhan.length === 0) {
+            return;
+        }
+
+        wadahDetail.innerHTML = '';
+        indeksBerikutnya = 0;
+
+        daftarKebutuhan.forEach((item) => {
+            const indeks = indeksBerikutnya++;
+            const html = templateBaris.innerHTML.replaceAll('__INDEX__', String(indeks));
+            wadahDetail.insertAdjacentHTML('beforeend', html);
+
+            const baris = wadahDetail.lastElementChild;
+            if (!baris) return;
+            const selectKomoditas = baris.querySelector('select');
+            const inputJumlah = baris.querySelector('input[type="number"]');
+            if (selectKomoditas) selectKomoditas.value = String(item.komoditas_id);
+            if (inputJumlah) inputJumlah.value = String(item.jumlah_dikirim);
+        });
+    }
+
     async function muatRekomendasi(laporanId) {
         if (!panelRekomendasi || !selectLaporan) return;
         if (!laporanId) {
@@ -321,6 +343,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     selectGudang.value = String(data.gudang_rekomendasi.gudang_id);
                     saringPetugas();
                 }
+            }
+
+            if (Array.isArray(data.kebutuhan_laporan) && data.kebutuhan_laporan.length > 0) {
+                isiDetailDariLaporan(data.kebutuhan_laporan);
             }
         } catch (err) {
             // Biarkan pengguna tetap dapat memilih gudang secara manual jika jaringan bermasalah.

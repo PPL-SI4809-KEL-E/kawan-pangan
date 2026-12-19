@@ -12,6 +12,7 @@ use App\Models\Pengiriman;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ use Throwable;
 class LayananRencanaPengiriman
 {
     public const PREFIX_RESI = 'KP';
+
+    private const MAKS_PERCOBAAN_RESI = 5;
 
     /**
      * Buat rencana pengiriman baru berstatus DIRENCANAKAN dari laporan yang sudah diverifikasi,
@@ -39,14 +42,7 @@ class LayananRencanaPengiriman
         DateTimeInterface|string|null $estimasiTiba = null,
     ): Pengiriman {
         $modelLaporan = $this->validasiLaporanTerverifikasi($laporan);
-        $modelGudang = $gudangAsal instanceof Gudang ? $gudangAsal : Gudang::find($gudangAsal);
-
-        if ($modelGudang === null || ! $modelGudang->aktif) {
-            throw ValidationException::withMessages([
-                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
-            ]);
-        }
-
+        $modelGudang = $this->ambilGudangAktif($gudangAsal);
         $modelPembuat = $this->validasiPembuatRencana($pembuat, $modelGudang);
         $modelPetugas = $this->validasiPetugasInstansi($petugas, $modelGudang);
         $jadwal = $this->validasiJadwalPengiriman($jadwalBerangkat, $estimasiTiba);
@@ -60,8 +56,7 @@ class LayananRencanaPengiriman
             $jadwal,
             $detailTervalidasi
         ): Pengiriman {
-            $pengiriman = Pengiriman::create([
-                'no_resi' => $this->buatNomorResiUnik(),
+            $pengiriman = $this->simpanPengirimanDenganResiUnik([
                 'laporan_id' => $modelLaporan->id,
                 'gudang_asal_id' => $modelGudang->id,
                 'kode_wilayah_tujuan' => $modelLaporan->kode_wilayah,
@@ -190,15 +185,7 @@ class LayananRencanaPengiriman
      */
     public function validasiPembuatRencana(User|int $pembuat, Gudang|int $gudangAsal): User
     {
-        $modelGudang = $gudangAsal instanceof Gudang
-            ? $gudangAsal
-            : Gudang::find($gudangAsal);
-
-        if ($modelGudang === null || ! $modelGudang->aktif) {
-            throw ValidationException::withMessages([
-                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
-            ]);
-        }
+        $modelGudang = $this->ambilGudangAktif($gudangAsal);
 
         $modelPembuat = $pembuat instanceof User
             ? $pembuat
@@ -235,15 +222,7 @@ class LayananRencanaPengiriman
      */
     public function validasiPetugasInstansi(User|int $petugas, Gudang|int $gudangAsal): User
     {
-        $modelGudang = $gudangAsal instanceof Gudang
-            ? $gudangAsal
-            : Gudang::find($gudangAsal);
-
-        if ($modelGudang === null || ! $modelGudang->aktif) {
-            throw ValidationException::withMessages([
-                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
-            ]);
-        }
+        $modelGudang = $this->ambilGudangAktif($gudangAsal);
 
         $modelPetugas = $petugas instanceof User
             ? $petugas
@@ -372,6 +351,56 @@ class LayananRencanaPengiriman
         } while (Pengiriman::where('no_resi', $nomorResi)->exists());
 
         return $nomorResi;
+    }
+
+    /**
+     * Pastikan gudang asal ditemukan, berstatus aktif, dan dimiliki oleh instansi yang aktif.
+     */
+    private function ambilGudangAktif(Gudang|int $gudangAsal): Gudang
+    {
+        $modelGudang = $gudangAsal instanceof Gudang
+            ? $gudangAsal->loadMissing('instansi')
+            : Gudang::with('instansi')->find($gudangAsal);
+
+        if ($modelGudang === null || ! $modelGudang->aktif) {
+            throw ValidationException::withMessages([
+                'gudang_asal_id' => ['Gudang asal tidak ditemukan atau sedang tidak aktif.'],
+            ]);
+        }
+
+        if ($modelGudang->instansi === null || ! (bool) $modelGudang->instansi->aktif) {
+            throw ValidationException::withMessages([
+                'gudang_asal_id' => ['Instansi pemilik gudang asal sedang tidak aktif.'],
+            ]);
+        }
+
+        return $modelGudang;
+    }
+
+    /**
+     * Simpan baris pengiriman dengan percobaan ulang otomatis jika terjadi bentrok nomor resi unik.
+     *
+     * @param  array<string, mixed>  $atribut
+     */
+    private function simpanPengirimanDenganResiUnik(array $atribut): Pengiriman
+    {
+        for ($percobaan = 1; $percobaan <= self::MAKS_PERCOBAAN_RESI; $percobaan++) {
+            try {
+                return Pengiriman::create(array_merge($atribut, [
+                    'no_resi' => $this->buatNomorResiUnik(),
+                ]));
+            } catch (UniqueConstraintViolationException) {
+                if ($percobaan === self::MAKS_PERCOBAAN_RESI) {
+                    throw ValidationException::withMessages([
+                        'no_resi' => ['Gagal menghasilkan nomor resi unik. Silakan coba simpan kembali.'],
+                    ]);
+                }
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'no_resi' => ['Gagal menghasilkan nomor resi unik. Silakan coba simpan kembali.'],
+        ]);
     }
 
     private function parseWaktu(DateTimeInterface|string $nilai, string $namaField, string $pesanError): Carbon

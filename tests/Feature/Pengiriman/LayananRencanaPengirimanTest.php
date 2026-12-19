@@ -253,4 +253,62 @@ class LayananRencanaPengirimanTest extends TestCase
 
         $this->assertDatabaseCount('pengiriman', 0);
     }
+
+    public function test_menolak_rencana_pengiriman_jika_instansi_gudang_asal_tidak_aktif(): void
+    {
+        $instansiNonaktif = Instansi::create([
+            'nama' => 'Instansi Nonaktif',
+            'alamat' => 'Jl. Nonaktif No. 1',
+            'latitude' => -6.9900,
+            'longitude' => 107.6300,
+        ]);
+        $instansiNonaktif->forceFill(['aktif' => false])->save();
+
+        $gudangInstansiNonaktif = Gudang::create([
+            'nama' => 'Gudang Instansi Nonaktif',
+            'instansi_id' => $instansiNonaktif->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Nonaktif No. 2',
+            'latitude' => -6.9910,
+            'longitude' => 107.6310,
+            'aktif' => true,
+        ]);
+
+        $pengelolaNonaktif = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $instansiNonaktif->id,
+        ]);
+        $pengelolaNonaktif->forceFill(['jabatan' => User::JABATAN_PENGELOLA])->save();
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-RENCANA-004',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Laporan terverifikasi.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        try {
+            $this->layanan->buatRencanaPengiriman(
+                laporan: $laporan,
+                gudangAsal: $gudangInstansiNonaktif,
+                pembuat: $pengelolaNonaktif,
+                petugas: $pengelolaNonaktif,
+                jadwalBerangkat: '2026-12-20 08:00:00',
+                daftarDetail: [
+                    ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => 50],
+                ],
+            );
+            $this->fail('Seharusnya menolak gudang yang instansinya tidak aktif.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('gudang_asal_id', $e->errors());
+        }
+
+        $this->assertDatabaseCount('pengiriman', 0);
+    }
 }

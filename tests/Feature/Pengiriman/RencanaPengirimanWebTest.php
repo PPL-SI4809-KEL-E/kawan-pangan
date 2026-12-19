@@ -209,7 +209,9 @@ class RencanaPengirimanWebTest extends TestCase
             ->assertJsonPath('kode_kecamatan', '32.04.12')
             ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA)
             ->assertJsonPath('menggunakan_fallback', false)
-            ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id);
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id)
+            ->assertJsonPath('kebutuhan_laporan.0.komoditas_id', $this->beras->id)
+            ->assertJsonPath('kebutuhan_laporan.0.jumlah_dikirim', '100.000');
 
         $this->actingAs($this->petugas)
             ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
