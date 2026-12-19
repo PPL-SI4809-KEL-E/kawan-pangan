@@ -280,4 +280,44 @@ class RencanaPengirimanWebTest extends TestCase
         $this->assertDatabaseCount('pengiriman', 0);
         $this->assertDatabaseCount('detail_pengiriman', 0);
     }
+
+    public function test_pengelola_instansi_ditolak_membuat_rencana_menggunakan_gudang_instansi_lain(): void
+    {
+        $instansiLain = Instansi::create([
+            'nama' => 'Bulog Cabang Bandung',
+            'alamat' => 'Jl. Soekarno Hatta No. 10',
+            'latitude' => -6.9450,
+            'longitude' => 107.6100,
+        ]);
+
+        $gudangLain = Gudang::create([
+            'nama' => 'Gudang Instansi Lain',
+            'instansi_id' => $instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Instansi Lain No. 2',
+            'latitude' => -6.9850,
+            'longitude' => 107.6250,
+            'aktif' => true,
+        ]);
+
+        $petugasLain = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $instansiLain->id,
+        ]);
+        $petugasLain->forceFill(['jabatan' => User::JABATAN_PETUGAS])->save();
+
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $gudangLain->id,
+            'petugas_id' => $petugasLain->id,
+            'jadwal_berangkat' => '2026-12-21T09:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+            ],
+        ]);
+
+        $respons->assertSessionHasErrors('gudang_asal_id');
+        $this->assertDatabaseCount('pengiriman', 0);
+    }
 }
