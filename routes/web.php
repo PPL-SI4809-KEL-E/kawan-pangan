@@ -88,6 +88,11 @@ Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/lapora
     // PSKE-119 · Layar M-08 daftar dan pantau status laporan
     Route::get('/', [LaporanSayaController::class, 'index'])->name('index');
 
+    // PBI-18 / PSKE-94 · Layar M-09 buat, simpan draf, lampiran privat, dan ajukan laporan
+    Route::get('/buat', [LaporanSayaController::class, 'create'])->name('create');
+    Route::post('/', [LaporanSayaController::class, 'store'])->name('store');
+    Route::post('/{laporan}/ajukan', [LaporanSayaController::class, 'ajukan'])->whereNumber('laporan')->name('ajukan');
+
     // PSKE-121 · Layar M-09 detail laporan dan unduh lampiran privat
     Route::get('/{laporan}', [LaporanSayaController::class, 'show'])->whereNumber('laporan')->name('show');
     Route::get('/{laporan}/lampiran/{lampiran}', [LaporanSayaController::class, 'unduhLampiran'])

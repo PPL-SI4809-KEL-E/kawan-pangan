@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Wilayah;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Wilayah\BuatLaporanRequest;
 use App\Http\Requests\Wilayah\UbahLaporanRequest;
 use App\Models\Komoditas;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
+use App\Services\LayananLaporan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -63,6 +65,74 @@ class LaporanSayaController extends Controller
             'filter' => $filter,
             'jumlahPerStatus' => $jumlahPerStatus,
         ]);
+    }
+
+    /**
+     * PSKE-118 · Layar M-09: Form buat dan ajukan laporan kebutuhan.
+     */
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', Laporan::class);
+
+        $baris = old('detail', []);
+        $jumlahBaris = max(3, count($baris));
+        $baris = array_slice(
+            array_merge(array_values($baris), array_fill(0, $jumlahBaris, [])),
+            0,
+            BuatLaporanRequest::MAKS_ITEM
+        );
+
+        $wilayah = $request->user()->wilayah()->first(['kode', 'nama']);
+
+        return view('panel.laporan.create', [
+            'barisItem' => $baris,
+            'pilihanKomoditas' => Komoditas::orderBy('nama')->get(['id', 'nama', 'satuan']),
+            'wilayah' => $wilayah,
+        ]);
+    }
+
+    /**
+     * PSKE-115, PSKE-116, PSKE-117 · Simpan draf (atau langsung ajukan) laporan baru.
+     */
+    public function store(BuatLaporanRequest $request, LayananLaporan $layanan): RedirectResponse
+    {
+        $data = $request->validated();
+        $berkasLampiran = array_values(array_filter(
+            (array) $request->file('lampiran', []),
+            fn ($file) => $file !== null
+        ));
+
+        $laporan = $layanan->buatDraf($request->user(), $data, $berkasLampiran);
+
+        if (($data['aksi'] ?? 'draf') === 'ajukan') {
+            $layanan->ajukan($laporan);
+
+            return redirect()
+                ->route('panel.wilayah.laporan.show', $laporan)
+                ->with('sukses', "Laporan {$laporan->kode_laporan} berhasil dibuat dan diajukan ke Badan Resmi.");
+        }
+
+        return redirect()
+            ->route('panel.wilayah.laporan.show', $laporan)
+            ->with('sukses', "Laporan {$laporan->kode_laporan} berhasil disimpan sebagai draf.");
+    }
+
+    /**
+     * PSKE-117 · Ajukan laporan DRAF menjadi DIAJUKAN dan kunci dari pengubahan.
+     */
+    public function ajukan(Laporan $laporan, LayananLaporan $layanan): RedirectResponse
+    {
+        if ($tolak = $this->tolakJikaBukanDraf($laporan, 'diajukan')) {
+            return $tolak;
+        }
+
+        if (! $layanan->ajukan($laporan)) {
+            return $this->kembaliKeDetail($laporan, 'diajukan');
+        }
+
+        return redirect()
+            ->route('panel.wilayah.laporan.show', $laporan)
+            ->with('sukses', "Laporan {$laporan->kode_laporan} berhasil diajukan ke Badan Resmi.");
     }
 
     /**
