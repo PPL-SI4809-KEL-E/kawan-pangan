@@ -9,6 +9,7 @@ use App\Models\Gudang;
 use App\Models\Komoditas;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,32 @@ class LayananRencanaPengiriman
     public const PREFIX_RESI = 'KP';
 
     private const MAKS_PERCOBAAN_RESI = 5;
+
+    public function __construct(protected readonly LayananStok $layananStok = new LayananStok) {}
+
+    /**
+     * Ambil jumlah stok tersedia (saldo fisik layak dikurangi cadangan aktif)
+     * untuk pasangan gudang asal dan komoditas tertentu.
+     */
+    public function ambilStokTersediaGudang(
+        Gudang|int $gudangAsal,
+        Komoditas|int $komoditas,
+        ?int $kecualikanPengirimanId = null,
+    ): string {
+        $gudangId = $gudangAsal instanceof Gudang ? (int) $gudangAsal->id : $gudangAsal;
+        $komoditasId = $komoditas instanceof Komoditas ? (int) $komoditas->id : $komoditas;
+
+        $stok = Stok::query()
+            ->where('gudang_id', $gudangId)
+            ->where('komoditas_id', $komoditasId)
+            ->first();
+
+        if ($stok === null) {
+            return '0.000';
+        }
+
+        return $this->layananStok->hitungStokTersedia($stok, $kecualikanPengirimanId);
+    }
 
     /**
      * Buat rencana pengiriman baru berstatus DIRENCANAKAN dari laporan yang sudah diverifikasi,
