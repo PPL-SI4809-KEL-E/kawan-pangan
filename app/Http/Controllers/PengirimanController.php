@@ -55,6 +55,8 @@ class PengirimanController extends Controller
             'daftarPengiriman' => $daftarPengiriman,
             'statusFilter' => $statusFilter,
             'ringkasan' => $ringkasan,
+            // PBI-21 · Tombol buat rencana hanya untuk yang boleh membuat (pengelola instansi).
+            'bolehBuatRencana' => $user->can('create', Pengiriman::class),
         ]);
     }
 

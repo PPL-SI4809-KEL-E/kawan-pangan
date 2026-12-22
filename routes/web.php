@@ -11,12 +11,13 @@ use App\Http\Controllers\Auth\OpsiRegistrasiController;
 use App\Http\Controllers\Auth\RegistrasiController;
 use App\Http\Controllers\CakupanGudangController;
 use App\Http\Controllers\DaftarStokController;
+use App\Http\Controllers\DrafPenerimaanController;
 use App\Http\Controllers\LacakPengirimanController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PengirimanController;
-use App\Http\Controllers\DrafPenerimaanController;
 use App\Http\Controllers\PetaChoroplethController;
+use App\Http\Controllers\RencanaPengirimanController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +101,15 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
     Route::get('/stok/mutasi', [MutasiStokController::class, 'create'])->name('panel.instansi.stok.mutasi.create');
     Route::post('/stok/mutasi', [MutasiStokController::class, 'store'])->name('panel.instansi.stok.mutasi.store');
 
+    // PBI-21 / PSKE-110 · Rencana pengiriman, rekomendasi gudang, dan resi untuk pengelola instansi.
+    // Didaftarkan sebelum rute /{pengiriman} agar /buat tidak tertangkap sebagai ID pengiriman.
+    // Daftar pengiriman (index) memakai PengirimanController milik PBI-24 di bawah.
+    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
+        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
+        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
+        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
+
     // PBI-24 / PSKE-113 · Berangkatkan pengiriman dan update checkpoint oleh petugas/pengelola
     Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
         Route::get('/', [PengirimanController::class, 'index'])->name('index');
@@ -155,4 +165,12 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
     });
 
     Route::resource('gudang', GudangController::class)->except('show');
+
+    // Rencana pengiriman, rekomendasi gudang, dan resi untuk superadmin
+    Route::prefix('pengiriman')->name('pengiriman.')->group(function () {
+        Route::get('/', [RencanaPengirimanController::class, 'index'])->name('index');
+        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
+        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
+        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
 });

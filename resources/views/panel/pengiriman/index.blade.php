@@ -33,6 +33,14 @@
         <h1>Pengiriman bantuan</h1>
         <p>Berangkatkan pengiriman yang sudah disetujui dan perbarui checkpoint perjalanan dari lapangan.</p>
     </div>
+    @if ($bolehBuatRencana ?? false)
+        {{-- PBI-21 / PSKE-110 · Rencana pengiriman dari laporan terverifikasi --}}
+        <div class="page-actions">
+            <a class="btn btn-primary" href="{{ route('panel.instansi.pengiriman.create') }}">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-truck"/></svg>Buat rencana pengiriman
+            </a>
+        </div>
+    @endif
 </div>
 
 <nav class="kirim-filter" aria-label="Filter status pengiriman">

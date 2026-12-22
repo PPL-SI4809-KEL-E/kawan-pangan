@@ -1,0 +1,325 @@
+<?php
+
+namespace Tests\Feature\Pengiriman;
+
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\CakupanGudang;
+use App\Models\Gudang;
+use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Laporan;
+use App\Models\Pengiriman;
+use App\Models\Stok;
+use App\Models\User;
+use App\Models\Wilayah;
+use App\Services\LayananRekomendasiGudang;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class RencanaPengirimanWebTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Instansi $instansi;
+
+    private Gudang $gudang;
+
+    private Wilayah $kecamatan;
+
+    private Wilayah $desa;
+
+    private User $pengelola;
+
+    private User $petugas;
+
+    private User $pelapor;
+
+    private Komoditas $beras;
+
+    private Laporan $laporanTerverifikasi;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat']);
+        Wilayah::create(['kode' => '32.04', 'nama' => 'Kabupaten Bandung', 'kode_induk' => '32']);
+
+        $this->kecamatan = Wilayah::create([
+            'kode' => '32.04.12',
+            'nama' => 'Dayeuhkolot',
+            'kode_induk' => '32.04',
+        ]);
+
+        $this->desa = Wilayah::create([
+            'kode' => '32.04.12.2001',
+            'nama' => 'Citeureup',
+            'kode_induk' => '32.04.12',
+        ]);
+
+        $this->instansi = Instansi::create([
+            'nama' => 'Dinas Ketahanan Pangan',
+            'alamat' => 'Jl. Raya Soreang No. 1',
+            'latitude' => -7.0305,
+            'longitude' => 107.5180,
+        ]);
+
+        $this->gudang = Gudang::create([
+            'nama' => 'Gudang Logistik Dayeuhkolot',
+            'instansi_id' => $this->instansi->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Raya Dayeuhkolot No. 5',
+            'latitude' => -6.9881,
+            'longitude' => 107.6263,
+            'aktif' => true,
+        ]);
+
+        $this->pengelola = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->pengelola->forceFill(['jabatan' => User::JABATAN_PENGELOLA])->save();
+
+        $this->petugas = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->petugas->forceFill(['jabatan' => User::JABATAN_PETUGAS])->save();
+
+        $this->pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah->value,
+            'status' => StatusAkun::Aktif->value,
+            'kode_wilayah' => $this->desa->kode,
+        ]);
+
+        $this->beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        Stok::create([
+            'gudang_id' => $this->gudang->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '300.000',
+            'is_contoh' => false,
+        ]);
+
+        $this->laporanTerverifikasi = Laporan::create([
+            'kode_laporan' => 'LAP-WEB-001',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan pangan warga desa.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now()->subHours(2),
+            'diverifikasi_pada' => now()->subHour(),
+            'is_contoh' => false,
+        ]);
+    }
+
+    public function test_pengelola_instansi_dapat_membuka_halaman_dan_menyimpan_rencana_pengiriman(): void
+    {
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Pengiriman bantuan')
+            ->assertSee('Buat rencana pengiriman');
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.create', ['laporan' => $this->laporanTerverifikasi->id]))
+            ->assertOk()
+            ->assertSee('Buat rencana pengiriman')
+            ->assertSee('LAP-WEB-001');
+
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-20T08:00',
+            'estimasi_tiba' => '2026-12-20T14:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '125.5'],
+            ],
+        ]);
+
+        $respons->assertRedirect(route('panel.instansi.pengiriman.index'));
+        $respons->assertSessionHas('sukses');
+
+        $pengiriman = Pengiriman::first();
+        $this->assertNotNull($pengiriman);
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->status);
+        $this->assertDatabaseHas('detail_pengiriman', [
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dikirim' => '125.500',
+        ]);
+    }
+
+    public function test_petugas_lapangan_boleh_melihat_daftar_tetapi_ditolak_membuat_rencana(): void
+    {
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Pengiriman bantuan')
+            ->assertDontSee('Buat rencana pengiriman');
+
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.pengiriman.create'))
+            ->assertForbidden();
+
+        $this->actingAs($this->petugas)
+            ->post(route('panel.instansi.pengiriman.store'), [
+                'laporan_id' => $this->laporanTerverifikasi->id,
+                'gudang_asal_id' => $this->gudang->id,
+                'petugas_id' => $this->petugas->id,
+                'jadwal_berangkat' => '2026-12-20T08:00',
+                'detail' => [
+                    ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+                ],
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('pengiriman', 0);
+    }
+
+    public function test_endpoint_rekomendasi_json_mengembalikan_gudang_utama_instansi_dan_menolak_petugas(): void
+    {
+        CakupanGudang::create([
+            'gudang_id' => $this->gudang->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '100.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertJsonPath('laporan_id', $this->laporanTerverifikasi->id)
+            ->assertJsonPath('kode_laporan', 'LAP-WEB-001')
+            ->assertJsonPath('kode_kecamatan', '32.04.12')
+            ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA)
+            ->assertJsonPath('menggunakan_fallback', false)
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id)
+            ->assertJsonPath('kebutuhan_laporan.0.komoditas_id', $this->beras->id)
+            ->assertJsonPath('kebutuhan_laporan.0.jumlah_dikirim', '100.000');
+
+        $this->actingAs($this->petugas)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertForbidden();
+    }
+
+    public function test_superadmin_dapat_mengakses_dan_menyimpan_rencana_pengiriman_di_panel_admin(): void
+    {
+        $superadmin = User::factory()->create([
+            'role' => Role::Superadmin->value,
+            'status' => StatusAkun::Aktif->value,
+        ]);
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.index'))
+            ->assertOk()
+            ->assertSee('Daftar pengiriman')
+            ->assertSee('Buat rencana pengiriman');
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.create'))
+            ->assertOk()
+            ->assertSee('LAP-WEB-001');
+
+        $respons = $this->actingAs($superadmin)->post(route('admin.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-21T09:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '80'],
+            ],
+        ]);
+
+        $respons->assertRedirect(route('admin.pengiriman.index'));
+        $respons->assertSessionHas('sukses');
+
+        $this->assertDatabaseHas('pengiriman', [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'pembuat_id' => $superadmin->id,
+            'petugas_id' => $this->petugas->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+        ]);
+    }
+
+    public function test_form_rencana_pengiriman_menolak_komoditas_duplikat_jumlah_nol_dan_estimasi_mundur(): void
+    {
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-21T12:00',
+            'estimasi_tiba' => '2026-12-21T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '0'],
+            ],
+        ]);
+
+        $respons->assertSessionHasErrors([
+            'estimasi_tiba',
+            'detail.0.komoditas_id',
+            'detail.1.komoditas_id',
+            'detail.1.jumlah_dikirim',
+        ]);
+
+        $this->assertDatabaseCount('pengiriman', 0);
+        $this->assertDatabaseCount('detail_pengiriman', 0);
+    }
+
+    public function test_pengelola_instansi_ditolak_membuat_rencana_menggunakan_gudang_instansi_lain(): void
+    {
+        $instansiLain = Instansi::create([
+            'nama' => 'Bulog Cabang Bandung',
+            'alamat' => 'Jl. Soekarno Hatta No. 10',
+            'latitude' => -6.9450,
+            'longitude' => 107.6100,
+        ]);
+
+        $gudangLain = Gudang::create([
+            'nama' => 'Gudang Instansi Lain',
+            'instansi_id' => $instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Instansi Lain No. 2',
+            'latitude' => -6.9850,
+            'longitude' => 107.6250,
+            'aktif' => true,
+        ]);
+
+        $petugasLain = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $instansiLain->id,
+        ]);
+        $petugasLain->forceFill(['jabatan' => User::JABATAN_PETUGAS])->save();
+
+        $respons = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $gudangLain->id,
+            'petugas_id' => $petugasLain->id,
+            'jadwal_berangkat' => '2026-12-21T09:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '50'],
+            ],
+        ]);
+
+        $respons->assertSessionHasErrors('gudang_asal_id');
+        $this->assertDatabaseCount('pengiriman', 0);
+    }
+}
