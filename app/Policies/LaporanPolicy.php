@@ -96,6 +96,14 @@ class LaporanPolicy
     }
 
     /**
+     * Kepala Wilayah hanya boleh mengajukan laporan DRAF di wilayahnya sendiri (PSKE-117).
+     */
+    public function ajukan(User $user, Model $laporan): bool
+    {
+        return $this->update($user, $laporan);
+    }
+
+    /**
      * Badan Resmi yang memiliki penugasan instansi boleh memverifikasi laporan.
      */
     public function verifikasi(User $user, Model $laporan): bool
