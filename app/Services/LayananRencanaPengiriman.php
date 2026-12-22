@@ -54,6 +54,58 @@ class LayananRencanaPengiriman
     }
 
     /**
+     * Pastikan jumlah dikirim untuk setiap item komoditas tidak melebihi stok tersedia
+     * (saldo fisik layak dikurangi cadangan aktif) pada gudang asal.
+     *
+     * @param  list<array{komoditas_id: int, jumlah_dikirim: string}>  $detailTervalidasi
+     */
+    public function validasiKetersediaanStokDetail(
+        Gudang|int $gudangAsal,
+        array $detailTervalidasi,
+        ?int $kecualikanPengirimanId = null,
+    ): void {
+        if ($detailTervalidasi === []) {
+            return;
+        }
+
+        $gudangId = $gudangAsal instanceof Gudang ? (int) $gudangAsal->id : $gudangAsal;
+        $komoditasIds = array_column($detailTervalidasi, 'komoditas_id');
+        $daftarKomoditas = Komoditas::query()
+            ->whereIn('id', $komoditasIds)
+            ->get(['id', 'nama', 'satuan'])
+            ->keyBy('id');
+
+        $errors = [];
+
+        foreach ($detailTervalidasi as $indeks => $item) {
+            $komoditasId = (int) $item['komoditas_id'];
+            $jumlahDikirim = (string) $item['jumlah_dikirim'];
+            $stokTersedia = $this->ambilStokTersediaGudang($gudangId, $komoditasId, $kecualikanPengirimanId);
+
+            if (bccomp($jumlahDikirim, $stokTersedia, 3) > 0) {
+                $komoditas = $daftarKomoditas->get($komoditasId);
+                $namaKomoditas = $komoditas?->nama ?? "Komoditas #{$komoditasId}";
+                $satuan = $komoditas && trim((string) $komoditas->satuan) !== '' ? ' '.$komoditas->satuan : '';
+
+                $errors["detail.{$indeks}.jumlah_dikirim"] = [
+                    sprintf(
+                        'Jumlah dikirim %s (%s%s) melebihi stok tersedia di gudang asal (%s%s).',
+                        $namaKomoditas,
+                        $jumlahDikirim,
+                        $satuan,
+                        $stokTersedia,
+                        $satuan,
+                    ),
+                ];
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * Buat rencana pengiriman baru berstatus DIRENCANAKAN dari laporan yang sudah diverifikasi,
      * lengkap dengan nomor resi unik, petugas instansi, jadwal berangkat, dan detail komoditas.
      *
