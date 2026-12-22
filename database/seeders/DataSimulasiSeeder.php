@@ -32,6 +32,10 @@ class DataSimulasiSeeder extends Seeder
     {
         DB::transaction(function () {
             $hariIni = Carbon::today();
+            // Jam simulasi hari ini tidak boleh melewati saat seeder dijalankan,
+            // agar "Diperbarui" dan mutasi terakhir tidak tampil di masa depan.
+            $sekarang = Carbon::now();
+            $lampau = fn (Carbon $waktu): Carbon => $waktu->greaterThan($sekarang) ? $sekarang->copy() : $waktu;
             $mulaiPencatatan = $hariIni->copy()->subDays(59)->toDateString();
 
             // 1. Wilayah Contoh (4 tingkat Kemendagri: PP, PP.KK, PP.KK.CC, PP.KK.CC.DDDD)
@@ -42,6 +46,8 @@ class DataSimulasiSeeder extends Seeder
                 ['kode' => '32.17', 'nama' => 'Kab. Bandung Barat', 'kode_induk' => '32', 'jumlah_penduduk' => 1850000, 'lat' => '-6.8406000', 'lng' => '107.5123000'],
                 ['kode' => '32.04.12', 'nama' => 'Dayeuhkolot', 'kode_induk' => '32.04', 'jumlah_penduduk' => 115000, 'lat' => '-6.9881000', 'lng' => '107.6263000'],
                 ['kode' => '32.04.13', 'nama' => 'Bojongsoang', 'kode_induk' => '32.04', 'jumlah_penduduk' => 112000, 'lat' => '-6.9814000', 'lng' => '107.6542000'],
+                // Sengaja tanpa gudang dan cakupan: contoh kecamatan "Belum tercakup" di peta (PBI-28).
+                ['kode' => '32.04.14', 'nama' => 'Baleendah', 'kode_induk' => '32.04', 'jumlah_penduduk' => 279000, 'lat' => '-7.0040000', 'lng' => '107.6280000'],
                 ['kode' => '32.73.01', 'nama' => 'Sukasari', 'kode_induk' => '32.73', 'jumlah_penduduk' => 82000, 'lat' => '-6.8722000', 'lng' => '107.5855000'],
                 ['kode' => '32.17.01', 'nama' => 'Lembang', 'kode_induk' => '32.17', 'jumlah_penduduk' => 198000, 'lat' => '-6.8117000', 'lng' => '107.6175000'],
                 ['kode' => '32.04.12.2001', 'nama' => 'Citeureup', 'kode_induk' => '32.04.12', 'jumlah_penduduk' => 18500, 'lat' => '-6.9830000', 'lng' => '107.6240000'],
@@ -282,7 +288,7 @@ class DataSimulasiSeeder extends Seeder
                     [
                         'jumlah_fisik_layak' => $cfg['penerimaan_awal'],
                         'mulai_pencatatan_lengkap' => $mulaiPencatatan,
-                        'diperbarui_pada' => $hariIni->copy()->setTime(16, 0, 0),
+                        'diperbarui_pada' => $lampau($hariIni->copy()->setTime(16, 0, 0)),
                         'is_contoh' => true,
                     ]
                 );
@@ -319,7 +325,7 @@ class DataSimulasiSeeder extends Seeder
                             'jenis' => MutasiStok::JENIS_PENYALURAN,
                             'jumlah' => number_format($cfg['penyaluran_harian'], 3, '.', ''),
                             'saldo_setelah' => number_format($saldo, 3, '.', ''),
-                            'waktu' => $tanggalHari->copy()->setTime(10, 0, 0)->format('Y-m-d H:i:s.000'),
+                            'waktu' => $lampau($tanggalHari->copy()->setTime(10, 0, 0))->format('Y-m-d H:i:s.000'),
                             'pengiriman_id' => null,
                             'pencatat_id' => $petugasSimulasi->id,
                             'keterangan' => 'Penyaluran harian rutin simulasi',
@@ -337,7 +343,7 @@ class DataSimulasiSeeder extends Seeder
                                 'jenis' => MutasiStok::JENIS_RETUR,
                                 'jumlah' => '20.000',
                                 'saldo_setelah' => number_format($saldo, 3, '.', ''),
-                                'waktu' => $tanggalHari->copy()->setTime(14, 0, 0)->format('Y-m-d H:i:s.000'),
+                                'waktu' => $lampau($tanggalHari->copy()->setTime(14, 0, 0))->format('Y-m-d H:i:s.000'),
                                 'pengiriman_id' => null,
                                 'pencatat_id' => $petugasSimulasi->id,
                                 'keterangan' => 'Retur kelebihan kemasan utuh',
@@ -353,7 +359,7 @@ class DataSimulasiSeeder extends Seeder
                                 'jenis' => MutasiStok::JENIS_RUSAK,
                                 'jumlah' => '30.000',
                                 'saldo_setelah' => number_format($saldo, 3, '.', ''),
-                                'waktu' => $tanggalHari->copy()->setTime(14, 0, 0)->format('Y-m-d H:i:s.000'),
+                                'waktu' => $lampau($tanggalHari->copy()->setTime(14, 0, 0))->format('Y-m-d H:i:s.000'),
                                 'pengiriman_id' => null,
                                 'pencatat_id' => $petugasSimulasi->id,
                                 'keterangan' => 'Beras lembap dikeluarkan dari stok layak',
@@ -369,7 +375,7 @@ class DataSimulasiSeeder extends Seeder
                                 'jenis' => MutasiStok::JENIS_PENYESUAIAN,
                                 'jumlah' => '40.000',
                                 'saldo_setelah' => number_format($saldo, 3, '.', ''),
-                                'waktu' => $tanggalHari->copy()->setTime(14, 0, 0)->format('Y-m-d H:i:s.000'),
+                                'waktu' => $lampau($tanggalHari->copy()->setTime(14, 0, 0))->format('Y-m-d H:i:s.000'),
                                 'pengiriman_id' => null,
                                 'pencatat_id' => $petugasSimulasi->id,
                                 'keterangan' => 'Penyesuaian stok opname bulanan',
@@ -382,7 +388,7 @@ class DataSimulasiSeeder extends Seeder
                 // Perbarui saldo fisik akhir sesuai mutasi terakhir
                 $stok->update([
                     'jumlah_fisik_layak' => number_format($saldo, 3, '.', ''),
-                    'diperbarui_pada' => $hariIni->copy()->setTime(16, 0, 0),
+                    'diperbarui_pada' => $lampau($hariIni->copy()->setTime(16, 0, 0)),
                 ]);
 
                 // Buat pengiriman aktif & cadangan aktif untuk menguji rumus tersedia = fisik - cadangan aktif
@@ -398,11 +404,12 @@ class DataSimulasiSeeder extends Seeder
                         'jadwal_berangkat' => $hariIni->copy()->addDay()->setTime(8, 0, 0),
                         'estimasi_tiba' => $hariIni->copy()->addDay()->setTime(13, 0, 0),
                         'status' => 'DISETUJUI',
-                        'disetujui_pada' => $hariIni->copy()->setTime(15, 0, 0),
+                        'disetujui_pada' => $lampau($hariIni->copy()->setTime(15, 0, 0)),
                         'berangkat_pada' => null,
                         'alasan_batal' => null,
                         'is_contoh' => true,
-                        'updated_at' => $hariIni,
+                        // Terakhir berubah saat disetujui, supaya dashboard tidak menampilkan pukul 00.00.
+                        'updated_at' => $lampau($hariIni->copy()->setTime(15, 0, 0)),
                         'created_at' => $hariIni,
                     ]
                 );
@@ -429,7 +436,7 @@ class DataSimulasiSeeder extends Seeder
                     [
                         'jumlah' => number_format($cfg['cadangan_aktif'], 3, '.', ''),
                         'status' => Cadangan::STATUS_AKTIF,
-                        'dibuat_pada' => $hariIni->copy()->setTime(15, 0, 0),
+                        'dibuat_pada' => $lampau($hariIni->copy()->setTime(15, 0, 0)),
                         'selesai_pada' => null,
                         'is_contoh' => true,
                     ]
@@ -445,7 +452,7 @@ class DataSimulasiSeeder extends Seeder
                 [
                     'jumlah_fisik_layak' => '1800.000',
                     'mulai_pencatatan_lengkap' => $mulaiPencatatan,
-                    'diperbarui_pada' => $hariIni->copy()->setTime(16, 0, 0),
+                    'diperbarui_pada' => $lampau($hariIni->copy()->setTime(16, 0, 0)),
                     'is_contoh' => true,
                 ]
             );
@@ -475,7 +482,7 @@ class DataSimulasiSeeder extends Seeder
                         'jenis' => MutasiStok::JENIS_PENYALURAN,
                         'jumlah' => '20.000',
                         'saldo_setelah' => number_format($saldoMinyak, 3, '.', ''),
-                        'waktu' => $hariIni->copy()->subDays($hari)->setTime(11, 0, 0)->format('Y-m-d H:i:s.000'),
+                        'waktu' => $lampau($hariIni->copy()->subDays($hari)->setTime(11, 0, 0))->format('Y-m-d H:i:s.000'),
                         'pengiriman_id' => null,
                         'pencatat_id' => $petugasSimulasi->id,
                         'keterangan' => 'Penyaluran harian minyak goreng simulasi',

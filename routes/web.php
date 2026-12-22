@@ -1,20 +1,24 @@
 <?php
 
+use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\AmbangStatusController;
 use App\Http\Controllers\Admin\GudangController;
 use App\Http\Controllers\Admin\InstansiController;
 use App\Http\Controllers\Admin\KomoditasController;
-use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\WilayahController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OpsiRegistrasiController;
 use App\Http\Controllers\Auth\RegistrasiController;
 use App\Http\Controllers\CakupanGudangController;
 use App\Http\Controllers\DaftarStokController;
+use App\Http\Controllers\DrafPenerimaanController;
+use App\Http\Controllers\LacakPengirimanController;
 use App\Http\Controllers\MutasiStokController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PengirimanController;
 use App\Http\Controllers\PetaChoroplethController;
 use App\Http\Controllers\RencanaPengirimanController;
+use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +35,11 @@ use Illuminate\Support\Facades\Route;
 
 // PSKE-69 + PSKE-106: beranda choropleth per level dengan ambang status Superadmin.
 Route::get('/', [PetaChoroplethController::class, 'beranda']);
+
+// PBI-25 · Lacak pengiriman publik dengan nomor resi (PSKE-143), dibatasi per IP agar resi tidak ditebak massal.
+Route::get('/lacak', [LacakPengirimanController::class, 'index'])
+    ->middleware('throttle:lacak')
+    ->name('lacak.index');
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
@@ -60,6 +69,26 @@ Route::middleware(['auth', 'role:SUPERADMIN'])->prefix('admin')->name('admin.')-
 
 Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->name('panel.wilayah')->group(function () {
     Route::get('/', [PanelController::class, 'wilayah']);
+    Route::get('/penerimaan', [DrafPenerimaanController::class, 'index'])->name('.penerimaan.index');
+    Route::get('/penerimaan/{pengiriman}', [DrafPenerimaanController::class, 'edit'])->name('.penerimaan.edit');
+    Route::put('/penerimaan/{pengiriman}', [DrafPenerimaanController::class, 'simpan'])->name('.penerimaan.simpan');
+});
+
+// PBI-19 · Ubah, hapus, dan pantau laporan kebutuhan milik wilayah (PSKE-108)
+Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/laporan')->name('panel.wilayah.laporan.')->group(function () {
+    // PSKE-119 · Layar M-08 daftar dan pantau status laporan
+    Route::get('/', [LaporanSayaController::class, 'index'])->name('index');
+
+    // PSKE-121 · Layar M-09 detail laporan dan unduh lampiran privat
+    Route::get('/{laporan}', [LaporanSayaController::class, 'show'])->whereNumber('laporan')->name('show');
+    Route::get('/{laporan}/lampiran/{lampiran}', [LaporanSayaController::class, 'unduhLampiran'])
+        ->whereNumber(['laporan', 'lampiran'])
+        ->name('lampiran');
+
+    // PSKE-120 · Ubah dan hapus laporan, hanya selama status DRAF
+    Route::get('/{laporan}/ubah', [LaporanSayaController::class, 'edit'])->whereNumber('laporan')->name('edit');
+    Route::put('/{laporan}', [LaporanSayaController::class, 'update'])->whereNumber('laporan')->name('update');
+    Route::delete('/{laporan}', [LaporanSayaController::class, 'destroy'])->whereNumber('laporan')->name('destroy');
 });
 
 Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group(function () {
@@ -72,20 +101,30 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
     Route::get('/stok/mutasi', [MutasiStokController::class, 'create'])->name('panel.instansi.stok.mutasi.create');
     Route::post('/stok/mutasi', [MutasiStokController::class, 'store'])->name('panel.instansi.stok.mutasi.store');
 
+    // PBI-21 / PSKE-110 · Rencana pengiriman, rekomendasi gudang, dan resi untuk pengelola instansi.
+    // Didaftarkan sebelum rute /{pengiriman} agar /buat tidak tertangkap sebagai ID pengiriman.
+    // Daftar pengiriman (index) memakai PengirimanController milik PBI-24 di bawah.
+    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
+        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
+        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
+        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
+
+    // PBI-24 / PSKE-113 · Berangkatkan pengiriman dan update checkpoint oleh petugas/pengelola
+    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
+        Route::get('/', [PengirimanController::class, 'index'])->name('index');
+        Route::get('/{pengiriman}', [PengirimanController::class, 'show'])->name('show');
+        Route::post('/{pengiriman}/berangkat', [PengirimanController::class, 'berangkatkan'])->name('berangkat');
+        Route::post('/{pengiriman}/checkpoint', [PengirimanController::class, 'simpanCheckpoint'])->name('checkpoint.store');
+        Route::get('/{pengiriman}/checkpoint/{checkpoint}/foto', [PengirimanController::class, 'fotoCheckpoint'])->name('checkpoint.foto');
+    });
+
     // PSKE-48 / Layar M-12 · Atur cakupan gudang oleh pengelola instansi (PSKE-49, PSKE-50, PSKE-51)
     Route::prefix('gudang/{gudang}/cakupan')->name('panel.instansi.gudang.cakupan.')->group(function () {
         Route::get('/', [CakupanGudangController::class, 'index'])->name('index');
         Route::post('/', [CakupanGudangController::class, 'store'])->name('store');
         Route::patch('/{cakupan}/utama', [CakupanGudangController::class, 'toggleUtama'])->name('toggle-utama');
         Route::delete('/{cakupan}', [CakupanGudangController::class, 'destroy'])->name('destroy');
-    });
-
-    // Rencana pengiriman, rekomendasi gudang, dan resi untuk pengelola instansi
-    Route::prefix('pengiriman')->name('panel.instansi.pengiriman.')->group(function () {
-        Route::get('/', [RencanaPengirimanController::class, 'index'])->name('index');
-        Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
-        Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
-        Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
     });
 });
 

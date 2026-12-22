@@ -9,7 +9,7 @@ class Komoditas extends Model
 {
     protected $table = 'komoditas';
 
-    protected $fillable = ['nama', 'satuan'];
+    protected $fillable = ['nama', 'satuan', 'kebutuhan_per_kapita_harian'];
 
     protected $hidden = ['nama_unik'];
 

@@ -16,8 +16,6 @@
         <div>
             <div class="breadcrumb-bar">
                 <a href="{{ $backRoute }}" class="btn btn-ghost btn-sm btn-back">← Kembali</a>
-                <span class="text-muted">·</span>
-                <span class="text-muted text-xs mono">Layar M-12 (PBI-10)</span>
             </div>
             <h1>Atur Cakupan Wilayah Gudang</h1>
             <p>
@@ -67,14 +65,14 @@
                 <div>
                     <h2 class="card-title">Kecamatan yang Dilayani</h2>
                     <p class="text-muted text-xs">
-                        Kecamatan yang menerima pasokan distribusi dari gudang ini (PSKE-49).
+                        Kecamatan yang menerima pasokan distribusi dari gudang ini.
                     </p>
                 </div>
                 <span class="badge badge-info num">{{ $daftarCakupan->count() }} Terdaftar</span>
             </div>
 
             <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar cakupan kecamatan">
-                <table class="table">
+                <table class="table table-kartu">
                     <thead>
                         <tr>
                             <th scope="col" class="col-kode">Kode</th>
@@ -86,18 +84,20 @@
                     <tbody>
                         @forelse ($daftarCakupan as $cakupan)
                             <tr>
-                                <td>
+                                <td data-label="Kode">
                                     <code class="num">{{ $cakupan->kode_kecamatan }}</code>
                                 </td>
-                                <td>
+                                <td data-label="Nama kecamatan">
+                                    <div>
                                     <strong>{{ $cakupan->kecamatan->nama ?? $cakupan->kode_kecamatan }}</strong>
                                     @if ($cakupan->kecamatan && $cakupan->kecamatan->jumlah_penduduk)
                                         <div class="text-muted text-xs num">
                                             Populasi: {{ number_format($cakupan->kecamatan->jumlah_penduduk, 0, ',', '.') }} jiwa
                                         </div>
                                     @endif
+                                    </div>
                                 </td>
-                                <td>
+                                <td data-label="Status peran">
                                     @if ($cakupan->is_utama)
                                         <span class="badge badge-aman" title="Gudang utama untuk kecamatan ini">
                                             Gudang Utama
@@ -108,7 +108,7 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="actions">
+                                <td class="actions" data-label="Aksi">
                                     <div class="table-actions">
                                         {{-- Toggle Status Gudang Utama (PSKE-50) --}}
                                         <form method="POST" action="{{ route($routePrefix . '.toggle-utama', [$gudang, $cakupan]) }}">
@@ -178,7 +178,7 @@
                     <input type="checkbox" id="is_utama" name="is_utama" value="1" @checked(old('is_utama'))>
                     <span>
                         <strong>Tetapkan sebagai Gudang Utama</strong><br>
-                        <span class="text-muted">Hanya boleh ada 1 gudang utama per kecamatan (PSKE-50).</span>
+                        <span class="text-muted">Hanya boleh ada 1 gudang utama per kecamatan.</span>
                     </span>
                 </label>
                 @error('is_utama')
@@ -203,7 +203,7 @@
                     <h2 class="card-title">Kecamatan Tanpa Cakupan Gudang</h2>
                 </div>
                 <p class="text-muted text-xs">
-                    Kecamatan di wilayah {{ $wilayahKabupaten ? $wilayahKabupaten->nama : 'operasional' }} yang belum dilayani oleh gudang mana pun. Segera tetapkan cakupan agar ketahanan pangan desa dapat dipantau (PSKE-51).
+                    Kecamatan di wilayah {{ $wilayahKabupaten ? $wilayahKabupaten->nama : 'operasional' }} yang belum dilayani oleh gudang mana pun. Segera tetapkan cakupan agar ketahanan pangan desa dapat dipantau.
                 </p>
             </div>
             <span class="badge badge-kritis num">
@@ -213,7 +213,7 @@
 
         @if ($kecamatanTanpaCakupan->isNotEmpty())
             <div class="table-wrap">
-                <table class="table">
+                <table class="table table-kartu">
                     <thead>
                         <tr>
                             <th scope="col" class="col-kode">Kode</th>
@@ -225,21 +225,23 @@
                     <tbody>
                         @foreach ($kecamatanTanpaCakupan as $kecTanpa)
                             <tr>
-                                <td><code class="num">{{ $kecTanpa->kode }}</code></td>
-                                <td>
+                                <td data-label="Kode"><code class="num">{{ $kecTanpa->kode }}</code></td>
+                                <td data-label="Nama kecamatan">
+                                    <div>
                                     <strong>{{ $kecTanpa->nama }}</strong>
                                     @if ($kecTanpa->jumlah_penduduk)
                                         <span class="text-muted text-xs num">
                                             ({{ number_format($kecTanpa->jumlah_penduduk, 0, ',', '.') }} jiwa)
                                         </span>
                                     @endif
+                                    </div>
                                 </td>
-                                <td>
+                                <td data-label="Status cakupan">
                                     <span class="badge badge-kritis" title="Belum memiliki gudang distributor logistik pangan">
                                         Tanpa Cakupan
                                     </span>
                                 </td>
-                                <td class="actions">
+                                <td class="actions" data-label="Aksi">
                                     <form method="POST" action="{{ route($routePrefix . '.store', $gudang) }}">
                                         @csrf
                                         <input type="hidden" name="kode_kecamatan" value="{{ $kecTanpa->kode }}">

@@ -24,10 +24,8 @@
         $grupMenu = [
             'Utama' => [
                 ['label' => 'Dashboard', 'ikon' => 'i-home', 'url' => route('panel.wilayah'), 'aktif' => request()->routeIs('panel.wilayah')],
-            ],
-            'Segera hadir' => [
-                ['label' => 'Laporan kebutuhan', 'ikon' => 'i-file', 'tag' => 'Sprint 3'],
-                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'tag' => 'Sprint 3'],
+                ['label' => 'Laporan kebutuhan', 'ikon' => 'i-file', 'url' => route('panel.wilayah.laporan.index'), 'aktif' => request()->routeIs('panel.wilayah.laporan.*')],
+                ['label' => 'Penerimaan bantuan', 'ikon' => 'i-inbox', 'url' => route('panel.wilayah.penerimaan.index'), 'aktif' => request()->routeIs('panel.wilayah.penerimaan.*')],
             ],
         ];
     } else {
@@ -36,10 +34,10 @@
                 ['label' => 'Dashboard', 'ikon' => 'i-home', 'url' => route('panel.instansi'), 'aktif' => request()->routeIs('panel.instansi')],
                 ['label' => 'Cakupan gudang', 'ikon' => 'i-warehouse', 'url' => route('panel.instansi').'#gudang', 'aktif' => request()->routeIs('panel.instansi.gudang.*')],
                 ['label' => 'Daftar stok', 'ikon' => 'i-chart', 'url' => route('panel.instansi.stok.index'), 'aktif' => request()->routeIs('panel.instansi.stok.index')],
+                ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('panel.instansi.pengiriman.index'), 'aktif' => request()->routeIs('panel.instansi.pengiriman.*')],
                 ...($pengguna->isPengelolaInstansi() ? [
                     ['label' => 'Catat mutasi', 'ikon' => 'i-arrow-in', 'url' => route('panel.instansi.stok.mutasi.create'), 'aktif' => request()->routeIs('panel.instansi.stok.mutasi.*')],
                 ] : []),
-                ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('panel.instansi.pengiriman.index'), 'aktif' => request()->routeIs('panel.instansi.pengiriman.*')],
             ],
         ];
     }

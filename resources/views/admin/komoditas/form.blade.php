@@ -15,6 +15,12 @@
             <label for="satuan">Satuan <span class="required">*</span></label>
             <input class="input" id="satuan" name="satuan" maxlength="30" required placeholder="Contoh: kg, ton, liter" value="{{ old('satuan', $komoditas->satuan) }}" @error('satuan') aria-invalid="true" @enderror>
         </div>
+        <div class="field @error('kebutuhan_per_kapita_harian') has-error @enderror">
+            <label for="kebutuhan_per_kapita_harian">Kebutuhan per kapita per hari</label>
+            <input class="input" id="kebutuhan_per_kapita_harian" name="kebutuhan_per_kapita_harian" inputmode="decimal" placeholder="Contoh: 0,205" value="{{ old('kebutuhan_per_kapita_harian', $komoditas->kebutuhan_per_kapita_harian !== null ? rtrim(rtrim(number_format((float) $komoditas->kebutuhan_per_kapita_harian, 3, ',', ''), '0'), ',') : '') }}" aria-describedby="kebutuhan-help" @error('kebutuhan_per_kapita_harian') aria-invalid="true" @enderror>
+            <span class="field-help" id="kebutuhan-help">Dalam satuan komoditas per orang per hari, maksimal 3 desimal. Dipakai peta untuk menghitung kebutuhan teoretis wilayah (penduduk × nilai ini). Kosongkan jika belum ada standar.</span>
+            @error('kebutuhan_per_kapita_harian')<span class="field-error">{{ $message }}</span>@enderror
+        </div>
         <button class="btn btn-primary" type="submit">Simpan komoditas</button>
     </form>
 </section>

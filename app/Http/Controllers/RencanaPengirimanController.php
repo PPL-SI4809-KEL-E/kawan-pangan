@@ -35,7 +35,7 @@ class RencanaPengirimanController extends Controller
             ->latest('id')
             ->paginate(20);
 
-        return view('panel.pengiriman.index', [
+        return view('panel.pengiriman.rencana-index', [
             'daftarPengiriman' => $daftarPengiriman,
             'bolehBuatRencana' => $pengguna->can('create', Pengiriman::class),
             'prefixRute' => $this->prefixRute($pengguna->isSuperadmin()),

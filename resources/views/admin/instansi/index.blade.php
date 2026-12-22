@@ -7,9 +7,9 @@
     <div class="page-actions"><button class="btn btn-primary" type="submit">Cari</button><a class="btn btn-secondary" href="{{ route('admin.instansi.index') }}">Reset</a></div>
 </form>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar instansi, geser untuk melihat semua kolom">
-    <table class="table"><thead><tr><th scope="col">Nama instansi</th><th scope="col">Alamat</th><th scope="col">Latitude, longitude</th><th scope="col">Gudang</th><th scope="col">Aksi</th></tr></thead><tbody>
+    <table class="table table-kartu"><thead><tr><th scope="col">Nama instansi</th><th scope="col">Alamat</th><th scope="col">Latitude, longitude</th><th scope="col">Gudang</th><th scope="col">Aksi</th></tr></thead><tbody>
     @forelse ($instansi as $item)
-        <tr><td>{{ $item->nama }}</td><td>{{ $item->alamat }}</td><td>{{ $item->latitude }}, {{ $item->longitude }}</td><td><a href="{{ route('admin.gudang.index', ['instansi_id' => $item->id]) }}">{{ $item->gudang_count }} gudang</a></td><td><div class="page-actions">
+        <tr><td data-label="Nama instansi">{{ $item->nama }}</td><td data-label="Alamat">{{ $item->alamat }}</td><td data-label="Latitude, longitude">{{ $item->latitude }}, {{ $item->longitude }}</td><td data-label="Gudang"><a href="{{ route('admin.gudang.index', ['instansi_id' => $item->id]) }}">{{ $item->gudang_count }} gudang</a></td><td data-label="Aksi"><div class="page-actions">
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.instansi.edit', $item) }}" aria-label="Ubah {{ $item->nama }}">Ubah</a>
             <form method="post" action="{{ route('admin.instansi.destroy', $item) }}" data-confirm="Hapus instansi {{ $item->nama }}? Instansi yang masih digunakan tidak dapat dihapus.">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
         </div></td></tr>

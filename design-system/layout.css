@@ -21,7 +21,7 @@
 .app-header-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
 /* Merek: tanda butir padi di kotak hijau laut. Teks "KP" lama disembunyikan, tetap ada di markup. */
-.app-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-tight); color: inherit; text-decoration: none; }
+.app-brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-tight); color: inherit; text-decoration: none; }
 .app-brand-mark {
   display: block;
   width: 28px;
@@ -102,6 +102,9 @@
   font-size: var(--font-size-sm);
 }
 .sidebar-search input::placeholder { color: var(--color-sidebar-text); }
+@media (max-width: 767px) {
+  .sidebar-search input { font-size: 1rem; }
+}
 .sidebar-search input:focus { outline: none; border-color: var(--color-primary); background: var(--color-surface); box-shadow: 0 0 0 3px var(--color-primary-ring); }
 .sidebar-search .kbd { position: absolute; right: 8px; color: var(--color-sidebar-text); }
 
