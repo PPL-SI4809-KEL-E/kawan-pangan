@@ -58,7 +58,7 @@
 
     {{-- Tabel Pengguna --}}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar verifikasi akun pengguna">
-        <table class="table">
+        <table class="table table-kartu">
             <thead>
                 <tr>
                     <th scope="col">Nama & Kontak</th>
@@ -71,22 +71,23 @@
             <tbody>
                 @forelse ($akun as $item)
                     <tr>
-                        <td>
+                        <td data-label="Nama dan kontak">
                             <strong>{{ $item->name }}</strong>
                             <div class="text-muted text-xs">{{ $item->email }}</div>
                             <div class="text-muted text-xs num">{{ $item->no_hp ?? '-' }}</div>
                         </td>
-                        <td>
+                        <td data-label="Peran">
                             <span class="badge {{ $item->isKepalaWilayah() ? 'badge-info' : 'badge-waspada' }}">
                                 {{ $item->role->label() }}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Status">
                             <span class="badge {{ $item->status->badge() }}">
                                 {{ $item->status->label() }}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Penugasan">
+                            <div>
                             @if ($item->isKepalaWilayah())
                                 @if ($item->kode_wilayah)
                                     <div><code class="num">{{ $item->kode_wilayah }}</code></div>
@@ -102,8 +103,9 @@
                                     <span class="text-muted text-italic">Belum ditugaskan</span>
                                 @endif
                             @endif
+                            </div>
                         </td>
-                        <td class="actions">
+                        <td class="actions" data-label="Aksi">
                             <a href="{{ route('admin.akun.show', $item) }}" class="btn btn-secondary btn-sm">
                                 Periksa & Verifikasi
                             </a>
