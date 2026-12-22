@@ -98,6 +98,13 @@ class RencanaPengirimanWebTest extends TestCase
 
         $this->beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
 
+        Stok::create([
+            'gudang_id' => $this->gudang->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '300.000',
+            'is_contoh' => false,
+        ]);
+
         $this->laporanTerverifikasi = Laporan::create([
             'kode_laporan' => 'LAP-WEB-001',
             'pelapor_id' => $this->pelapor->id,
@@ -183,13 +190,6 @@ class RencanaPengirimanWebTest extends TestCase
             'gudang_id' => $this->gudang->id,
             'kode_kecamatan' => $this->kecamatan->kode,
             'is_utama' => true,
-        ]);
-
-        Stok::create([
-            'gudang_id' => $this->gudang->id,
-            'komoditas_id' => $this->beras->id,
-            'jumlah_fisik_layak' => '300.000',
-            'is_contoh' => false,
         ]);
 
         DB::table('detail_laporan')->insert([

@@ -9,6 +9,7 @@ use App\Models\Instansi;
 use App\Models\Komoditas;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananRencanaPengiriman;
@@ -110,6 +111,20 @@ class LayananRencanaPengirimanTest extends TestCase
 
         $this->beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
         $this->minyak = Komoditas::create(['nama' => 'Minyak Goreng', 'satuan' => 'liter']);
+
+        Stok::create([
+            'gudang_id' => $this->gudangUtama->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '500.000',
+            'is_contoh' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $this->gudangUtama->id,
+            'komoditas_id' => $this->minyak->id,
+            'jumlah_fisik_layak' => '200.000',
+            'is_contoh' => false,
+        ]);
     }
 
     public function test_buat_rencana_pengiriman_dari_laporan_terverifikasi_berhasil(): void

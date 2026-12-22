@@ -135,6 +135,14 @@ class LayananRencanaPengiriman
             $jadwal,
             $detailTervalidasi
         ): Pengiriman {
+            Stok::query()
+                ->where('gudang_id', $modelGudang->id)
+                ->whereIn('komoditas_id', array_column($detailTervalidasi, 'komoditas_id'))
+                ->lockForUpdate()
+                ->get();
+
+            $this->validasiKetersediaanStokDetail($modelGudang, $detailTervalidasi);
+
             $pengiriman = $this->simpanPengirimanDenganResiUnik([
                 'laporan_id' => $modelLaporan->id,
                 'gudang_asal_id' => $modelGudang->id,
