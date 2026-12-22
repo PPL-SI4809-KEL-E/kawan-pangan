@@ -37,8 +37,12 @@
         <h1>Pengiriman <span class="mono">{{ $pengiriman->no_resi }}</span></h1>
         <p>Pantau rute, berangkatkan armada, dan catat posisi checkpoint dari ponsel.</p>
     </div>
-    <div>
+    <div class="page-actions">
         <span class="badge {{ $info['kelas'] }}">{{ $info['label'] }}</span>
+        {{-- PSKE-143 · Tautan halaman lacak publik untuk dibagikan ke warga penerima. --}}
+        <a class="btn btn-ghost btn-sm" href="{{ route('lacak.index', ['resi' => $pengiriman->no_resi]) }}" target="_blank" rel="noopener">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>Halaman lacak publik
+        </a>
     </div>
 </div>
 

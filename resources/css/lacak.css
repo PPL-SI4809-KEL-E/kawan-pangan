@@ -1,0 +1,23 @@
+/* PBI-25 · Halaman lacak pengiriman publik (PSKE-143).
+   Bar atas dan footer memakai pola publik dari beranda.css; nilai lain memakai token design-system. */
+
+.lacak-main { width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-12); }
+.lacak-head { margin-bottom: var(--space-6); }
+.lacak-head h1 { margin: 0; font-size: var(--font-size-xl); }
+.lacak-head p { margin: var(--space-2) 0 0; color: var(--color-text-muted); }
+
+.lacak-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.lacak-form .field { margin: 0; }
+.lacak-form-baris { display: flex; flex-direction: column; gap: var(--space-2); }
+.lacak-form-baris .input { text-transform: uppercase; letter-spacing: 0.02em; }
+
+.lacak-hasil { margin-top: var(--space-6); }
+.lacak-ringkas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-4); }
+.lacak-ringkas h2 { margin: 0; font-size: var(--font-size-lg); }
+.lacak-sub { margin-top: var(--space-6); }
+.lacak-resi { font-family: var(--font-mono); }
+
+@media (min-width: 640px) {
+  .lacak-form-baris { flex-direction: row; }
+  .lacak-form-baris .input { flex: 1; }
+}

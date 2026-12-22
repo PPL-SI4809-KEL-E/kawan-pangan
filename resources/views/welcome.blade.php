@@ -22,6 +22,7 @@
         <nav class="pub-nav" aria-label="Navigasi beranda">
             <a href="#peta" aria-current="page">Peta</a>
             <a href="#cara-kerja">Cara kerja</a>
+            <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
         </nav>
         <div class="pub-actions">
             @auth
@@ -88,6 +89,19 @@
                         </button>
                     </div>
                     <p class="sebaran-catatan" id="sebaran-netral" hidden></p>
+                </div>
+
+                <div class="atlas-lapisan" id="peta-lapisan" aria-label="Sebaran gudang dan cakupan" hidden>
+                    <label class="atlas-toggle">
+                        <input type="checkbox" id="toggle-gudang" checked>
+                        <span>Gudang &amp; radius</span>
+                        <span class="atlas-toggle-count" id="jumlah-gudang-peta">0</span>
+                    </label>
+                    <button type="button" class="atlas-toggle-btn" id="toggle-belum-tercakup" aria-pressed="false">
+                        <span class="swatch swatch-uncovered" aria-hidden="true"></span>
+                        <span>Belum tercakup</span>
+                        <span class="atlas-toggle-count" id="jumlah-belum-tercakup">0</span>
+                    </button>
                 </div>
 
                 <div class="atlas-komoditas-wrap" id="peta-komoditas-wrap" hidden>
@@ -208,6 +222,7 @@
     <footer class="pub-foot">
         <p>Kawan Pangan, proyek PPL SI4809 Kelompok E, Telkom University. 2026.</p>
         <p class="pub-foot-links">
+            <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
             @guest
                 <a href="{{ route('login') }}">Masuk</a>
                 <a href="{{ route('registrasi.create') }}">Daftar petugas</a>
