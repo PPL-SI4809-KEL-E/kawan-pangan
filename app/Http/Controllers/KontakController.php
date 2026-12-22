@@ -49,7 +49,7 @@ class KontakController extends Controller
 
         return view('panel.kontak.form', [
             'kontak' => new Kontak,
-            'wilayahList' => Wilayah::orderBy('nama')->get(['kode', 'nama', 'tingkat']),
+            'wilayahList' => Wilayah::orderBy('nama')->get(['kode', 'nama']),
             'instansiList' => $user->isSuperadmin() ? Instansi::orderBy('nama')->get(['id', 'nama']) : collect(),
             'routePrefix' => $this->routePrefix($user),
             'isSuperadmin' => $user->isSuperadmin(),
@@ -79,7 +79,7 @@ class KontakController extends Controller
 
         return view('panel.kontak.form', [
             'kontak' => $kontak,
-            'wilayahList' => Wilayah::orderBy('nama')->get(['kode', 'nama', 'tingkat']),
+            'wilayahList' => Wilayah::orderBy('nama')->get(['kode', 'nama']),
             'instansiList' => $user->isSuperadmin() ? Instansi::orderBy('nama')->get(['id', 'nama']) : collect(),
             'routePrefix' => $this->routePrefix($user),
             'isSuperadmin' => $user->isSuperadmin(),
