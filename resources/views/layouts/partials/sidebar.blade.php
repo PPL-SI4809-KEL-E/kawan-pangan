@@ -18,6 +18,7 @@
                 ['label' => 'Instansi', 'ikon' => 'i-building', 'url' => route('admin.instansi.index'), 'aktif' => request()->routeIs('admin.instansi.*')],
                 ['label' => 'Gudang', 'ikon' => 'i-warehouse', 'url' => route('admin.gudang.index'), 'aktif' => request()->routeIs('admin.gudang.*')],
                 ['label' => 'Ambang status', 'ikon' => 'i-sliders', 'url' => route('admin.ambang-status.edit'), 'aktif' => request()->routeIs('admin.ambang-status.*')],
+                ['label' => 'Kontak', 'ikon' => 'i-user-check', 'url' => route('admin.kontak.index'), 'aktif' => request()->routeIs('admin.kontak.*')],
             ],
         ];
     } elseif ($pengguna->isKepalaWilayah()) {
@@ -37,6 +38,8 @@
                 ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('panel.instansi.pengiriman.index'), 'aktif' => request()->routeIs('panel.instansi.pengiriman.*')],
                 ...($pengguna->isPengelolaInstansi() ? [
                     ['label' => 'Catat mutasi', 'ikon' => 'i-arrow-in', 'url' => route('panel.instansi.stok.mutasi.create'), 'aktif' => request()->routeIs('panel.instansi.stok.mutasi.*')],
+                    ['label' => 'Artikel', 'ikon' => 'i-file', 'url' => route('panel.instansi.artikel.index'), 'aktif' => request()->routeIs('panel.instansi.artikel.*')],
+                    ['label' => 'Kontak', 'ikon' => 'i-user-check', 'url' => route('panel.instansi.kontak.index'), 'aktif' => request()->routeIs('panel.instansi.kontak.*')],
                 ] : []),
             ],
         ];

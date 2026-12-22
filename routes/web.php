@@ -12,11 +12,15 @@ use App\Http\Controllers\Auth\RegistrasiController;
 use App\Http\Controllers\CakupanGudangController;
 use App\Http\Controllers\DaftarStokController;
 use App\Http\Controllers\DrafPenerimaanController;
+use App\Http\Controllers\KontakController;
 use App\Http\Controllers\LacakPengirimanController;
 use App\Http\Controllers\MutasiStokController;
+use App\Http\Controllers\Panel\ArtikelController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PengirimanController;
 use App\Http\Controllers\PetaChoroplethController;
+use App\Http\Controllers\Publik\ArtikelPublikController;
+use App\Http\Controllers\Publik\KontakPublikController;
 use App\Http\Controllers\RencanaPengirimanController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
@@ -40,6 +44,11 @@ Route::get('/', [PetaChoroplethController::class, 'beranda']);
 Route::get('/lacak', [LacakPengirimanController::class, 'index'])
     ->middleware('throttle:lacak')
     ->name('lacak.index');
+
+// PBI-27 · Artikel dan kontak publik tanpa login (PSKE-144).
+Route::get('/artikel', [ArtikelPublikController::class, 'index'])->name('artikel.index');
+Route::get('/artikel/{artikel}', [ArtikelPublikController::class, 'show'])->whereNumber('artikel')->name('artikel.show');
+Route::get('/kontak', [KontakPublikController::class, 'index'])->name('kontak.index');
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
@@ -126,6 +135,10 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
         Route::patch('/{cakupan}/utama', [CakupanGudangController::class, 'toggleUtama'])->name('toggle-utama');
         Route::delete('/{cakupan}', [CakupanGudangController::class, 'destroy'])->name('destroy');
     });
+
+    // PBI-27 · Kelola artikel dan kontak oleh pengelola Badan Resmi (PSKE-144)
+    Route::resource('artikel', ArtikelController::class)->names('panel.instansi.artikel');
+    Route::resource('kontak', KontakController::class)->except('show')->names('panel.instansi.kontak');
 });
 
 // PBI-08 · Master wilayah Kemendagri (PSKE-19).
@@ -165,6 +178,7 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
     });
 
     Route::resource('gudang', GudangController::class)->except('show');
+    Route::resource('kontak', KontakController::class)->except('show');
 
     // Rencana pengiriman, rekomendasi gudang, dan resi untuk superadmin
     Route::prefix('pengiriman')->name('pengiriman.')->group(function () {
