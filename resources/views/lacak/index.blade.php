@@ -24,6 +24,8 @@
         <nav class="pub-nav" aria-label="Navigasi publik">
             <a href="{{ url('/') }}">Peta</a>
             <a href="{{ route('lacak.index') }}" aria-current="page">Lacak pengiriman</a>
+            <a href="{{ route('artikel.index') }}">Artikel</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
         </nav>
         <div class="pub-actions">
             @guest

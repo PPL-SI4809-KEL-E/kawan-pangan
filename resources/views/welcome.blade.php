@@ -23,6 +23,8 @@
             <a href="#peta" aria-current="page">Peta</a>
             <a href="#cara-kerja">Cara kerja</a>
             <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
+            <a href="{{ route('artikel.index') }}">Artikel</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
         </nav>
         <div class="pub-actions">
             @auth
@@ -223,6 +225,8 @@
         <p>Kawan Pangan, proyek PPL SI4809 Kelompok E, Telkom University. 2026.</p>
         <p class="pub-foot-links">
             <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
+            <a href="{{ route('artikel.index') }}">Artikel</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
             @guest
                 <a href="{{ route('login') }}">Masuk</a>
                 <a href="{{ route('registrasi.create') }}">Daftar petugas</a>

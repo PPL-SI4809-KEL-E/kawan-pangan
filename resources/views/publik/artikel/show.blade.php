@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    @include('layouts.partials.head')
+    <title>{{ $artikel->judul }} | Kawan Pangan</title>
+    @vite(['resources/css/design-system.css', 'resources/css/beranda.css', 'resources/css/lacak.css'])
+</head>
+<body class="beranda">
+    @include('layouts.partials.ikon')
+
+    <header class="pub-bar">
+        <a class="app-brand" href="{{ url('/') }}">
+            <span class="app-brand-mark" aria-hidden="true">KP</span>Kawan Pangan
+        </a>
+        <nav class="pub-nav" aria-label="Navigasi publik">
+            <a href="{{ url('/') }}">Peta</a>
+            <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
+            <a href="{{ route('artikel.index') }}" aria-current="page">Artikel</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
+        </nav>
+        <div class="pub-actions">
+            @guest
+                <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Masuk</a>
+            @endguest
+        </div>
+    </header>
+
+    <main class="lacak-main">
+        <div style="margin-bottom: 1rem;">
+            <a href="{{ route('artikel.index') }}" class="btn btn-sm btn-ghost">← Kembali ke daftar artikel</a>
+        </div>
+
+        <article class="card stack">
+            <div>
+                <p class="muted" style="margin: 0 0 0.5rem;">
+                    {{ $artikel->kategori ?: 'Umum' }} ·
+                    {{ $artikel->diterbitkan_pada?->format('d/m/Y H:i') ?? $artikel->created_at->format('d/m/Y H:i') }} ·
+                    Oleh {{ $artikel->penulis?->name ?? 'Tim Pangan' }}
+                </p>
+                <h1 style="margin: 0;">{{ $artikel->judul }}</h1>
+            </div>
+            <div style="white-space: pre-line;">{{ $artikel->isi }}</div>
+        </article>
+    </main>
+</body>
+</html>
