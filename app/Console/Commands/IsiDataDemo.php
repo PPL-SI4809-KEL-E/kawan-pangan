@@ -34,6 +34,11 @@ class IsiDataDemo extends Command
 
     /** Akun demo per role. Email memakai domain .test agar jelas bukan akun sungguhan. */
     public const AKUN_DEMO = [
+        'admin' => [
+            'email' => 'admin@demo.kawanpangan.test',
+            'name' => 'Superadmin Kawan Pangan (Demo)',
+            'role' => Role::Superadmin,
+        ],
         'kepala' => [
             'email' => 'kepala.wilayah@demo.kawanpangan.test',
             'name' => 'Kepala Wilayah Dayeuhkolot (Demo)',

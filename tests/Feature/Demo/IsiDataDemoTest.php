@@ -54,6 +54,34 @@ class IsiDataDemoTest extends TestCase
     }
 
     #[Test]
+    public function admin_demo_bisa_masuk_ke_panel_superadmin_tanpa_menyentuh_superadmin_utama(): void
+    {
+        config(['kawan_pangan.superadmin_email' => 'superadmin@kawanpangan.test']);
+        User::factory()->create([
+            'email' => 'superadmin@kawanpangan.test',
+            'role' => Role::Superadmin,
+            'status' => StatusAkun::Aktif,
+            'password' => Hash::make('SandiUtamaTetap1'),
+        ]);
+
+        $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
+
+        $admin = User::query()->where('email', IsiDataDemo::AKUN_DEMO['admin']['email'])->firstOrFail();
+        $this->assertSame(Role::Superadmin, $admin->role);
+        $this->assertSame(StatusAkun::Aktif, $admin->status);
+        $this->assertTrue((bool) $admin->is_contoh);
+        $this->assertNull($admin->kode_wilayah);
+        $this->assertNull($admin->instansi_id);
+
+        $utama = User::query()->where('email', 'superadmin@kawanpangan.test')->firstOrFail();
+        $this->assertTrue(Hash::check('SandiUtamaTetap1', $utama->password));
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'DemoPangan2026'])
+            ->assertRedirect(route('admin.dashboard'));
+        $this->get(route('admin.dashboard'))->assertOk();
+    }
+
+    #[Test]
     public function aman_dijalankan_berulang_tanpa_duplikasi(): void
     {
         $this->artisan('kawan:data-demo', ['--password' => 'DemoPangan2026'])->assertSuccessful();
