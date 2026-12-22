@@ -72,7 +72,7 @@
             </div>
 
             <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar cakupan kecamatan">
-                <table class="table">
+                <table class="table table-kartu">
                     <thead>
                         <tr>
                             <th scope="col" class="col-kode">Kode</th>
@@ -84,18 +84,20 @@
                     <tbody>
                         @forelse ($daftarCakupan as $cakupan)
                             <tr>
-                                <td>
+                                <td data-label="Kode">
                                     <code class="num">{{ $cakupan->kode_kecamatan }}</code>
                                 </td>
-                                <td>
+                                <td data-label="Nama kecamatan">
+                                    <div>
                                     <strong>{{ $cakupan->kecamatan->nama ?? $cakupan->kode_kecamatan }}</strong>
                                     @if ($cakupan->kecamatan && $cakupan->kecamatan->jumlah_penduduk)
                                         <div class="text-muted text-xs num">
                                             Populasi: {{ number_format($cakupan->kecamatan->jumlah_penduduk, 0, ',', '.') }} jiwa
                                         </div>
                                     @endif
+                                    </div>
                                 </td>
-                                <td>
+                                <td data-label="Status peran">
                                     @if ($cakupan->is_utama)
                                         <span class="badge badge-aman" title="Gudang utama untuk kecamatan ini">
                                             Gudang Utama
@@ -106,7 +108,7 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="actions">
+                                <td class="actions" data-label="Aksi">
                                     <div class="table-actions">
                                         {{-- Toggle Status Gudang Utama (PSKE-50) --}}
                                         <form method="POST" action="{{ route($routePrefix . '.toggle-utama', [$gudang, $cakupan]) }}">
@@ -211,7 +213,7 @@
 
         @if ($kecamatanTanpaCakupan->isNotEmpty())
             <div class="table-wrap">
-                <table class="table">
+                <table class="table table-kartu">
                     <thead>
                         <tr>
                             <th scope="col" class="col-kode">Kode</th>
@@ -223,21 +225,23 @@
                     <tbody>
                         @foreach ($kecamatanTanpaCakupan as $kecTanpa)
                             <tr>
-                                <td><code class="num">{{ $kecTanpa->kode }}</code></td>
-                                <td>
+                                <td data-label="Kode"><code class="num">{{ $kecTanpa->kode }}</code></td>
+                                <td data-label="Nama kecamatan">
+                                    <div>
                                     <strong>{{ $kecTanpa->nama }}</strong>
                                     @if ($kecTanpa->jumlah_penduduk)
                                         <span class="text-muted text-xs num">
                                             ({{ number_format($kecTanpa->jumlah_penduduk, 0, ',', '.') }} jiwa)
                                         </span>
                                     @endif
+                                    </div>
                                 </td>
-                                <td>
+                                <td data-label="Status cakupan">
                                     <span class="badge badge-kritis" title="Belum memiliki gudang distributor logistik pangan">
                                         Tanpa Cakupan
                                     </span>
                                 </td>
-                                <td class="actions">
+                                <td class="actions" data-label="Aksi">
                                     <form method="POST" action="{{ route($routePrefix . '.store', $gudang) }}">
                                         @csrf
                                         <input type="hidden" name="kode_kecamatan" value="{{ $kecTanpa->kode }}">

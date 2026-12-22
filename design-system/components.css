@@ -256,12 +256,16 @@ input[type="file"]::file-selector-button {
   .table-kartu tbody tr:hover { background: var(--color-surface); }
   .table-kartu td[data-label] {
     display: grid;
-    grid-template-columns: minmax(7rem, 40%) 1fr;
+    grid-template-columns: minmax(6rem, 36%) minmax(0, 1fr);
+    justify-items: start;
     gap: var(--space-3);
     padding: var(--space-2) 0;
     text-align: left;
     border-bottom: 1px solid var(--color-border);
+    white-space: normal;
   }
+  .table-kartu td .num { text-align: left; }
+  .table-kartu td .table-actions { justify-content: flex-start; }
   .table-kartu td[data-label]::before { content: attr(data-label); color: var(--color-text-muted); font-size: var(--font-size-xs); }
   .table-kartu tr > td:last-child { border-bottom: 0; }
   .table-kartu tr > td:first-child { display: block; font-size: var(--font-size-md); padding-top: var(--space-3); }

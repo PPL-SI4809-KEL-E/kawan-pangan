@@ -31,7 +31,7 @@
         </div>
         @if (isset($gudangList) && $gudangList->isNotEmpty())
             <div class="table-wrap">
-                <table class="table">
+                <table class="table table-kartu">
                     <thead>
                         <tr>
                             <th scope="col">Nama gudang</th>
@@ -44,13 +44,13 @@
                     <tbody>
                         @foreach ($gudangList as $gdg)
                             <tr>
-                                <td><strong>{{ $gdg->nama }}</strong></td>
-                                <td>{{ $gdg->wilayah ? $gdg->wilayah->nama : '-' }}</td>
-                                <td class="text-muted">{{ $gdg->alamat }}</td>
-                                <td>
+                                <td data-label="Nama gudang"><strong>{{ $gdg->nama }}</strong></td>
+                                <td data-label="Wilayah">{{ $gdg->wilayah ? $gdg->wilayah->nama : '-' }}</td>
+                                <td class="text-muted" data-label="Alamat">{{ $gdg->alamat }}</td>
+                                <td data-label="Status">
                                     <span class="badge {{ $gdg->aktif ? 'badge-aman' : 'badge-netral' }}">{{ $gdg->aktif ? 'Aktif' : 'Nonaktif' }}</span>
                                 </td>
-                                <td class="actions">
+                                <td class="actions" data-label="Aksi">
                                     @if (auth()->user()->isPengelolaInstansi())
                                         <a href="{{ route('panel.instansi.gudang.cakupan.index', $gdg) }}" class="btn btn-primary btn-sm">Atur cakupan</a>
                                     @else

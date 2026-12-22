@@ -244,6 +244,8 @@
   border-top: 1px solid var(--color-border);
 }
 .atlas-komoditas { font-size: var(--font-size-sm); }
+/* Safari iOS memperbesar halaman kalau teks pilihan di bawah 16px. */
+@media (max-width: 767px) { .atlas-komoditas { font-size: var(--font-size-md); } }
 
 .detail-drill {
   padding: var(--space-3) var(--space-5);
