@@ -18,6 +18,7 @@ Perbaikan:
 
 * Update patch/minor tanpa ganti versi mayor: `laravel/framework` 12.74.0 → 12.77.0, `guzzlehttp/guzzle` 7.16.1 → 7.18.0, `league/commonmark` 2.10.4 → 2.10.12, `nesbot/carbon` 3.15.1 → 3.15.2, beserta dependensinya (Symfony tetap 7.4).
 * `composer.json` diberi `config.platform.php = 8.2.0`. Tanpa ini, Composer di laptop dengan PHP 8.4+ akan memasang Symfony 8, padahal CI dan minimum project memakai PHP 8.2.
+* Pengecekan ulang 22 Desember 2026: ada advisory baru sejak 16 Desember. Ditutup dengan `symfony/*` 7.4.26 → 7.4.27, `guzzlehttp/guzzle` 7.18.0 → 7.19.1, `league/commonmark` 2.10.12 → 2.11.1, dan `laravel/pint` 1.30.4 → 1.30.7. Hasil `composer audit` kembali 0.
 * `.env` tidak ikut di-commit. Tidak ada berkas kunci atau kredensial yang di-track git.
 
 ## 2. Code smell (Code Smell Explorer)
