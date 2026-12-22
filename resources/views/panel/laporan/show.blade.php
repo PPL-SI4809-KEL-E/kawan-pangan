@@ -31,6 +31,12 @@
         @can('update', $laporan)
             <a class="btn btn-secondary" href="{{ route('panel.wilayah.laporan.edit', $laporan) }}">Ubah laporan</a>
         @endcan
+        @can('ajukan', $laporan)
+            <form method="post" action="{{ route('panel.wilayah.laporan.ajukan', $laporan) }}" class="inline-form">
+                @csrf
+                <button class="btn btn-primary" type="submit">Ajukan laporan</button>
+            </form>
+        @endcan
     </div>
 </div>
 

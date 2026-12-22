@@ -14,6 +14,11 @@
         <h1>Laporan kebutuhan</h1>
         <p>Pantau status laporan kebutuhan pangan di wilayah Anda. Laporan berstatus Draf masih bisa diubah atau dihapus.</p>
     </div>
+    @can('create', \App\Models\Laporan::class)
+        <div class="page-actions">
+            <a class="btn btn-primary" href="{{ route('panel.wilayah.laporan.create') }}">Buat laporan</a>
+        </div>
+    @endcan
 </div>
 
 <nav class="cluster" aria-label="Filter status laporan">
@@ -52,6 +57,11 @@
                     @else
                         <p class="state-title">Belum ada laporan kebutuhan di wilayah Anda.</p>
                         <p class="state-text">Laporan kebutuhan pangan yang dibuat untuk wilayah Anda akan tampil di sini.</p>
+                        @can('create', \App\Models\Laporan::class)
+                            <div class="state-actions">
+                                <a class="btn btn-primary btn-sm" href="{{ route('panel.wilayah.laporan.create') }}">Buat laporan pertama</a>
+                            </div>
+                        @endcan
                     @endif
                 </div>
             </div>
