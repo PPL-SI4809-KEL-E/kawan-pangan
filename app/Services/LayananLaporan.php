@@ -10,36 +10,30 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 /**
- * PBI-18 · Layanan pembuatan draf, unggah lampiran privat, dan pengajuan laporan kebutuhan.
+ * PBI-18 / PSKE-94 · Buat dan ajukan laporan kebutuhan oleh Kepala Wilayah.
  */
 class LayananLaporan
 {
     /**
-     * PSKE-115 & PSKE-116 · Simpan laporan baru berstatus DRAF beserta item komoditas
-     * dan lampiran opsional. `kode_wilayah` selalu diambil dari penugasan akun pelapor.
+     * Simpan laporan DRAF. Wilayah selalu diambil dari penugasan akun, bukan dari isian form.
      *
-     * @param  array<string, mixed>  $data
-     * @param  list<UploadedFile>  $berkasLampiran
+     * @param  array{jenis: string, urgensi: string, deskripsi?: ?string, detail: list<array<string, mixed>>}  $data
+     * @param  list<UploadedFile>  $lampiran
      */
-    public function buatDraf(User $pelapor, array $data, array $berkasLampiran = []): Laporan
+    public function buatDraf(User $pelapor, array $data, array $lampiran = []): Laporan
     {
-        $kodeWilayah = trim((string) $pelapor->kode_wilayah);
-        if ($kodeWilayah === '') {
-            throw ValidationException::withMessages([
-                'laporan' => 'Akun Anda belum ditugaskan ke wilayah.',
-            ]);
-        }
-
-        $pathTersimpan = [];
+        $tersimpan = [];
 
         try {
-            return DB::transaction(function () use ($pelapor, $kodeWilayah, $data, $berkasLampiran, &$pathTersimpan): Laporan {
+            return DB::transaction(function () use ($pelapor, $data, $lampiran, &$tersimpan): Laporan {
                 $laporan = Laporan::create([
-                    'kode_laporan' => $this->buatKodeLaporan(),
+                    'kode_laporan' => $this->kodeLaporanUnik(),
                     'pelapor_id' => $pelapor->id,
-                    'kode_wilayah' => $kodeWilayah,
+                    'kode_wilayah' => trim((string) $pelapor->kode_wilayah),
                     'jenis' => $data['jenis'],
                     'urgensi' => $data['urgensi'],
                     'deskripsi' => $data['deskripsi'] ?? null,
@@ -55,75 +49,46 @@ class LayananLaporan
                     ]);
                 }
 
-                $pathTersimpan = $this->simpanLampiran($laporan, $berkasLampiran);
+                foreach ($lampiran as $berkas) {
+                    $path = $berkas->store("lampiran-laporan/{$laporan->id}", LampiranLaporan::DISK);
+                    if ($path === false) {
+                        throw new RuntimeException('Gagal menyimpan lampiran laporan.');
+                    }
+                    $tersimpan[] = $path;
+                    $laporan->lampiran()->create([
+                        'path_file' => $path,
+                        'jenis_file' => $berkas->getMimeType(),
+                        'diunggah_pada' => now(),
+                    ]);
+                }
 
                 return $laporan;
             });
-        } catch (\Throwable $e) {
-            if ($pathTersimpan !== []) {
-                Storage::disk(LampiranLaporan::DISK)->delete($pathTersimpan);
-            }
+        } catch (Throwable $e) {
+            // Berkas tidak ikut rollback database, jadi dibersihkan di sini.
+            Storage::disk(LampiranLaporan::DISK)->delete($tersimpan);
 
             throw $e;
         }
     }
 
     /**
-     * PSKE-116 · Simpan berkas lampiran PDF/JPG ke disk privat dan catat di `lampiran_laporan`.
-     *
-     * @param  list<UploadedFile>  $berkasLampiran
-     * @return list<string>
+     * Ajukan laporan DRAF ke Badan Resmi. Baris dikunci supaya klik ganda tidak mengajukan dua kali.
      */
-    public function simpanLampiran(Laporan $laporan, array $berkasLampiran): array
+    public function ajukan(Laporan $laporan): Laporan
     {
-        $pathTersimpan = [];
-        $disk = Storage::disk(LampiranLaporan::DISK);
+        return DB::transaction(function () use ($laporan): Laporan {
+            $terkunci = Laporan::whereKey($laporan->id)->lockForUpdate()->firstOrFail();
 
-        foreach ($berkasLampiran as $berkas) {
-            if (! $berkas instanceof UploadedFile) {
-                continue;
-            }
-
-            $ekstensi = strtolower($berkas->getClientOriginalExtension() ?: $berkas->extension() ?: 'bin');
-            $namaAman = Str::slug(pathinfo($berkas->getClientOriginalName(), PATHINFO_FILENAME));
-            $namaBerkas = ($namaAman !== '' ? $namaAman : 'lampiran').'-'.Str::lower(Str::random(6)).'.'.$ekstensi;
-            $path = $disk->putFileAs("lampiran-laporan/{$laporan->id}", $berkas, $namaBerkas);
-
-            if ($path === false) {
-                throw new \RuntimeException('Gagal menyimpan berkas lampiran ke penyimpanan privat.');
-            }
-
-            $pathTersimpan[] = $path;
-
-            $laporan->lampiran()->create([
-                'path_file' => $path,
-                'jenis_file' => $berkas->getClientMimeType() ?: $ekstensi,
-                'diunggah_pada' => now(),
-            ]);
-        }
-
-        return $pathTersimpan;
-    }
-
-    /**
-     * PSKE-117 · Ajukan laporan DRAF menjadi DIAJUKAN dan kunci dari pengubahan.
-     * Mengembalikan false jika laporan sudah bukan DRAF atau tidak memiliki item komoditas > 0.
-     */
-    public function ajukan(Laporan $laporan): bool
-    {
-        return DB::transaction(function () use ($laporan): bool {
-            $terkunci = Laporan::whereKey($laporan->id)->lockForUpdate()->first();
-            if (! $terkunci || ! $terkunci->masihDraf()) {
-                return false;
-            }
-
-            $punyaItemValid = $terkunci->detail()
-                ->where('jumlah_dibutuhkan', '>', 0)
-                ->exists();
-
-            if (! $punyaItemValid) {
+            if (! $terkunci->masihDraf()) {
                 throw ValidationException::withMessages([
-                    'laporan' => 'Laporan minimal harus memiliki satu item komoditas dengan jumlah lebih dari 0 sebelum diajukan.',
+                    'laporan' => ["Laporan berstatus {$terkunci->labelStatus()} tidak bisa diajukan lagi."],
+                ]);
+            }
+
+            if (! $terkunci->detail()->where('jumlah_dibutuhkan', '>', 0)->exists()) {
+                throw ValidationException::withMessages([
+                    'laporan' => ['Isi minimal satu item komoditas sebelum mengajukan laporan.'],
                 ]);
             }
 
@@ -132,19 +97,14 @@ class LayananLaporan
                 'diajukan_pada' => now(),
             ]);
 
-            return true;
+            return $terkunci;
         });
     }
 
-    /**
-     * Hasilkan kode laporan unik berformat `LPR-YYYYMMDD-XXXXX`.
-     */
-    public function buatKodeLaporan(): string
+    private function kodeLaporanUnik(): string
     {
-        $tanggal = now()->format('Ymd');
-
         do {
-            $kode = sprintf('LPR-%s-%s', $tanggal, Str::upper(Str::random(5)));
+            $kode = sprintf('LPR-%s-%s', now()->format('Ymd'), Str::upper(Str::random(5)));
         } while (Laporan::where('kode_laporan', $kode)->exists());
 
         return $kode;
