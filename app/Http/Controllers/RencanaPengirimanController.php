@@ -56,11 +56,14 @@ class RencanaPengirimanController extends Controller
             $kebutuhanAwal = $this->layananRekomendasi->ambilKebutuhanDariLaporan($laporanTerpilih);
         }
 
+        $stokTersediaPerGudang = $this->layananRencana->ambilPetaStokTersediaPerGudang($daftarGudang);
+
         return view('panel.pengiriman.create', [
             'daftarLaporan' => $daftarLaporan,
             'daftarGudang' => $daftarGudang,
             'daftarKomoditas' => $daftarKomoditas,
             'petugasPerInstansi' => $petugasPerInstansi,
+            'stokTersediaPerGudang' => $stokTersediaPerGudang,
             'laporanTerpilih' => $laporanTerpilih,
             'rekomendasiAwal' => $rekomendasiAwal,
             'kebutuhanAwal' => $kebutuhanAwal,
