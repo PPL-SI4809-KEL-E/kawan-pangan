@@ -664,4 +664,62 @@ class RencanaPengirimanWebTest extends TestCase
                 return ($peta[$this->gudang->id][$this->beras->id] ?? null) === '224.500';
             });
     }
+
+    public function test_endpoint_rekomendasi_superadmin_melihat_lintas_instansi_dan_menolak_pengelola(): void
+    {
+        $instansiLain = Instansi::create([
+            'nama' => 'Bulog Kanwil Jawa Barat',
+            'alamat' => 'Jl. Soekarno Hatta No. 711',
+            'latitude' => -6.9389,
+            'longitude' => 107.6684,
+        ]);
+
+        $gudangUtamaInstansiLain = Gudang::create([
+            'nama' => 'Gudang Utama Bulog Dayeuhkolot',
+            'instansi_id' => $instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Bulog Dayeuhkolot No. 1',
+            'latitude' => -6.9870,
+            'longitude' => 107.6250,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangUtamaInstansiLain->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangUtamaInstansiLain->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '600.000',
+            'is_contoh' => false,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '100.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $superadmin = User::factory()->create([
+            'role' => Role::Superadmin->value,
+            'status' => StatusAkun::Aktif->value,
+        ]);
+
+        $this->actingAs($superadmin)
+            ->getJson(route('admin.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA)
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $gudangUtamaInstansiLain->id)
+            ->assertJsonCount(2, 'daftar_kandidat');
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('admin.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertForbidden();
+    }
 }
