@@ -104,6 +104,12 @@ class Pengiriman extends Model
         return $this->hasMany(Cadangan::class, 'pengiriman_id');
     }
 
+    public function cadanganAktif(): HasMany
+    {
+        return $this->hasMany(Cadangan::class, 'pengiriman_id')
+            ->where('status', Cadangan::STATUS_AKTIF);
+    }
+
     /**
      * Label dan kelas badge v3 untuk status pengiriman.
      *

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Validator;
@@ -52,5 +53,14 @@ class Cadangan extends Model
     {
         return $this->belongsTo(Stok::class, 'stok_id');
     }
-}
 
+    public function pengiriman(): BelongsTo
+    {
+        return $this->belongsTo(Pengiriman::class, 'pengiriman_id');
+    }
+
+    public function scopeAktif(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_AKTIF);
+    }
+}
