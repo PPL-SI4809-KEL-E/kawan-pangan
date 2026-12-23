@@ -22,27 +22,6 @@ class RencanaPengirimanController extends Controller
     ) {}
 
     /**
-     * Tampilkan daftar pengiriman yang berada dalam ruang lingkup akses pengguna.
-     */
-    public function index(Request $request): View
-    {
-        Gate::authorize('viewAny', Pengiriman::class);
-
-        $pengguna = $request->user();
-        $daftarPengiriman = Pengiriman::query()
-            ->untukPengguna($pengguna)
-            ->with(['laporan', 'gudangAsal', 'wilayahTujuan', 'petugas', 'detail.komoditas'])
-            ->latest('id')
-            ->paginate(20);
-
-        return view('panel.pengiriman.rencana-index', [
-            'daftarPengiriman' => $daftarPengiriman,
-            'bolehBuatRencana' => $pengguna->can('create', Pengiriman::class),
-            'prefixRute' => $this->prefixRute($pengguna->isSuperadmin()),
-        ]);
-    }
-
-    /**
      * Tampilkan formulir pembuatan rencana pengiriman (layar M-14)
      * lengkap dengan rekomendasi gudang asal dan daftar petugas instansi.
      */
@@ -85,7 +64,7 @@ class RencanaPengirimanController extends Controller
             'laporanTerpilih' => $laporanTerpilih,
             'rekomendasiAwal' => $rekomendasiAwal,
             'kebutuhanAwal' => $kebutuhanAwal,
-            'prefixRute' => $this->prefixRute($pengguna->isSuperadmin()),
+            'prefixRute' => $pengguna->prefixRutePengiriman(),
         ]);
     }
 
@@ -107,7 +86,7 @@ class RencanaPengirimanController extends Controller
         );
 
         return redirect()
-            ->route($this->prefixRute($request->user()->isSuperadmin()).'.index')
+            ->route($request->user()->prefixRutePengiriman().'.index')
             ->with('sukses', "Rencana pengiriman berhasil dibuat dengan nomor resi {$pengiriman->no_resi}.");
     }
 
@@ -159,12 +138,8 @@ class RencanaPengirimanController extends Controller
     private function ringkasKandidat(array $item): array
     {
         unset($item['gudang']);
+        $item['label_cakupan'] = LayananRekomendasiGudang::LABEL_CAKUPAN[$item['status_cakupan']] ?? $item['status_cakupan'];
 
         return $item;
-    }
-
-    private function prefixRute(bool $isSuperadmin): string
-    {
-        return $isSuperadmin ? 'admin.pengiriman' : 'panel.instansi.pengiriman';
     }
 }
