@@ -322,4 +322,39 @@ class RencanaPengirimanWebTest extends TestCase
         $respons->assertSessionHasErrors('gudang_asal_id');
         $this->assertDatabaseCount('pengiriman', 0);
     }
+
+    public function test_tamu_dan_kepala_wilayah_ditolak_mengakses_rute_rencana_pengiriman(): void
+    {
+        $this->get(route('panel.instansi.pengiriman.index'))
+            ->assertRedirect(route('login'));
+
+        $this->get(route('panel.instansi.pengiriman.create'))
+            ->assertRedirect(route('login'));
+
+        $this->post(route('panel.instansi.pengiriman.store'), [])
+            ->assertRedirect(route('login'));
+
+        $this->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertUnauthorized();
+
+        $this->actingAs($this->pelapor)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertForbidden();
+
+        $this->actingAs($this->pelapor)
+            ->get(route('panel.instansi.pengiriman.create'))
+            ->assertForbidden();
+
+        $this->actingAs($this->pelapor)
+            ->post(route('panel.instansi.pengiriman.store'), [])
+            ->assertForbidden();
+
+        $this->actingAs($this->pelapor)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertForbidden();
+
+        $this->actingAs($this->pelapor)
+            ->get(route('admin.pengiriman.create'))
+            ->assertForbidden();
+    }
 }
