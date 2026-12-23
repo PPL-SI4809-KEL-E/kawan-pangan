@@ -31,7 +31,7 @@
 
 <div class="page-header">
     <div>
-        <a class="btn btn-ghost btn-sm btn-back" href="{{ route('panel.instansi.pengiriman.index') }}">
+        <a class="btn btn-ghost btn-sm btn-back" href="{{ route($prefixRute.'.index') }}">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Daftar pengiriman
         </a>
         <h1>Pengiriman <span class="mono">{{ $pengiriman->no_resi }}</span></h1>
@@ -69,6 +69,14 @@
         </div>
         <div class="sheet-section">
             <dl class="kirim-meta-list">
+                <div>
+                    <dt>Laporan kebutuhan</dt>
+                    <dd>{{ $pengiriman->laporan?->kode_laporan ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Jadwal berangkat</dt>
+                    <dd class="num">{{ $pengiriman->jadwal_berangkat ? $pengiriman->jadwal_berangkat->translatedFormat('d M Y, H:i') : '-' }}</dd>
+                </div>
                 <div>
                     <dt>Petugas lapangan</dt>
                     <dd>{{ $pengiriman->petugas?->name ?? '-' }}</dd>
@@ -276,7 +284,7 @@
                             @endif
                             @if ($cp->foto)
                                 <p style="margin: var(--space-1) 0 0;">
-                                    <a class="btn btn-ghost btn-sm" href="{{ route('panel.instansi.pengiriman.checkpoint.foto', [$pengiriman, $cp]) }}" target="_blank" rel="noopener">
+                                    <a class="btn btn-ghost btn-sm" href="{{ route($prefixRute.'.checkpoint.foto', [$pengiriman, $cp]) }}" target="_blank" rel="noopener">
                                         <svg class="icon icon-sm" aria-hidden="true"><use href="#i-camera"/></svg>Lihat foto bukti
                                     </a>
                                 </p>
