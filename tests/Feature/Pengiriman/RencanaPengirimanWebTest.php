@@ -631,4 +631,37 @@ class RencanaPengirimanWebTest extends TestCase
             ->assertOk()
             ->assertDontSee('Buat rencana pengiriman');
     }
+
+    public function test_halaman_layar_m14_mengirim_peta_stok_tersedia_setelah_dikurangi_cadangan_aktif(): void
+    {
+        $stokBeras = Stok::where('gudang_id', $this->gudang->id)
+            ->where('komoditas_id', $this->beras->id)
+            ->firstOrFail();
+
+        $pengirimanTercadang = Pengiriman::create([
+            'no_resi' => 'KP-20261224-M14001',
+            'gudang_asal_id' => $this->gudang->id,
+            'kode_wilayah_tujuan' => $this->desa->kode,
+            'pembuat_id' => $this->pengelola->id,
+            'petugas_id' => $this->petugas->id,
+            'status' => Pengiriman::STATUS_DISETUJUI,
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanTercadang->id,
+            'jumlah' => '75.500',
+            'status' => Cadangan::STATUS_AKTIF,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.create'))
+            ->assertOk()
+            ->assertViewHas('stokTersediaPerGudang', function (array $peta): bool {
+                return ($peta[$this->gudang->id][$this->beras->id] ?? null) === '224.500';
+            });
+    }
 }
