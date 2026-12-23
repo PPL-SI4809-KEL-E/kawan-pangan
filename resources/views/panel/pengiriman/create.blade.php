@@ -198,9 +198,9 @@
                     <div class="field @error("detail.$indeks.komoditas_id") has-error @enderror">
                         <label>Komoditas <span class="required">*</span></label>
                         <select class="select" name="detail[{{ $indeks }}][komoditas_id]" required>
-                            <option value="">Pilih komoditas</option>
+                            <option value="" data-satuan="">Pilih komoditas</option>
                             @foreach ($daftarKomoditas as $kmd)
-                                <option value="{{ $kmd->id }}" @selected((string) ($baris['komoditas_id'] ?? '') === (string) $kmd->id)>
+                                <option value="{{ $kmd->id }}" data-satuan="{{ $kmd->satuan }}" @selected((string) ($baris['komoditas_id'] ?? '') === (string) $kmd->id)>
                                     {{ $kmd->nama }} ({{ $kmd->satuan }})
                                 </option>
                             @endforeach
@@ -223,6 +223,7 @@
                             >
                             <button type="button" class="btn btn-ghost btn-sm btn-hapus-item">Hapus</button>
                         </div>
+                        <span class="field-help info-stok-tersedia" aria-live="polite"></span>
                         @error("detail.$indeks.jumlah_dikirim")<span class="field-error">{{ $message }}</span>@enderror
                     </div>
                 </div>
@@ -243,9 +244,9 @@
         <div class="field">
             <label>Komoditas <span class="required">*</span></label>
             <select class="select" name="detail[__INDEX__][komoditas_id]" required>
-                <option value="">Pilih komoditas</option>
+                <option value="" data-satuan="">Pilih komoditas</option>
                 @foreach ($daftarKomoditas as $kmd)
-                    <option value="{{ $kmd->id }}">{{ $kmd->nama }} ({{ $kmd->satuan }})</option>
+                    <option value="{{ $kmd->id }}" data-satuan="{{ $kmd->satuan }}">{{ $kmd->nama }} ({{ $kmd->satuan }})</option>
                 @endforeach
             </select>
         </div>
@@ -255,6 +256,7 @@
                 <input class="input" type="number" inputmode="decimal" min="0.001" step="0.001" name="detail[__INDEX__][jumlah_dikirim]" required>
                 <button type="button" class="btn btn-ghost btn-sm btn-hapus-item">Hapus</button>
             </div>
+            <span class="field-help info-stok-tersedia" aria-live="polite"></span>
         </div>
     </div>
 </template>
@@ -262,6 +264,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const petaPetugas = @json($petaPetugas);
+    const petaStokTersedia = @json($stokTersediaPerGudang ?? []);
     const selectLaporan = document.getElementById('laporan_id');
     const selectGudang = document.getElementById('gudang_asal_id');
     const selectPetugas = document.getElementById('petugas_id');
@@ -271,8 +274,53 @@ document.addEventListener('DOMContentLoaded', () => {
     const wadahDetail = document.getElementById('daftar-detail-item');
     const templateBaris = document.getElementById('template-detail-baris');
     const tombolTambah = document.getElementById('btn-tambah-item');
+    const formatAngka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
 
     let indeksBerikutnya = wadahDetail ? wadahDetail.querySelectorAll('.detail-baris').length : 1;
+
+    function perbaruiInfoStokBaris(baris) {
+        if (!baris || !selectGudang) return;
+        const selectKomoditas = baris.querySelector('select');
+        const inputJumlah = baris.querySelector('input[type="number"]');
+        const infoEl = baris.querySelector('.info-stok-tersedia');
+        if (!selectKomoditas || !inputJumlah || !infoEl) return;
+
+        const gudangId = selectGudang.value;
+        const komoditasId = selectKomoditas.value;
+        const opsiKomoditas = selectKomoditas.options[selectKomoditas.selectedIndex];
+        const satuan = opsiKomoditas && opsiKomoditas.dataset.satuan ? ` ${opsiKomoditas.dataset.satuan}` : '';
+
+        if (!gudangId || !komoditasId) {
+            infoEl.textContent = '';
+            infoEl.classList.remove('field-error');
+            inputJumlah.removeAttribute('max');
+            return;
+        }
+
+        const stokGudang = petaStokTersedia[gudangId] || {};
+        const stokTersedia = parseFloat(stokGudang[komoditasId] ?? '0');
+        const nilaiInput = parseFloat(inputJumlah.value);
+        const teksStok = `${formatAngka.format(stokTersedia)}${satuan}`;
+
+        if (stokTersedia > 0) {
+            inputJumlah.setAttribute('max', String(stokTersedia));
+        } else {
+            inputJumlah.removeAttribute('max');
+        }
+
+        if (!Number.isNaN(nilaiInput) && nilaiInput > stokTersedia) {
+            infoEl.textContent = `Melebihi stok tersedia di gudang asal (${teksStok}).`;
+            infoEl.classList.add('field-error');
+        } else {
+            infoEl.textContent = `Stok tersedia di gudang asal: ${teksStok}.`;
+            infoEl.classList.remove('field-error');
+        }
+    }
+
+    function perbaruiInfoStokSemuaBaris() {
+        if (!wadahDetail) return;
+        wadahDetail.querySelectorAll('.detail-baris').forEach(perbaruiInfoStokBaris);
+    }
 
     function saringPetugas() {
         if (!selectGudang || !selectPetugas) return;
@@ -312,6 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const inputJumlah = baris.querySelector('input[type="number"]');
             if (selectKomoditas) selectKomoditas.value = String(item.komoditas_id);
             if (inputJumlah) inputJumlah.value = String(item.jumlah_dikirim);
+            perbaruiInfoStokBaris(baris);
         });
     }
 
@@ -348,14 +397,20 @@ document.addEventListener('DOMContentLoaded', () => {
             if (Array.isArray(data.kebutuhan_laporan) && data.kebutuhan_laporan.length > 0) {
                 isiDetailDariLaporan(data.kebutuhan_laporan);
             }
+
+            perbaruiInfoStokSemuaBaris();
         } catch (err) {
             // Biarkan pengguna tetap dapat memilih gudang secara manual jika jaringan bermasalah.
         }
     }
 
     if (selectGudang) {
-        selectGudang.addEventListener('change', saringPetugas);
+        selectGudang.addEventListener('change', () => {
+            saringPetugas();
+            perbaruiInfoStokSemuaBaris();
+        });
         saringPetugas();
+        perbaruiInfoStokSemuaBaris();
     }
 
     if (selectLaporan) {
@@ -366,6 +421,17 @@ document.addEventListener('DOMContentLoaded', () => {
         tombolTambah.addEventListener('click', () => {
             const html = templateBaris.innerHTML.replaceAll('__INDEX__', String(indeksBerikutnya++));
             wadahDetail.insertAdjacentHTML('beforeend', html);
+            perbaruiInfoStokBaris(wadahDetail.lastElementChild);
+        });
+
+        wadahDetail.addEventListener('change', (e) => {
+            const baris = e.target.closest('.detail-baris');
+            if (baris) perbaruiInfoStokBaris(baris);
+        });
+
+        wadahDetail.addEventListener('input', (e) => {
+            const baris = e.target.closest('.detail-baris');
+            if (baris) perbaruiInfoStokBaris(baris);
         });
 
         wadahDetail.addEventListener('click', (e) => {
