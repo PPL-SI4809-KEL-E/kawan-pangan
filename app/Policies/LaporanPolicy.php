@@ -96,12 +96,12 @@ class LaporanPolicy
     }
 
     /**
-     * Badan Resmi yang memiliki penugasan instansi boleh memverifikasi laporan.
+     * Hanya pengelola instansi yang boleh memverifikasi, menolak, dan menutup laporan (PBI-20).
+     * Petugas lapangan cukup melihat laporannya.
      */
     public function verifikasi(User $user, Model $laporan): bool
     {
-        return $user->role === Role::BadanResmi
-            && $user->instansi_id !== null;
+        return $user->isPengelolaInstansi();
     }
 
     /**
