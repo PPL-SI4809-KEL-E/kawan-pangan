@@ -4,6 +4,7 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
@@ -325,5 +326,117 @@ class LayananRencanaPengirimanTest extends TestCase
         }
 
         $this->assertDatabaseCount('pengiriman', 0);
+    }
+
+    public function test_menolak_jumlah_melebihi_stok_tersedia_dan_sisa_kebutuhan(): void
+    {
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-BATAS-001',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $this->beras->id, 'jumlah_dibutuhkan' => '600']);
+        $buat = fn (int $komoditasId, string $jumlah) => $this->layanan->buatRencanaPengiriman(
+            laporan: $laporan,
+            gudangAsal: $this->gudangUtama,
+            pembuat: $this->pengelola,
+            petugas: $this->petugas,
+            jadwalBerangkat: '2026-12-20 08:00:00',
+            daftarDetail: [['komoditas_id' => $komoditasId, 'jumlah_dikirim' => $jumlah]],
+        );
+        $harusDitolak = function (int $komoditasId, string $jumlah, string $pesan) use ($buat): void {
+            try {
+                $buat($komoditasId, $jumlah);
+                $this->fail('Rencana seharusnya ditolak: '.$pesan);
+            } catch (ValidationException $e) {
+                $this->assertStringContainsString($pesan, $e->getMessage());
+            }
+        };
+
+        $harusDitolak($this->beras->id, '500.001', 'melebihi stok tersedia');
+        $harusDitolak($this->minyak->id, '1', 'tidak ada di laporan');
+
+        $buat($this->beras->id, '400');
+        $harusDitolak($this->beras->id, '200.001', 'melebihi kebutuhan yang belum direncanakan (200)');
+        $buat($this->beras->id, '200');
+        $this->assertDatabaseCount('pengiriman', 2);
+        $this->assertFalse($this->layanan->ambilLaporanTerverifikasi()->contains('id', $laporan->id));
+    }
+
+    public function test_menolak_rencana_jika_jumlah_melebihi_stok_tersedia_setelah_cadangan_aktif(): void
+    {
+        $stokBeras = Stok::where('gudang_id', $this->gudangUtama->id)
+            ->where('komoditas_id', $this->beras->id)
+            ->firstOrFail();
+
+        $pengirimanTercadang = Pengiriman::create([
+            'no_resi' => 'KP-20261224-CAD001',
+            'gudang_asal_id' => $this->gudangUtama->id,
+            'kode_wilayah_tujuan' => $this->desa->kode,
+            'pembuat_id' => $this->pengelola->id,
+            'petugas_id' => $this->petugas->id,
+            'status' => Pengiriman::STATUS_DISETUJUI,
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanTercadang->id,
+            'jumlah' => '200.000',
+            'status' => Cadangan::STATUS_AKTIF,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanTercadang->id,
+            'jumlah' => '50.000',
+            'status' => Cadangan::STATUS_BATAL,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-CADANGAN-001',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $this->beras->id, 'jumlah_dibutuhkan' => '400']);
+
+        try {
+            $this->layanan->buatRencanaPengiriman(
+                laporan: $laporan,
+                gudangAsal: $this->gudangUtama,
+                pembuat: $this->pengelola,
+                petugas: $this->petugas,
+                jadwalBerangkat: '2026-12-25 08:00:00',
+                daftarDetail: [['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '300.001']],
+            );
+            $this->fail('Seharusnya menolak jumlah kirim yang melebihi stok tersedia setelah dikurangi cadangan aktif.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('detail.0.jumlah_dikirim', $e->errors());
+            $this->assertStringContainsString('300.000 kg', $e->errors()['detail.0.jumlah_dikirim'][0]);
+        }
+
+        $berhasil = $this->layanan->buatRencanaPengiriman(
+            laporan: $laporan,
+            gudangAsal: $this->gudangUtama,
+            pembuat: $this->pengelola,
+            petugas: $this->petugas,
+            jadwalBerangkat: '2026-12-25 08:00:00',
+            daftarDetail: [['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '300.000']],
+        );
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $berhasil->status);
     }
 }
