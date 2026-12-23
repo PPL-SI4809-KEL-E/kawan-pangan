@@ -615,4 +615,20 @@ class RencanaPengirimanWebTest extends TestCase
             ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id)
             ->assertJsonPath('gudang_rekomendasi.label_cakupan', 'Di luar cakupan kecamatan');
     }
+
+    public function test_halaman_verifikasi_laporan_menampilkan_tombol_buat_rencana_hanya_untuk_pengelola(): void
+    {
+        $urlBuatRencana = route('panel.instansi.pengiriman.create', ['laporan' => $this->laporanTerverifikasi->id]);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.laporan.show', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertSee('Buat rencana pengiriman')
+            ->assertSee($urlBuatRencana, false);
+
+        $this->actingAs($this->petugas)
+            ->get(route('panel.instansi.laporan.show', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertDontSee('Buat rencana pengiriman');
+    }
 }
