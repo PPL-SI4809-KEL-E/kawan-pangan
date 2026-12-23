@@ -4,6 +4,7 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
@@ -355,6 +356,243 @@ class RencanaPengirimanWebTest extends TestCase
 
         $this->actingAs($this->pelapor)
             ->get(route('admin.pengiriman.create'))
+            ->assertForbidden();
+    }
+
+    public function test_form_web_menolak_jumlah_melebihi_stok_tersedia_setelah_cadangan_aktif(): void
+    {
+        $stokBeras = Stok::where('gudang_id', $this->gudang->id)
+            ->where('komoditas_id', $this->beras->id)
+            ->firstOrFail();
+
+        $pengirimanTercadang = Pengiriman::create([
+            'no_resi' => 'KP-20261224-WEB001',
+            'gudang_asal_id' => $this->gudang->id,
+            'kode_wilayah_tujuan' => $this->desa->kode,
+            'pembuat_id' => $this->pengelola->id,
+            'petugas_id' => $this->petugas->id,
+            'status' => Pengiriman::STATUS_DISETUJUI,
+            'is_contoh' => false,
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $stokBeras->id,
+            'pengiriman_id' => $pengirimanTercadang->id,
+            'jumlah' => '100.000',
+            'status' => Cadangan::STATUS_AKTIF,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $responsDitolak = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-25T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200.001'],
+            ],
+        ]);
+
+        $responsDitolak->assertSessionHasErrors('detail.0.jumlah_dikirim');
+        $this->assertDatabaseCount('pengiriman', 1);
+
+        $responsBerhasil = $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-25T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200.000'],
+            ],
+        ]);
+
+        $responsBerhasil->assertRedirect(route('panel.instansi.pengiriman.index'));
+        $responsBerhasil->assertSessionHas('sukses');
+        $this->assertDatabaseCount('pengiriman', 2);
+    }
+
+    public function test_pengiriman_bertahap_menghasilkan_resi_unik_dan_menolak_melebihi_sisa_kebutuhan(): void
+    {
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '250.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-25T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '150.000'],
+            ],
+        ])->assertRedirect(route('panel.instansi.pengiriman.index'));
+
+        $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-26T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100.001'],
+            ],
+        ])->assertSessionHasErrors('detail');
+
+        $this->actingAs($this->pengelola)->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-26T08:00',
+            'detail' => [
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100.000'],
+            ],
+        ])->assertRedirect(route('panel.instansi.pengiriman.index'));
+
+        $daftarResi = Pengiriman::orderBy('id')->pluck('no_resi')->all();
+        $this->assertCount(2, $daftarResi);
+        $this->assertNotSame($daftarResi[0], $daftarResi[1]);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.create'))
+            ->assertOk()
+            ->assertDontSee('LAP-WEB-001');
+    }
+
+    public function test_endpoint_rekomendasi_json_mengalihkan_ke_gudang_pendukung_dan_menolak_laporan_belum_verifikasi(): void
+    {
+        $gudangPendukung = Gudang::create([
+            'nama' => 'Gudang Pendukung Stok Besar',
+            'instansi_id' => $this->instansi->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Pendukung No. 12',
+            'latitude' => -6.9890,
+            'longitude' => 107.6280,
+            'aktif' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $this->gudang->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => true,
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => $this->kecamatan->kode,
+            'is_utama' => false,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_fisik_layak' => '500.000',
+            'is_contoh' => false,
+        ]);
+
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '400.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG)
+            ->assertJsonPath('menggunakan_fallback', false)
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $gudangPendukung->id)
+            ->assertJsonPath('gudang_rekomendasi.label_cakupan', 'Gudang pendukung kecamatan')
+            ->assertJsonCount(2, 'daftar_kandidat');
+
+        $laporanDiajukan = Laporan::create([
+            'kode_laporan' => 'LAP-WEB-BELUM-VERIF',
+            'pelapor_id' => $this->pelapor->id,
+            'kode_wilayah' => $this->desa->kode,
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Belum diverifikasi.',
+            'urgensi' => 'SEDANG',
+            'status' => Laporan::STATUS_DIAJUKAN,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $laporanDiajukan))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('laporan_id');
+    }
+
+    public function test_daftar_dan_detail_pengiriman_terisolasi_antar_instansi(): void
+    {
+        $instansiLain = Instansi::create([
+            'nama' => 'Bulog Cabang Bandung',
+            'alamat' => 'Jl. Soekarno Hatta No. 10',
+            'latitude' => -6.9450,
+            'longitude' => 107.6100,
+        ]);
+
+        $gudangLain = Gudang::create([
+            'nama' => 'Gudang Instansi Lain',
+            'instansi_id' => $instansiLain->id,
+            'kode_wilayah' => $this->kecamatan->kode,
+            'alamat' => 'Jl. Instansi Lain No. 2',
+            'latitude' => -6.9850,
+            'longitude' => 107.6250,
+            'aktif' => true,
+        ]);
+
+        $petugasLain = User::factory()->create([
+            'role' => Role::BadanResmi->value,
+            'status' => StatusAkun::Aktif->value,
+            'instansi_id' => $instansiLain->id,
+        ]);
+        $petugasLain->forceFill(['jabatan' => User::JABATAN_PETUGAS])->save();
+
+        $pengirimanSendiri = Pengiriman::create([
+            'no_resi' => 'KP-20261224-INS001',
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'kode_wilayah_tujuan' => $this->desa->kode,
+            'pembuat_id' => $this->pengelola->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-25 08:00:00',
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'is_contoh' => false,
+        ]);
+
+        $pengirimanInstansiLain = Pengiriman::create([
+            'no_resi' => 'KP-20261224-INS002',
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $gudangLain->id,
+            'kode_wilayah_tujuan' => $this->desa->kode,
+            'pembuat_id' => $petugasLain->id,
+            'petugas_id' => $petugasLain->id,
+            'jadwal_berangkat' => '2026-12-25 09:00:00',
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'is_contoh' => false,
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.index'))
+            ->assertOk()
+            ->assertSee($pengirimanSendiri->no_resi)
+            ->assertDontSee($pengirimanInstansiLain->no_resi);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.show', $pengirimanSendiri))
+            ->assertOk()
+            ->assertSee($pengirimanSendiri->no_resi);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.show', $pengirimanInstansiLain))
             ->assertForbidden();
     }
 }
