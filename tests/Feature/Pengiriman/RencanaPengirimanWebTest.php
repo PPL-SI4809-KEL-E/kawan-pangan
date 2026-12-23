@@ -595,4 +595,24 @@ class RencanaPengirimanWebTest extends TestCase
             ->get(route('panel.instansi.pengiriman.show', $pengirimanInstansiLain))
             ->assertForbidden();
     }
+
+    public function test_endpoint_rekomendasi_json_mengembalikan_fallback_luar_cakupan_saat_tanpa_cakupan(): void
+    {
+        DB::table('detail_laporan')->insert([
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'komoditas_id' => $this->beras->id,
+            'jumlah_dibutuhkan' => '100.000',
+            'stok_dilaporkan' => '0.000',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->pengelola)
+            ->getJson(route('panel.instansi.pengiriman.rekomendasi', $this->laporanTerverifikasi))
+            ->assertOk()
+            ->assertJsonPath('status_rekomendasi', LayananRekomendasiGudang::STATUS_REKOMENDASI_FALLBACK_INSTANSI)
+            ->assertJsonPath('menggunakan_fallback', true)
+            ->assertJsonPath('gudang_rekomendasi.gudang_id', $this->gudang->id)
+            ->assertJsonPath('gudang_rekomendasi.label_cakupan', 'Di luar cakupan kecamatan');
+    }
 }
