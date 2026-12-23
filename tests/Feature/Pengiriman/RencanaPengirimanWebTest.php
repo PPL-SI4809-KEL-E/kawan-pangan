@@ -124,7 +124,7 @@ class RencanaPengirimanWebTest extends TestCase
         $this->actingAs($this->pengelola)
             ->get(route('panel.instansi.pengiriman.index'))
             ->assertOk()
-            ->assertSee('Pengiriman bantuan')
+            ->assertSee('Daftar pengiriman')
             ->assertSee('Buat rencana pengiriman');
 
         $this->actingAs($this->pengelola)
@@ -162,7 +162,7 @@ class RencanaPengirimanWebTest extends TestCase
         $this->actingAs($this->petugas)
             ->get(route('panel.instansi.pengiriman.index'))
             ->assertOk()
-            ->assertSee('Pengiriman bantuan')
+            ->assertSee('Daftar pengiriman')
             ->assertDontSee('Buat rencana pengiriman');
 
         $this->actingAs($this->petugas)
