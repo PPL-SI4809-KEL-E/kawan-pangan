@@ -35,7 +35,7 @@
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Daftar pengiriman
         </a>
         <h1>Buat rencana pengiriman</h1>
-        <p>Susun pengiriman berstatus <strong>DIRENCANAKAN</strong> dari laporan terverifikasi dengan bantuan rekomendasi gudang asal.</p>
+        <p>Susun rencana pengiriman dari laporan terverifikasi dengan bantuan rekomendasi gudang asal.</p>
     </div>
 </div>
 
@@ -87,7 +87,7 @@
                 <option value="">Pilih laporan terverifikasi</option>
                 @foreach ($daftarLaporan as $lap)
                     <option value="{{ $lap->id }}" @selected((string) $laporanTerpilihNilai === (string) $lap->id)>
-                        {{ $lap->kode_laporan }} — {{ $lap->wilayah?->nama ?? $lap->kode_wilayah }} ({{ $lap->urgensi }})
+                        {{ $lap->kode_laporan }} — {{ $lap->wilayah?->nama ?? $lap->kode_wilayah }} ({{ $lap->labelUrgensi() }})
                     </option>
                 @endforeach
             </select>
@@ -104,7 +104,7 @@
                     <p>
                         Gudang disarankan:
                         <strong>{{ $rekomendasiAwal['gudang_rekomendasi']['nama_gudang'] }}</strong>
-                        <span class="badge badge-info">{{ $rekomendasiAwal['gudang_rekomendasi']['status_cakupan'] }}</span>
+                        <span class="badge badge-info">{{ \App\Services\LayananRekomendasiGudang::LABEL_CAKUPAN[$rekomendasiAwal['gudang_rekomendasi']['status_cakupan']] }}</span>
                     </p>
                 @endif
             </div>
@@ -336,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (data.gudang_rekomendasi) {
                 const p = document.createElement('p');
-                p.textContent = `Gudang disarankan: ${data.gudang_rekomendasi.nama_gudang} (${data.gudang_rekomendasi.status_cakupan})`;
+                p.textContent = `Gudang disarankan: ${data.gudang_rekomendasi.nama_gudang} (${data.gudang_rekomendasi.label_cakupan})`;
                 ringkasanRekomendasi.appendChild(p);
 
                 if (selectGudang) {
