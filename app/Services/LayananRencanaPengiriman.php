@@ -481,7 +481,7 @@ class LayananRencanaPengiriman
     }
 
     /**
-     * PSKE-127 · Jumlah tiap komoditas tidak boleh melebihi kebutuhan laporan yang belum direncanakan.
+     * Jumlah tiap komoditas tidak boleh melebihi kebutuhan laporan yang belum direncanakan.
      * Laporan lama tanpa rincian item dilewati karena tidak ada angka pembandingnya.
      *
      * @param  list<array{komoditas_id: int, jumlah_dikirim: string}>  $detail
@@ -511,7 +511,7 @@ class LayananRencanaPengiriman
         }
     }
 
-    private function sudahDirencanakanPenuh(Laporan $laporan): bool
+    public function sudahDirencanakanPenuh(Laporan $laporan): bool
     {
         $kebutuhan = $this->layananKebutuhan->ringkas($laporan);
 
