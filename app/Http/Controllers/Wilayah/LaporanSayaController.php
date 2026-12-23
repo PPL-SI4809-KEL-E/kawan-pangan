@@ -7,9 +7,9 @@ use App\Http\Requests\Wilayah\UbahLaporanRequest;
 use App\Models\Komoditas;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
+use App\Models\Notifikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -81,10 +81,14 @@ class LaporanSayaController extends Controller
             'lampiran' => fn ($q) => $q->orderBy('id'),
         ]);
 
-        return view('panel.laporan.show', [
-            'laporan' => $laporan,
-            'riwayat' => $this->riwayatStatus($laporan),
-        ]);
+        // PBI-20 · Membuka laporan berarti notifikasi tentang laporan ini sudah dibaca.
+        Notifikasi::query()
+            ->where('penerima_id', auth()->id())
+            ->where('tautan', route('panel.wilayah.laporan.show', $laporan, false))
+            ->where('dibaca', false)
+            ->update(['dibaca' => true]);
+
+        return view('panel.laporan.show', ['laporan' => $laporan]);
     }
 
     /**
@@ -253,50 +257,5 @@ class LaporanSayaController extends Controller
         $teks = number_format((float) $nilai, 3, '.', '');
 
         return rtrim(rtrim($teks, '0'), '.');
-    }
-
-    /**
-     * Susun riwayat status dari kolom waktu laporan, urut dari yang paling awal.
-     *
-     * @return list<array{status: string, label: string, waktu: Carbon|null, oleh: string|null}>
-     */
-    private function riwayatStatus(Laporan $laporan): array
-    {
-        $riwayat = [[
-            'status' => Laporan::STATUS_DRAF,
-            'label' => 'Dibuat sebagai draf',
-            'waktu' => $laporan->dibuat_pada ?? $laporan->created_at,
-            'oleh' => $laporan->pelapor?->name,
-        ]];
-
-        if ($laporan->diajukan_pada) {
-            $riwayat[] = [
-                'status' => Laporan::STATUS_DIAJUKAN,
-                'label' => 'Diajukan ke Badan Resmi',
-                'waktu' => $laporan->diajukan_pada,
-                'oleh' => $laporan->pelapor?->name,
-            ];
-        }
-
-        if ($laporan->diverifikasi_pada) {
-            $ditolak = $laporan->status === Laporan::STATUS_DITOLAK;
-            $riwayat[] = [
-                'status' => $ditolak ? Laporan::STATUS_DITOLAK : Laporan::STATUS_DIVERIFIKASI,
-                'label' => $ditolak ? 'Ditolak' : 'Diverifikasi',
-                'waktu' => $laporan->diverifikasi_pada,
-                'oleh' => $laporan->verifikator?->name,
-            ];
-        }
-
-        if ($laporan->status === Laporan::STATUS_SELESAI) {
-            $riwayat[] = [
-                'status' => Laporan::STATUS_SELESAI,
-                'label' => 'Selesai',
-                'waktu' => $laporan->updated_at,
-                'oleh' => null,
-            ];
-        }
-
-        return $riwayat;
     }
 }

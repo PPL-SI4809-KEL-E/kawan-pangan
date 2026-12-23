@@ -27,6 +27,24 @@
         @include('panel.partials.prioritas', ['prioritas' => $prioritas, 'peran' => 'wilayah'])
     @endisset
 
+    @if (isset($notifikasi) && $notifikasi->isNotEmpty())
+        <section aria-labelledby="judul-notifikasi">
+            <div class="section-head">
+                <h2 id="judul-notifikasi">Notifikasi laporan</h2>
+                <p>Hasil pemeriksaan laporan Anda oleh Badan Resmi.</p>
+            </div>
+            <ul class="card stack">
+                @foreach ($notifikasi as $n)
+                    <li class="cluster">
+                        @unless ($n->dibaca)<span class="badge badge-info">Baru</span>@endunless
+                        <a href="{{ url($n->tautan) }}">{{ $n->pesan }}</a>
+                        <span class="text-muted text-xs">{{ $n->dibuat_pada?->translatedFormat('d M Y H:i') }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     <section>
         <div class="section-head">
             <h2>Fitur wilayah</h2>
