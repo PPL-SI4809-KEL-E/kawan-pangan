@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Komoditas;
@@ -54,6 +55,49 @@ class LayananRencanaPengiriman
         }
 
         return $this->layananStok->hitungStokTersedia($stok, $kecualikanPengirimanId);
+    }
+
+    /**
+     * Susun peta stok tersedia per gudang dan komoditas: [gudang_id => [komoditas_id => stok_tersedia]]
+     * untuk ditampilkan sebagai informasi ketersediaan stok pada antarmuka rencana pengiriman.
+     *
+     * @param  iterable<Gudang|int>  $daftarGudang
+     * @return array<int, array<int, string>>
+     */
+    public function ambilPetaStokTersediaPerGudang(iterable $daftarGudang): array
+    {
+        $gudangIds = [];
+        foreach ($daftarGudang as $gudang) {
+            $id = $gudang instanceof Gudang ? (int) $gudang->id : (int) $gudang;
+            if ($id > 0) {
+                $gudangIds[$id] = $id;
+            }
+        }
+
+        if ($gudangIds === []) {
+            return [];
+        }
+
+        $daftarStok = Stok::query()
+            ->whereIn('gudang_id', array_values($gudangIds))
+            ->withSum([
+                'cadangan as cadangan_aktif' => fn (Builder $query) => $query->where('status', Cadangan::STATUS_AKTIF),
+            ], 'jumlah')
+            ->get();
+
+        $peta = [];
+        foreach ($gudangIds as $id) {
+            $peta[$id] = [];
+        }
+
+        foreach ($daftarStok as $stok) {
+            $peta[(int) $stok->gudang_id][(int) $stok->komoditas_id] = $this->layananStok->hitungStokTersedia(
+                $stok,
+                gunakanAgregat: true,
+            );
+        }
+
+        return $peta;
     }
 
     /**
