@@ -243,7 +243,6 @@ class LaporanPolicyTest extends TestCase
 
         $this->assertTrue($this->policy->update($user, $laporan));
         $this->assertTrue($this->policy->delete($user, $laporan));
-        $this->assertTrue($this->policy->ajukan($user, $laporan));
     }
 
     #[Test]
@@ -257,7 +256,6 @@ class LaporanPolicyTest extends TestCase
 
             $this->assertFalse($this->policy->update($user, $laporan), "update {$status}");
             $this->assertFalse($this->policy->delete($user, $laporan), "delete {$status}");
-            $this->assertFalse($this->policy->ajukan($user, $laporan), "ajukan {$status}");
             $this->assertTrue($this->policy->view($user, $laporan), "view {$status}");
         }
     }

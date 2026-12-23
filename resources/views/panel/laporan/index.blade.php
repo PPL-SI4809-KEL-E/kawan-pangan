@@ -57,11 +57,6 @@
                     @else
                         <p class="state-title">Belum ada laporan kebutuhan di wilayah Anda.</p>
                         <p class="state-text">Laporan kebutuhan pangan yang dibuat untuk wilayah Anda akan tampil di sini.</p>
-                        @can('create', \App\Models\Laporan::class)
-                            <div class="state-actions">
-                                <a class="btn btn-primary btn-sm" href="{{ route('panel.wilayah.laporan.create') }}">Buat laporan pertama</a>
-                            </div>
-                        @endcan
                     @endif
                 </div>
             </div>
