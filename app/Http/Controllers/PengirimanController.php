@@ -30,6 +30,7 @@ class PengirimanController extends Controller
             Pengiriman::STATUS_TIBA,
             Pengiriman::STATUS_SELESAI,
             Pengiriman::STATUS_DIRENCANAKAN,
+            Pengiriman::STATUS_DIBATALKAN,
         ];
         if (! in_array($statusFilter, $statusValid, true)) {
             $statusFilter = 'SEMUA';
@@ -38,9 +39,12 @@ class PengirimanController extends Controller
         $baseQuery = Pengiriman::untukPengguna($user);
         $ringkasan = [
             'semua' => (clone $baseQuery)->count(),
+            'direncanakan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIRENCANAKAN)->count(),
             'siap_berangkat' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DISETUJUI)->count(),
             'dalam_perjalanan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIKIRIM)->count(),
             'tiba' => (clone $baseQuery)->where('status', Pengiriman::STATUS_TIBA)->count(),
+            'selesai' => (clone $baseQuery)->where('status', Pengiriman::STATUS_SELESAI)->count(),
+            'dibatalkan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIBATALKAN)->count(),
         ];
 
         $daftarPengiriman = (clone $baseQuery)
@@ -55,7 +59,7 @@ class PengirimanController extends Controller
             'daftarPengiriman' => $daftarPengiriman,
             'statusFilter' => $statusFilter,
             'ringkasan' => $ringkasan,
-            // PBI-21 · Tombol buat rencana hanya untuk yang boleh membuat (pengelola instansi).
+            'prefixRute' => $user->prefixRutePengiriman(),
             'bolehBuatRencana' => $user->can('create', Pengiriman::class),
         ]);
     }
@@ -65,6 +69,7 @@ class PengirimanController extends Controller
         Gate::authorize('view', $pengiriman);
 
         $pengiriman->load([
+            'laporan',
             'gudangAsal.wilayah',
             'wilayahTujuan',
             'petugas',
@@ -78,9 +83,11 @@ class PengirimanController extends Controller
 
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
-            'bolehBerangkatkan' => $user->can('update', $pengiriman)
+            'prefixRute' => $user->prefixRutePengiriman(),
+            // Keberangkatan dan checkpoint dikerjakan dari panel instansi, bukan panel Superadmin.
+            'bolehBerangkatkan' => $user->isBadanResmi() && $user->can('update', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DISETUJUI,
-            'bolehUpdateCheckpoint' => $user->can('updateCheckpoint', $pengiriman)
+            'bolehUpdateCheckpoint' => $user->isBadanResmi() && $user->can('updateCheckpoint', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIKIRIM,
         ]);
     }

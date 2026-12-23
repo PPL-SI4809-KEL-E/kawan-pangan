@@ -21,6 +21,13 @@ class Laporan extends Model
     public const STATUS_SELESAI = 'SELESAI';
 
     /**
+     * PBI-21 · Status laporan yang boleh dibuatkan rencana pengiriman.
+     *
+     * @var list<string>
+     */
+    public const STATUS_SIAP_DIKIRIM = [self::STATUS_DIVERIFIKASI];
+
+    /**
      * PBI-20 · Status yang masih boleh ditutup oleh Badan Resmi.
      *
      * @var list<string>

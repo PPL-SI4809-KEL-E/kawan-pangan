@@ -27,16 +27,15 @@
 @section('content')
 <div class="page-header">
     <div>
-        <a class="btn btn-ghost btn-sm btn-back" href="{{ route('panel.instansi') }}">
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Dashboard instansi
+        <a class="btn btn-ghost btn-sm btn-back" href="{{ auth()->user()->isSuperadmin() ? route('admin.dashboard') : route('panel.instansi') }}">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Dashboard
         </a>
-        <h1>Pengiriman bantuan</h1>
-        <p>Berangkatkan pengiriman yang sudah disetujui dan perbarui checkpoint perjalanan dari lapangan.</p>
+        <h1>Daftar pengiriman</h1>
+        <p>Buat rencana, setujui, berangkatkan, lalu perbarui checkpoint perjalanan dari lapangan.</p>
     </div>
-    @if ($bolehBuatRencana ?? false)
-        {{-- PBI-21 / PSKE-110 · Rencana pengiriman dari laporan terverifikasi --}}
+    @if ($bolehBuatRencana)
         <div class="page-actions">
-            <a class="btn btn-primary" href="{{ route('panel.instansi.pengiriman.create') }}">
+            <a class="btn btn-primary" href="{{ route($prefixRute.'.create') }}">
                 <svg class="icon icon-sm" aria-hidden="true"><use href="#i-truck"/></svg>Buat rencana pengiriman
             </a>
         </div>
@@ -47,14 +46,17 @@
     @php
         $tabs = [
             'SEMUA' => ['label' => 'Semua', 'jumlah' => $ringkasan['semua']],
+            'DIRENCANAKAN' => ['label' => 'Direncanakan', 'jumlah' => $ringkasan['direncanakan']],
             'DISETUJUI' => ['label' => 'Siap berangkat', 'jumlah' => $ringkasan['siap_berangkat']],
             'DIKIRIM' => ['label' => 'Dalam perjalanan', 'jumlah' => $ringkasan['dalam_perjalanan']],
             'TIBA' => ['label' => 'Tiba di tujuan', 'jumlah' => $ringkasan['tiba']],
+            'SELESAI' => ['label' => 'Selesai', 'jumlah' => $ringkasan['selesai']],
+            'DIBATALKAN' => ['label' => 'Dibatalkan', 'jumlah' => $ringkasan['dibatalkan']],
         ];
     @endphp
     @foreach ($tabs as $kode => $tab)
         <a
-            href="{{ route('panel.instansi.pengiriman.index', $kode === 'SEMUA' ? [] : ['status' => $kode]) }}"
+            href="{{ route($prefixRute.'.index', $kode === 'SEMUA' ? [] : ['status' => $kode]) }}"
             class="btn btn-sm {{ $statusFilter === $kode ? 'btn-primary' : 'btn-secondary' }}"
             @if ($statusFilter === $kode) aria-current="page" @endif
         >
@@ -70,10 +72,10 @@
             <span class="state-icon" aria-hidden="true"><svg class="icon"><use href="#i-truck"/></svg></span>
             <div class="state-content">
                 <p class="state-title">Belum ada pengiriman pada filter ini</p>
-                <p class="state-text">Pengiriman yang sudah disetujui untuk instansi atau tugas Anda akan tampil di sini.</p>
+                <p class="state-text">Pengiriman untuk instansi atau tugas Anda akan tampil di sini.</p>
                 @if ($statusFilter !== 'SEMUA')
                     <div class="state-actions">
-                        <a class="btn btn-secondary btn-sm" href="{{ route('panel.instansi.pengiriman.index') }}">Lihat semua status</a>
+                        <a class="btn btn-secondary btn-sm" href="{{ route($prefixRute.'.index') }}">Lihat semua status</a>
                     </div>
                 @endif
             </div>
@@ -83,7 +85,7 @@
     <div class="kirim-grid">
         @foreach ($daftarPengiriman as $item)
             @php($info = $item->infoStatus())
-            <a class="kirim-card" href="{{ route('panel.instansi.pengiriman.show', $item) }}">
+            <a class="kirim-card" href="{{ route($prefixRute.'.show', $item) }}">
                 <div class="kirim-card-top">
                     <div>
                         <span class="kirim-resi">{{ $item->no_resi }}</span>

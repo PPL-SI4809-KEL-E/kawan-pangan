@@ -14,6 +14,9 @@
     </div>
     <div class="page-actions">
         <span class="badge {{ $laporan->badgeStatus() }}">{{ $laporan->labelStatus() }}</span>
+        @if ($bolehBuatRencanaPengiriman ?? false)
+            <a class="btn btn-primary" href="{{ route('panel.instansi.pengiriman.create', ['laporan' => $laporan->id]) }}">Buat rencana pengiriman</a>
+        @endif
     </div>
 </div>
 

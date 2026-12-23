@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\CakupanGudang;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
+use App\Models\Pengiriman;
+use App\Services\LayananRencanaPengiriman;
 use App\Services\LayananVerifikasiLaporan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -78,7 +80,14 @@ class VerifikasiLaporanController extends Controller
             'lampiran' => fn ($q) => $q->orderBy('id'),
         ]);
 
-        return view('panel.verifikasi-laporan.show', ['laporan' => $laporan]);
+        $bolehBuatRencana = in_array($laporan->status, Laporan::STATUS_SIAP_DIKIRIM, true)
+            && ! app(LayananRencanaPengiriman::class)->sudahDirencanakanPenuh($laporan)
+            && (bool) request()->user()?->can('create', Pengiriman::class);
+
+        return view('panel.verifikasi-laporan.show', [
+            'laporan' => $laporan,
+            'bolehBuatRencanaPengiriman' => $bolehBuatRencana,
+        ]);
     }
 
     public function unduhLampiran(Laporan $laporan, LampiranLaporan $lampiran): StreamedResponse
