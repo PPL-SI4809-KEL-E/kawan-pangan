@@ -218,7 +218,7 @@ input[type="file"]::file-selector-button {
 .badge-netral { color: var(--color-netral); background: var(--color-netral-bg); }
 
 /* Tabel: bungkus dengan .table-wrap supaya bisa digeser di layar kecil */
-.table-wrap {
+.table-wrap { position: relative;
   overflow-x: auto;
   background: var(--color-surface);
   border: 1px solid var(--color-border);

@@ -45,7 +45,11 @@
                 ? ['badge-info', $diKepalaWilayah ? 'Berjalan' : 'Perlu diperiksa']
                 : ['badge-aman', $diKepalaWilayah ? 'Tidak ada' : 'Tidak ada antrean'],
             'diperbarui' => $laporan['diperbarui'],
-            'tautan' => $diKepalaWilayah ? [route('panel.wilayah.laporan.index'), 'Buka laporan saya'] : null,
+            'tautan' => match ($peran) {
+                'wilayah' => [route('panel.wilayah.laporan.index'), 'Buka laporan saya'],
+                'instansi' => [route('panel.instansi.laporan.index', ['cakupan' => 'semua']), 'Periksa laporan'],
+                default => null,
+            },
         ],
         [
             'kunci' => 'pengiriman',

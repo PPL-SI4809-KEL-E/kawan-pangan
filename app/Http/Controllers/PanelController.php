@@ -8,6 +8,7 @@ use App\Models\AmbangStatus;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Notifikasi;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananRingkasanPanel;
@@ -53,6 +54,12 @@ class PanelController extends Controller
     public function wilayah(LayananRingkasanPanel $ringkasanPanel): View
     {
         return view('panel.wilayah', [
+            'notifikasi' => Notifikasi::query()
+                ->where('penerima_id', auth()->id())
+                ->latest('dibuat_pada')
+                ->latest('id')
+                ->limit(5)
+                ->get(),
             'prioritas' => $ringkasanPanel->untuk(auth()->user()),
         ]);
     }

@@ -22,6 +22,7 @@ use App\Http\Controllers\PetaChoroplethController;
 use App\Http\Controllers\Publik\ArtikelPublikController;
 use App\Http\Controllers\Publik\KontakPublikController;
 use App\Http\Controllers\RencanaPengirimanController;
+use App\Http\Controllers\VerifikasiLaporanController;
 use App\Http\Controllers\Wilayah\BuatLaporanController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
@@ -123,6 +124,18 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
         Route::get('/buat', [RencanaPengirimanController::class, 'create'])->name('create');
         Route::post('/', [RencanaPengirimanController::class, 'store'])->name('store');
         Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
+    });
+
+    // PBI-20 / PSKE-109 · Layar M-13 laporan masuk: verifikasi, tolak, dan tutup
+    Route::prefix('laporan')->name('panel.instansi.laporan.')->group(function () {
+        Route::get('/', [VerifikasiLaporanController::class, 'index'])->name('index');
+        Route::get('/{laporan}', [VerifikasiLaporanController::class, 'show'])->whereNumber('laporan')->name('show');
+        Route::get('/{laporan}/lampiran/{lampiran}', [VerifikasiLaporanController::class, 'unduhLampiran'])
+            ->whereNumber(['laporan', 'lampiran'])
+            ->name('lampiran');
+        Route::post('/{laporan}/verifikasi', [VerifikasiLaporanController::class, 'verifikasi'])->whereNumber('laporan')->name('verifikasi');
+        Route::post('/{laporan}/tolak', [VerifikasiLaporanController::class, 'tolak'])->whereNumber('laporan')->name('tolak');
+        Route::post('/{laporan}/tutup', [VerifikasiLaporanController::class, 'tutup'])->whereNumber('laporan')->name('tutup');
     });
 
     // PBI-24 / PSKE-113 · Berangkatkan pengiriman dan update checkpoint oleh petugas/pengelola

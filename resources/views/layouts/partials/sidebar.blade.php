@@ -33,6 +33,7 @@
         $grupMenu = [
             'Utama' => [
                 ['label' => 'Dashboard', 'ikon' => 'i-home', 'url' => route('panel.instansi'), 'aktif' => request()->routeIs('panel.instansi')],
+                ['label' => 'Laporan masuk', 'ikon' => 'i-file', 'url' => route('panel.instansi.laporan.index'), 'aktif' => request()->routeIs('panel.instansi.laporan.*')],
                 ['label' => 'Cakupan gudang', 'ikon' => 'i-warehouse', 'url' => route('panel.instansi').'#gudang', 'aktif' => request()->routeIs('panel.instansi.gudang.*')],
                 ['label' => 'Daftar stok', 'ikon' => 'i-chart', 'url' => route('panel.instansi.stok.index'), 'aktif' => request()->routeIs('panel.instansi.stok.index')],
                 ['label' => 'Pengiriman', 'ikon' => 'i-truck', 'url' => route('panel.instansi.pengiriman.index'), 'aktif' => request()->routeIs('panel.instansi.pengiriman.*')],
