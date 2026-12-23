@@ -27,7 +27,10 @@ class LayananRencanaPengiriman
 
     private const MAKS_PERCOBAAN_RESI = 5;
 
-    public function __construct(protected readonly LayananStok $layananStok = new LayananStok) {}
+    public function __construct(
+        protected readonly LayananStok $layananStok = new LayananStok,
+        private readonly LayananKebutuhanLaporan $layananKebutuhan = new LayananKebutuhanLaporan,
+    ) {}
 
     /**
      * Ambil jumlah stok tersedia (saldo fisik layak dikurangi cadangan aktif)
@@ -135,6 +138,12 @@ class LayananRencanaPengiriman
             $jadwal,
             $detailTervalidasi
         ): Pengiriman {
+            // Laporan dikunci supaya dua rencana yang dibuat bersamaan tidak melebihi kebutuhan.
+            $modelLaporan = $this->validasiLaporanTerverifikasi(
+                Laporan::whereKey($modelLaporan->id)->lockForUpdate()->firstOrFail(),
+            );
+            $this->validasiSisaKebutuhan($modelLaporan, $detailTervalidasi);
+
             Stok::query()
                 ->where('gudang_id', $modelGudang->id)
                 ->whereIn('komoditas_id', array_column($detailTervalidasi, 'komoditas_id'))
@@ -183,10 +192,12 @@ class LayananRencanaPengiriman
     {
         return Laporan::query()
             ->with('wilayah')
-            ->where('status', Laporan::STATUS_DIVERIFIKASI)
+            ->whereIn('status', Laporan::STATUS_SIAP_DIKIRIM)
             ->orderByDesc('diverifikasi_pada')
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->reject(fn (Laporan $laporan): bool => $this->sudahDirencanakanPenuh($laporan))
+            ->values();
     }
 
     /**
@@ -257,7 +268,7 @@ class LayananRencanaPengiriman
             ]);
         }
 
-        if ($modelLaporan->status !== Laporan::STATUS_DIVERIFIKASI) {
+        if (! in_array($modelLaporan->status, Laporan::STATUS_SIAP_DIKIRIM, true)) {
             throw ValidationException::withMessages([
                 'laporan_id' => ['Rencana pengiriman hanya dapat dibuat dari laporan yang berstatus DIVERIFIKASI.'],
             ]);
@@ -423,6 +434,50 @@ class LayananRencanaPengiriman
         }
 
         return $hasil;
+    }
+
+    /**
+     * PSKE-127 · Jumlah tiap komoditas tidak boleh melebihi kebutuhan laporan yang belum direncanakan.
+     * Laporan lama tanpa rincian item dilewati karena tidak ada angka pembandingnya.
+     *
+     * @param  list<array{komoditas_id: int, jumlah_dikirim: string}>  $detail
+     */
+    private function validasiSisaKebutuhan(Laporan $laporan, array $detail): void
+    {
+        $kebutuhan = $this->layananKebutuhan->ringkas($laporan);
+        if ($kebutuhan->isEmpty()) {
+            return;
+        }
+
+        foreach ($detail as $item) {
+            $nama = Komoditas::whereKey($item['komoditas_id'])->value('nama');
+            $sisa = $kebutuhan[$item['komoditas_id']]['belum_direncanakan'] ?? null;
+
+            if ($sisa === null) {
+                throw ValidationException::withMessages([
+                    'detail' => ["{$nama} tidak ada di laporan {$laporan->kode_laporan}."],
+                ]);
+            }
+
+            if (bccomp($item['jumlah_dikirim'], $sisa, 3) > 0) {
+                throw ValidationException::withMessages([
+                    'detail' => ["Jumlah {$nama} melebihi kebutuhan yang belum direncanakan ({$this->angka($sisa)})."],
+                ]);
+            }
+        }
+    }
+
+    private function sudahDirencanakanPenuh(Laporan $laporan): bool
+    {
+        $kebutuhan = $this->layananKebutuhan->ringkas($laporan);
+
+        return $kebutuhan->isNotEmpty()
+            && $kebutuhan->every(fn (array $item): bool => bccomp($item['belum_direncanakan'], '0', 3) === 0);
+    }
+
+    private function angka(string $nilai): string
+    {
+        return rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',');
     }
 
     /**
