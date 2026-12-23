@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Laporan extends Model
 {
@@ -18,6 +19,13 @@ class Laporan extends Model
     public const STATUS_DITOLAK = 'DITOLAK';
 
     public const STATUS_SELESAI = 'SELESAI';
+
+    /**
+     * PBI-20 · Status yang masih boleh ditutup oleh Badan Resmi.
+     *
+     * @var list<string>
+     */
+    public const STATUS_BISA_DITUTUP = [self::STATUS_DIVERIFIKASI];
 
     /**
      * PBI-19 · Label dan kelas badge per status (Layar M-08 dan M-09).
@@ -111,6 +119,22 @@ class Laporan extends Model
         return $this->hasMany(LampiranLaporan::class, 'laporan_id');
     }
 
+    public function pengiriman(): HasMany
+    {
+        return $this->hasMany(Pengiriman::class, 'laporan_id');
+    }
+
+    /**
+     * Pengiriman laporan ini yang belum selesai dan belum dibatalkan.
+     */
+    public function pengirimanBerjalan(): HasMany
+    {
+        return $this->pengiriman()->whereNotIn('status', [
+            Pengiriman::STATUS_SELESAI,
+            Pengiriman::STATUS_DIBATALKAN,
+        ]);
+    }
+
     /**
      * PSKE-120 · Laporan hanya boleh diubah atau dihapus selama masih DRAF.
      * Status kosong dianggap DRAF karena itu nilai default kolomnya.
@@ -140,6 +164,51 @@ class Laporan extends Model
     {
         return self::PILIHAN_URGENSI[$this->urgensi]
             ?? ucfirst(strtolower(str_replace('_', ' ', (string) $this->urgensi)));
+    }
+
+    /**
+     * Susun riwayat status dari kolom waktu laporan, urut dari yang paling awal.
+     *
+     * @return list<array{status: string, label: string, waktu: Carbon|null, oleh: string|null}>
+     */
+    public function riwayatStatus(): array
+    {
+        $riwayat = [[
+            'status' => Laporan::STATUS_DRAF,
+            'label' => 'Dibuat sebagai draf',
+            'waktu' => $this->dibuat_pada ?? $this->created_at,
+            'oleh' => $this->pelapor?->name,
+        ]];
+
+        if ($this->diajukan_pada) {
+            $riwayat[] = [
+                'status' => Laporan::STATUS_DIAJUKAN,
+                'label' => 'Diajukan ke Badan Resmi',
+                'waktu' => $this->diajukan_pada,
+                'oleh' => $this->pelapor?->name,
+            ];
+        }
+
+        if ($this->diverifikasi_pada) {
+            $ditolak = $this->status === Laporan::STATUS_DITOLAK;
+            $riwayat[] = [
+                'status' => $ditolak ? Laporan::STATUS_DITOLAK : Laporan::STATUS_DIVERIFIKASI,
+                'label' => $ditolak ? 'Ditolak' : 'Diverifikasi',
+                'waktu' => $this->diverifikasi_pada,
+                'oleh' => $this->verifikator?->name,
+            ];
+        }
+
+        if ($this->status === Laporan::STATUS_SELESAI) {
+            $riwayat[] = [
+                'status' => Laporan::STATUS_SELESAI,
+                'label' => filled($this->alasan_penutupan) ? 'Ditutup oleh Badan Resmi' : 'Selesai',
+                'waktu' => $this->updated_at,
+                'oleh' => null,
+            ];
+        }
+
+        return $riwayat;
     }
 
     /**
