@@ -80,6 +80,21 @@ class PengirimanPolicy
     }
 
     /**
+     * Hanya Pengelola instansi milik gudang asal pengiriman (atau Superadmin lewat before())
+     * yang boleh menyetujui pengiriman.
+     *
+     * @param  Model  $pengiriman  Model pengiriman.
+     */
+    public function approve(User $user, Model $pengiriman): bool
+    {
+        if (! $user->isPengelolaInstansi()) {
+            return false;
+        }
+
+        return $this->instansiCocok($user, $pengiriman);
+    }
+
+    /**
      * Izin memperbarui pengiriman dibedakan berdasarkan penugasan:
      * - Pengelola instansi boleh memperbarui pengiriman milik instansinya.
      * - Petugas hanya boleh memperbarui pengiriman yang ditugaskan kepadanya,
