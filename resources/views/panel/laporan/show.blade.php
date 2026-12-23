@@ -30,6 +30,10 @@
         <span class="badge {{ $laporan->badgeStatus() }}">{{ $laporan->labelStatus() }}</span>
         @can('update', $laporan)
             <a class="btn btn-secondary" href="{{ route('panel.wilayah.laporan.edit', $laporan) }}">Ubah laporan</a>
+            <form method="post" action="{{ route('panel.wilayah.laporan.ajukan', $laporan) }}">
+                @csrf
+                <button class="btn btn-primary" type="submit">Ajukan laporan</button>
+            </form>
         @endcan
     </div>
 </div>

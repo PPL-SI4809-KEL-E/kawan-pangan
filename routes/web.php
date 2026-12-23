@@ -22,6 +22,7 @@ use App\Http\Controllers\PetaChoroplethController;
 use App\Http\Controllers\Publik\ArtikelPublikController;
 use App\Http\Controllers\Publik\KontakPublikController;
 use App\Http\Controllers\RencanaPengirimanController;
+use App\Http\Controllers\Wilayah\BuatLaporanController;
 use App\Http\Controllers\Wilayah\LaporanSayaController;
 use App\Http\Middleware\SuperadminAktif;
 use Illuminate\Support\Facades\Route;
@@ -87,6 +88,11 @@ Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah')->nam
 Route::middleware(['auth', 'role:KEPALA_WILAYAH'])->prefix('panel/wilayah/laporan')->name('panel.wilayah.laporan.')->group(function () {
     // PSKE-119 · Layar M-08 daftar dan pantau status laporan
     Route::get('/', [LaporanSayaController::class, 'index'])->name('index');
+
+    // PBI-18 / PSKE-94 · Buat draf dan ajukan laporan kebutuhan
+    Route::get('/buat', [BuatLaporanController::class, 'create'])->name('create');
+    Route::post('/', [BuatLaporanController::class, 'store'])->name('store');
+    Route::post('/{laporan}/ajukan', [BuatLaporanController::class, 'ajukan'])->whereNumber('laporan')->name('ajukan');
 
     // PSKE-121 · Layar M-09 detail laporan dan unduh lampiran privat
     Route::get('/{laporan}', [LaporanSayaController::class, 'show'])->whereNumber('laporan')->name('show');
