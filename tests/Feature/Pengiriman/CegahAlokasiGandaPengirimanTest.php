@@ -9,11 +9,13 @@ use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananPersetujuanPengiriman;
+use App\Services\LayananRencanaPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -242,5 +244,68 @@ class CegahAlokasiGandaPengirimanTest extends TestCase
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman2->id)->count());
         $this->assertSame('800.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
         $this->assertSame('20.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
+    }
+
+    public function test_persetujuan_pengiriman_langsung_membatasi_pembuatan_rencana_pengiriman_baru(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '500.000');
+
+        $pengirimanDisetujui = $this->buatRencana('KRM-ANTI-301', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '350.000'],
+        ]);
+        $this->layananPersetujuan->setujuiPengiriman($pengirimanDisetujui, $env['pengelola']);
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah,
+            'status' => StatusAkun::Aktif,
+            'kode_wilayah' => '32.04.12',
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-ANTI-301',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => '32.04.12',
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Laporan kebutuhan lanjutan.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $layananRencana = new LayananRencanaPengiriman($this->layananStok);
+
+        try {
+            $layananRencana->buatRencanaPengiriman(
+                laporan: $laporan,
+                gudangAsal: $env['gudang'],
+                pembuat: $env['pengelola'],
+                petugas: $env['petugas'],
+                jadwalBerangkat: '2026-12-26 08:00:00',
+                daftarDetail: [
+                    ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '200.000'],
+                ],
+            );
+            $this->fail('Pembuatan rencana pengiriman 200.000 seharusnya ditolak karena sisa stok tersedia 150.000.');
+        } catch (ValidationException $e) {
+            $pesan = implode(' ', $e->errors()['detail.0.jumlah_dikirim'] ?? []);
+            $this->assertStringContainsString('150.000', $pesan);
+            $this->assertStringContainsString('350.000', $pesan);
+            $this->assertStringContainsString('dicadangkan', $pesan);
+        }
+
+        // Jumlah tepat sesuai sisa stok tersedia (150.000) harus diterima.
+        $rencanaBaru = $layananRencana->buatRencanaPengiriman(
+            laporan: $laporan,
+            gudangAsal: $env['gudang'],
+            pembuat: $env['pengelola'],
+            petugas: $env['petugas'],
+            jadwalBerangkat: '2026-12-26 08:00:00',
+            daftarDetail: [
+                ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '150.000'],
+            ],
+        );
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $rencanaBaru->status);
     }
 }
