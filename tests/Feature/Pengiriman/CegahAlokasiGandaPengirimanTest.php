@@ -5,6 +5,7 @@ namespace Tests\Feature\Pengiriman;
 use App\Enums\Role;
 use App\Enums\StatusAkun;
 use App\Models\Cadangan;
+use App\Models\CakupanGudang;
 use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
@@ -15,6 +16,7 @@ use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananPersetujuanPengiriman;
+use App\Services\LayananRekomendasiGudang;
 use App\Services\LayananRencanaPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -307,5 +309,63 @@ class CegahAlokasiGandaPengirimanTest extends TestCase
         );
 
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $rencanaBaru->status);
+    }
+
+    public function test_cadangan_aktif_dari_persetujuan_menggeser_rekomendasi_gudang_ke_gudang_pendukung(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '500.000');
+
+        $gudangPendukung = Gudang::create([
+            'kode_gudang' => 'GDG-ANTI-02',
+            'nama' => 'Gudang Pendukung Dayeuhkolot',
+            'instansi_id' => $env['instansi']->id,
+            'kode_wilayah' => '32.04.12',
+            'alamat' => 'Jl. Bojongsoang No. 12',
+            'latitude' => -6.97,
+            'longitude' => 107.64,
+            'aktif' => true,
+        ]);
+
+        Stok::create([
+            'gudang_id' => $gudangPendukung->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_fisik_layak' => '400.000',
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        CakupanGudang::create([
+            'gudang_id' => $env['gudang']->id,
+            'kode_kecamatan' => '32.04.12',
+            'is_utama' => true,
+        ]);
+        CakupanGudang::create([
+            'gudang_id' => $gudangPendukung->id,
+            'kode_kecamatan' => '32.04.12',
+            'is_utama' => false,
+        ]);
+
+        $layananRekomendasi = new LayananRekomendasiGudang($this->layananStok);
+        $kebutuhan = [$env['beras']->id => '300.000'];
+
+        $sebelum = $layananRekomendasi->rekomendasikanGudang('32.04.12', $kebutuhan, $env['instansi']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA, $sebelum['status_rekomendasi']);
+        $this->assertSame($env['gudang']->id, $sebelum['gudang_rekomendasi']['gudang_id']);
+
+        // Setujui pengiriman 350 kg dari gudang utama sehingga stok tersedia tinggal 150 kg.
+        $pengiriman = $this->buatRencana('KRM-ANTI-401', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '350.000'],
+        ]);
+        $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+
+        $sesudah = $layananRekomendasi->rekomendasikanGudang('32.04.12', $kebutuhan, $env['instansi']);
+        $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_PENDUKUNG, $sesudah['status_rekomendasi']);
+        $this->assertSame($gudangPendukung->id, $sesudah['gudang_rekomendasi']['gudang_id']);
+        $this->assertTrue($sesudah['gudang_rekomendasi']['memenuhi_semua']);
+
+        $kandidatUtama = $sesudah['daftar_kandidat']->firstWhere('gudang_id', $env['gudang']->id);
+        $this->assertNotNull($kandidatUtama);
+        $this->assertFalse($kandidatUtama['memenuhi_semua']);
+        $this->assertSame(2, $kandidatUtama['peringkat']);
     }
 }
