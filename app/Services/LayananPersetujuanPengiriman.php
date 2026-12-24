@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\StatusAkun;
 use App\Models\Cadangan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
 
@@ -101,5 +102,84 @@ class LayananPersetujuanPengiriman
                 'cadangan' => ['Pengiriman ini sudah memiliki cadangan stok aktif.'],
             ]);
         }
+    }
+
+    /**
+     * Kunci baris stok pada gudang asal untuk setiap komoditas pengiriman secara deterministik
+     * dan pastikan stok tersedia mencukupi sebelum cadangan aktif dibuat.
+     *
+     * @return list<array{stok: Stok, jumlah: string}>
+     */
+    public function validasiDanKunciStokTersedia(Pengiriman $pengiriman): array
+    {
+        $pengiriman->loadMissing('detail.komoditas');
+
+        $komoditasIds = $pengiriman->detail
+            ->pluck('komoditas_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $stokTerkunci = Stok::query()
+            ->where('gudang_id', $pengiriman->gudang_asal_id)
+            ->whereIn('komoditas_id', $komoditasIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('komoditas_id');
+
+        $rencanaCadangan = [];
+        $pesanError = [];
+
+        foreach ($pengiriman->detail as $item) {
+            $komoditasId = (int) $item->komoditas_id;
+            $jumlahDiminta = number_format((float) $item->jumlah_dikirim, 3, '.', '');
+            /** @var Stok|null $stok */
+            $stok = $stokTerkunci->get($komoditasId);
+            $namaKomoditas = $item->komoditas?->nama ?? "Komoditas #{$komoditasId}";
+            $satuan = $item->komoditas && trim((string) $item->komoditas->satuan) !== ''
+                ? ' '.$item->komoditas->satuan
+                : '';
+
+            if ($stok === null) {
+                $pesanError[] = sprintf(
+                    'Stok %s tidak tersedia di gudang asal (dibutuhkan %s%s).',
+                    $namaKomoditas,
+                    $jumlahDiminta,
+                    $satuan,
+                );
+
+                continue;
+            }
+
+            $stokTersedia = $this->layananStok->hitungStokTersedia($stok);
+            if (bccomp($jumlahDiminta, $stokTersedia, 3) > 0) {
+                $pesanError[] = sprintf(
+                    'Stok tersedia %s (%s%s) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
+                    $namaKomoditas,
+                    $stokTersedia,
+                    $satuan,
+                    $jumlahDiminta,
+                    $satuan,
+                );
+
+                continue;
+            }
+
+            $rencanaCadangan[] = [
+                'stok' => $stok,
+                'jumlah' => $jumlahDiminta,
+            ];
+        }
+
+        if ($pesanError !== []) {
+            throw ValidationException::withMessages([
+                'stok' => $pesanError,
+            ]);
+        }
+
+        return $rencanaCadangan;
     }
 }
