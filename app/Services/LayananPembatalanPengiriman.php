@@ -48,4 +48,26 @@ class LayananPembatalanPengiriman
 
         return $modelPembatal;
     }
+
+    /**
+     * Normalisasi dan validasi alasan pembatalan pengiriman (wajib diisi, maksimal 255 karakter).
+     */
+    public function validasiAlasanBatal(?string $alasanBatal): string
+    {
+        $alasanBersih = trim((string) $alasanBatal);
+
+        if ($alasanBersih === '') {
+            throw ValidationException::withMessages([
+                'alasan_batal' => ['Alasan pembatalan pengiriman wajib diisi.'],
+            ]);
+        }
+
+        if (mb_strlen($alasanBersih) > self::PANJANG_MAKS_ALASAN) {
+            throw ValidationException::withMessages([
+                'alasan_batal' => [sprintf('Alasan pembatalan maksimal %d karakter.', self::PANJANG_MAKS_ALASAN)],
+            ]);
+        }
+
+        return $alasanBersih;
+    }
 }
