@@ -82,14 +82,32 @@ class LayananStok
         // Dalam laporan, saldo dan SUM cadangan berasal dari query yang sama.
         if ($gunakanAgregat && $stok instanceof Stok && $kecualikanPengirimanId === null && array_key_exists('cadangan_aktif', $stok->getAttributes())) {
             $cadanganAktif = $this->formatKuantitas($stok->cadangan_aktif ?? 0, 'cadangan');
-        } else {
-            $stok = Stok::findOrFail($stok instanceof Stok ? $stok->id : $stok);
-            $cadanganAktif = $this->totalCadanganAktif($stok->id, $kecualikanPengirimanId);
+            $fisik = $this->formatKuantitas($stok->jumlah_fisik_layak, 'jumlah_fisik_layak');
+            $tersedia = bcsub($fisik, $cadanganAktif, 3);
+
+            return bccomp($tersedia, '0.000', 3) < 0 ? '0.000' : $tersedia;
         }
-        $fisik = $this->formatKuantitas($stok->jumlah_fisik_layak, 'jumlah_fisik_layak');
+
+        return $this->ringkasKetersediaanStok($stok, $kecualikanPengirimanId)['tersedia'];
+    }
+
+    /**
+     * Ringkas saldo fisik layak, total cadangan aktif, dan stok tersedia pada satu baris stok.
+     *
+     * @return array{fisik: string, cadangan_aktif: string, tersedia: string}
+     */
+    public function ringkasKetersediaanStok(Stok|int $stok, ?int $kecualikanPengirimanId = null): array
+    {
+        $modelStok = Stok::findOrFail($stok instanceof Stok ? $stok->id : $stok);
+        $fisik = $this->formatKuantitas($modelStok->jumlah_fisik_layak, 'jumlah_fisik_layak');
+        $cadanganAktif = $this->totalCadanganAktif($modelStok->id, $kecualikanPengirimanId);
         $tersedia = bcsub($fisik, $cadanganAktif, 3);
 
-        return bccomp($tersedia, '0.000', 3) < 0 ? '0.000' : $tersedia;
+        return [
+            'fisik' => $fisik,
+            'cadangan_aktif' => $cadanganAktif,
+            'tersedia' => bccomp($tersedia, '0.000', 3) < 0 ? '0.000' : $tersedia,
+        ];
     }
 
     /**
