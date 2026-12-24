@@ -174,4 +174,40 @@ class PenguncianCadanganGandaTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $p4->fresh()->status);
         $this->assertSame(0, Cadangan::where('pengiriman_id', $p4->id)->count());
     }
+
+    public function test_cadangan_selesai_dan_batal_tidak_mengurangi_stok_tersedia_untuk_persetujuan_baru(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        $pSelesai = $this->buatRencanaTunggal('KRM-HIST-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '180.000');
+        $pBatal = $this->buatRencanaTunggal('KRM-HIST-02', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '190.000');
+
+        Cadangan::create([
+            'stok_id' => $env['stokBeras']->id,
+            'pengiriman_id' => $pSelesai->id,
+            'jumlah' => '180.000',
+            'status' => Cadangan::STATUS_SELESAI,
+            'dibuat_pada' => now()->subDays(2),
+            'selesai_pada' => now()->subDay(),
+        ]);
+
+        Cadangan::create([
+            'stok_id' => $env['stokBeras']->id,
+            'pengiriman_id' => $pBatal->id,
+            'jumlah' => '190.000',
+            'status' => Cadangan::STATUS_BATAL,
+            'dibuat_pada' => now()->subDay(),
+            'selesai_pada' => now()->subHours(5),
+        ]);
+
+        $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('200.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        $pBaru = $this->buatRencanaTunggal('KRM-BARU-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '200.000');
+        $hasil = $this->layananPersetujuan->setujuiPengiriman($pBaru, $env['pengelola']);
+
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $hasil->status);
+        $this->assertSame('200.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+    }
 }
