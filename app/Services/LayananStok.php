@@ -555,14 +555,21 @@ class LayananStok
         }
 
         if (bccomp($jumlahPengurangan, $stokTersedia, 3) > 0) {
+            $pesan = bccomp($cadanganAktif, '0.000', 3) > 0
+                ? sprintf(
+                    'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s) karena %s sedang dicadangkan untuk pengiriman aktif.',
+                    $jumlahPengurangan,
+                    $stokTersedia,
+                    $cadanganAktif,
+                )
+                : sprintf(
+                    'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s).',
+                    $jumlahPengurangan,
+                    $stokTersedia,
+                );
+
             throw ValidationException::withMessages([
-                $namaField => [
-                    sprintf(
-                        'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s).',
-                        $jumlahPengurangan,
-                        $stokTersedia,
-                    ),
-                ],
+                $namaField => [$pesan],
             ]);
         }
     }
