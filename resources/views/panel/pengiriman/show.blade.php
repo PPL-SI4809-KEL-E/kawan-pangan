@@ -255,6 +255,47 @@
         </form>
     @endif
 
+    {{-- Aksi Pembatalan Pengiriman (DIRENCANAKAN / DISETUJUI -> DIBATALKAN + Lepas Cadangan) --}}
+    @if (! empty($bolehBatalkan))
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Batalkan pengiriman</h2>
+                    <span class="badge badge-kritis">Pembatalan</span>
+                </div>
+                <p class="text-sm text-muted">
+                    @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DISETUJUI)
+                        Membatalkan pengiriman akan mengubah status menjadi <strong>Dibatalkan</strong> dan otomatis melepas seluruh cadangan stok aktif menjadi <strong>Batal</strong> sehingga stok kembali tersedia.
+                    @else
+                        Membatalkan rencana pengiriman akan mengubah status menjadi <strong>Dibatalkan</strong>.
+                    @endif
+                </p>
+
+                <div class="field @error('alasan_batal') has-error @enderror" style="margin-top: var(--space-4); margin-bottom: 0;">
+                    <label for="alasan-batal">Alasan pembatalan <span class="required">*</span></label>
+                    <textarea
+                        class="textarea"
+                        id="alasan-batal"
+                        name="alasan_batal"
+                        rows="2"
+                        maxlength="255"
+                        required
+                        placeholder="Tuliskan alasan pembatalan pengiriman, misalnya armada dialihkan atau kebutuhan sudah terpenuhi"
+                    >{{ old('alasan_batal') }}</textarea>
+                    <span class="field-help">Wajib diisi, maksimal 255 karakter.</span>
+                    @error('alasan_batal')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-danger btn-block">
+                    Batalkan pengiriman
+                </button>
+            </div>
+        </form>
+    @endif
+
     {{-- Aksi 2: Update Checkpoint (DIKIRIM -> PERJALANAN / TIBA) --}}
     @if ($bolehUpdateCheckpoint)
         <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" enctype="multipart/form-data">
