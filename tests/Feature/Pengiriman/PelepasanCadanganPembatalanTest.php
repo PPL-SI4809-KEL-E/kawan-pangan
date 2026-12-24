@@ -14,6 +14,7 @@ use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananPembatalanPengiriman;
+use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -225,5 +226,33 @@ class PelepasanCadanganPembatalanTest extends TestCase
         $this->assertSame('500.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
         $this->assertSame('200.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
         $this->assertSame('150.000', $this->layananStok->hitungStokTersedia($env['stokGula']));
+    }
+
+    public function test_siklus_batal_lalu_setujui_dan_berangkatkan_pengiriman_pengganti_tanpa_sisa_cadangan_aktif(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '400.000');
+
+        $pAwal = $this->buatDanSetujui('KRM-AWAL-01', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '350.000'],
+        ]);
+
+        // Batalkan pengiriman awal -> stok tersedia kembali 400.000.
+        $this->layananPembatalan->batalkanPengiriman($pAwal, $env['pengelola'], 'Diganti armada berkapasitas besar');
+
+        // Setujui dan berangkatkan pengiriman pengganti sebesar 380.000.
+        $pPengganti = $this->buatDanSetujui('KRM-GANTI-01', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '380.000'],
+        ]);
+
+        $layananPengiriman = new LayananPengiriman($this->layananStok);
+        $layananPengiriman->berangkatkan($pPengganti, $env['petugas'], 'Dermaga Gudang');
+
+        $this->assertSame(Pengiriman::STATUS_DIBATALKAN, $pAwal->fresh()->status);
+        $this->assertSame(Pengiriman::STATUS_DIKIRIM, $pPengganti->fresh()->status);
+        $this->assertDatabaseHas('cadangan', ['pengiriman_id' => $pAwal->id, 'status' => Cadangan::STATUS_BATAL]);
+        $this->assertDatabaseHas('cadangan', ['pengiriman_id' => $pPengganti->id, 'status' => Cadangan::STATUS_SELESAI]);
+        $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('20.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('20.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
     }
 }
