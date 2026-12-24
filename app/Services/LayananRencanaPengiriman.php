@@ -135,9 +135,16 @@ class LayananRencanaPengiriman
             $jadwal,
             $detailTervalidasi
         ): Pengiriman {
+            $komoditasIds = array_values(array_unique(array_map(
+                static fn (array $item): int => (int) $item['komoditas_id'],
+                $detailTervalidasi,
+            )));
+            sort($komoditasIds);
+
             Stok::query()
                 ->where('gudang_id', $modelGudang->id)
-                ->whereIn('komoditas_id', array_column($detailTervalidasi, 'komoditas_id'))
+                ->whereIn('komoditas_id', $komoditasIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
 
