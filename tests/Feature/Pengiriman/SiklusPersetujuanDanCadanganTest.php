@@ -254,4 +254,37 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
 
         $this->assertDatabaseCount('cadangan', 0);
     }
+
+    public function test_persetujuan_ditolak_pada_status_dikirim_tiba_dan_selesai(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        foreach ([Pengiriman::STATUS_DIKIRIM, Pengiriman::STATUS_TIBA, Pengiriman::STATUS_SELESAI] as $idx => $status) {
+            $pengiriman = Pengiriman::create([
+                'no_resi' => 'KRM-STATUS-00'.$idx,
+                'gudang_asal_id' => $env['gudang']->id,
+                'kode_wilayah_tujuan' => '32.04.12',
+                'pembuat_id' => $env['pengelola']->id,
+                'petugas_id' => $env['petugas']->id,
+                'status' => $status,
+                'jadwal_berangkat' => now()->addDay(),
+            ]);
+
+            DetailPengiriman::create([
+                'pengiriman_id' => $pengiriman->id,
+                'komoditas_id' => $env['beras']->id,
+                'jumlah_dikirim' => '25.000',
+            ]);
+
+            try {
+                $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+                $this->fail("Pengiriman berstatus {$status} seharusnya ditolak untuk disetujui.");
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('status', $e->errors());
+            }
+
+            $this->assertSame($status, $pengiriman->fresh()->status);
+            $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
+        }
+    }
 }
