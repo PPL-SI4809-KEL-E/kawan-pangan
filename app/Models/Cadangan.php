@@ -63,4 +63,14 @@ class Cadangan extends Model
     {
         return $query->where('status', self::STATUS_AKTIF);
     }
+
+    public function scopeBatal(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_BATAL);
+    }
+
+    public function adalahAktif(): bool
+    {
+        return $this->status === self::STATUS_AKTIF;
+    }
 }
