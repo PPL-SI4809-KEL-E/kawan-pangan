@@ -4,10 +4,12 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\MutasiStok;
 use App\Models\Pengiriman;
 use App\Models\Stok;
@@ -206,5 +208,102 @@ class CegahAlokasiGandaWebTest extends TestCase
             ->assertSessionHasErrors('jumlah');
 
         $this->assertSame('350.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+    }
+
+    public function test_persetujuan_pengiriman_kedua_lewat_web_ditolak_jika_melebihi_sisa_stok_setelah_pertama_disetujui(): void
+    {
+        $env = $this->siapkanSkenarioWeb(fisikBeras: '500.000', jumlahPengiriman1: '350.000');
+
+        $pengiriman2 = Pengiriman::create([
+            'no_resi' => 'KRM-WEB-ANTI-002',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman2->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '200.000',
+        ]);
+
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.setujui', $env['pengiriman1']))
+            ->assertSessionHas('sukses');
+
+        $urlDetail2 = route('panel.instansi.pengiriman.show', $pengiriman2);
+
+        $this->actingAs($env['pengelola'])
+            ->from($urlDetail2)
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman2))
+            ->assertRedirect($urlDetail2)
+            ->assertSessionHasErrors('stok');
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman2->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman2->id)->count());
+    }
+
+    public function test_form_rencana_pengiriman_web_menolak_jumlah_yang_melebihi_sisa_stok_setelah_persetujuan(): void
+    {
+        $env = $this->siapkanSkenarioWeb(fisikBeras: '500.000', jumlahPengiriman1: '350.000');
+
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.setujui', $env['pengiriman1']))
+            ->assertSessionHas('sukses');
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah,
+            'status' => StatusAkun::Aktif,
+            'kode_wilayah' => '32.04.12',
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-WEB-ANTI-01',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => '32.04.12',
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan pangan lanjutan.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        $urlBuat = route('panel.instansi.pengiriman.create');
+
+        $this->actingAs($env['pengelola'])
+            ->from($urlBuat)
+            ->post(route('panel.instansi.pengiriman.store'), [
+                'laporan_id' => $laporan->id,
+                'gudang_asal_id' => $env['gudang']->id,
+                'petugas_id' => $env['petugas']->id,
+                'jadwal_berangkat' => '2026-12-26 08:00:00',
+                'detail' => [
+                    ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '200'],
+                ],
+            ])
+            ->assertRedirect($urlBuat)
+            ->assertSessionHasErrors('detail.0.jumlah_dikirim');
+
+        $this->assertSame(1, Pengiriman::count());
+
+        $this->actingAs($env['pengelola'])
+            ->from($urlBuat)
+            ->post(route('panel.instansi.pengiriman.store'), [
+                'laporan_id' => $laporan->id,
+                'gudang_asal_id' => $env['gudang']->id,
+                'petugas_id' => $env['petugas']->id,
+                'jadwal_berangkat' => '2026-12-26 08:00:00',
+                'detail' => [
+                    ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '150'],
+                ],
+            ])
+            ->assertRedirect(route('panel.instansi.pengiriman.index'))
+            ->assertSessionHas('sukses');
+
+        $this->assertSame(2, Pengiriman::count());
     }
 }
