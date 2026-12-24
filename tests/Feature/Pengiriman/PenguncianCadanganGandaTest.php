@@ -248,4 +248,24 @@ class PenguncianCadanganGandaTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DISETUJUI, $hasilB->status);
         $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($stokBerasGudangB));
     }
+
+    public function test_cadangan_aktif_beras_tidak_memengaruhi_stok_tersedia_minyak_di_gudang_sama(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000', fisikMinyak: '150.000');
+
+        $pBeras = $this->buatRencanaTunggal('KRM-KMD-BERAS', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '300.000');
+        $this->layananPersetujuan->setujuiPengiriman($pBeras, $env['pengelola']);
+
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+        $this->assertSame('150.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
+
+        // Pengiriman dan mutasi keluar Minyak tetap bisa memakai 150.000 liter sepenuhnya.
+        $pMinyak = $this->buatRencanaTunggal('KRM-KMD-MINYAK', $env['gudang'], $env['pengelola'], $env['petugas'], $env['minyak'], '100.000');
+        $this->layananPersetujuan->setujuiPengiriman($pMinyak, $env['pengelola']);
+
+        $this->layananStok->catatPenyaluran($env['stokMinyak'], '50.000', $env['pengelola'], 'REF-MINYAK-OK');
+
+        $this->assertSame('100.000', (string) $env['stokMinyak']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
+    }
 }
