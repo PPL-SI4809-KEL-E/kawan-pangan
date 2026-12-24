@@ -354,4 +354,49 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
             'status' => Cadangan::STATUS_SELESAI,
         ]);
     }
+
+    public function test_form_mutasi_stok_menampilkan_penurunan_lalu_pemulihan_stok_tersedia_sebelum_setuju_dan_sesudah_batal(): void
+    {
+        $env = $this->siapkanLingkunganWeb(fisikBeras: '400.000');
+        $pengiriman = $this->buatRencanaLangsung($env, 'KRM-MUT-UI', '250.000');
+        $kunci = "{$env['gudang']->id}:{$env['beras']->id}";
+        $urlForm = route('panel.instansi.stok.mutasi.create', [
+            'gudang' => $env['gudang']->id,
+            'komoditas' => $env['beras']->id,
+        ]);
+
+        // 1. Sebelum disetujui: cadangan 0, tersedia 400.
+        $sebelum = $this->actingAs($env['pengelola'])
+            ->get($urlForm)
+            ->assertOk()
+            ->assertSeeInOrder(['Stok fisik layak', '400 kg', 'Cadangan aktif', '0 kg', 'Stok tersedia (batas keluar)', '400 kg']);
+        $this->assertSame('0.000', $sebelum->viewData('ringkasanStok')[$kunci]['cadangan_aktif']);
+        $this->assertSame('400.000', $sebelum->viewData('ringkasanStok')[$kunci]['tersedia']);
+
+        // 2. Sesudah disetujui: cadangan 250, tersedia turun ke 150.
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $sesudahSetuju = $this->actingAs($env['pengelola'])
+            ->get($urlForm)
+            ->assertOk()
+            ->assertSeeInOrder(['Stok fisik layak', '400 kg', 'Cadangan aktif', '250 kg', 'Stok tersedia (batas keluar)', '150 kg']);
+        $this->assertSame('250.000', $sesudahSetuju->viewData('ringkasanStok')[$kunci]['cadangan_aktif']);
+        $this->assertSame('150.000', $sesudahSetuju->viewData('ringkasanStok')[$kunci]['tersedia']);
+
+        // 3. Sesudah dibatalkan: cadangan kembali 0, tersedia pulih ke 400.
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Batal karena penyesuaian jadwal',
+            ])
+            ->assertSessionHas('sukses');
+
+        $sesudahBatal = $this->actingAs($env['pengelola'])
+            ->get($urlForm)
+            ->assertOk()
+            ->assertSeeInOrder(['Stok fisik layak', '400 kg', 'Cadangan aktif', '0 kg', 'Stok tersedia (batas keluar)', '400 kg']);
+        $this->assertSame('0.000', $sesudahBatal->viewData('ringkasanStok')[$kunci]['cadangan_aktif']);
+        $this->assertSame('400.000', $sesudahBatal->viewData('ringkasanStok')[$kunci]['tersedia']);
+    }
 }
