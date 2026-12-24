@@ -326,4 +326,78 @@ class LayananPembatalanPengirimanTest extends TestCase
 
         $this->assertSame('Alasan pertama', $env['pengiriman']->fresh()->alasan_batal);
     }
+
+    public function test_superadmin_aktif_dapat_membatalkan_pengiriman_dan_melepas_cadangan_instansi_mana_pun(): void
+    {
+        $env = $this->siapkanSkenario(status: Pengiriman::STATUS_DISETUJUI);
+
+        $superadmin = User::factory()->create([
+            'role' => Role::Superadmin,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => null,
+        ]);
+
+        $hasil = $this->layananPembatalan->batalkanPengiriman(
+            $env['pengiriman']->id,
+            $superadmin->id,
+            'Koordinasi ulang skala provinsi',
+        );
+
+        $this->assertSame(Pengiriman::STATUS_DIBATALKAN, $hasil->status);
+        $this->assertSame('Koordinasi ulang skala provinsi', $hasil->alasan_batal);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $env['pengiriman']->id)->aktif()->count());
+        $this->assertSame(2, Cadangan::where('pengiriman_id', $env['pengiriman']->id)->batal()->count());
+        $this->assertSame('500.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+    }
+
+    public function test_pembatalan_ditolak_untuk_petugas_pengelola_instansi_lain_kepala_wilayah_dan_akun_nonaktif(): void
+    {
+        $env = $this->siapkanSkenario(status: Pengiriman::STATUS_DISETUJUI);
+
+        $instansiLain = Instansi::create([
+            'nama' => 'Dinas Pangan Kota',
+            'alamat' => 'Jl. Asia Afrika',
+            'latitude' => -6.92,
+            'longitude' => 107.61,
+            'aktif' => true,
+        ]);
+
+        $pengelolaLain = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansiLain->id,
+        ]);
+
+        $kepalaWilayah = User::factory()->create([
+            'role' => Role::KepalaWilayah,
+            'status' => StatusAkun::Aktif,
+            'kode_wilayah' => '32.04.12',
+        ]);
+
+        $pengelolaNonaktif = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Nonaktif,
+            'instansi_id' => $env['instansi']->id,
+        ]);
+
+        foreach ([$env['petugas'], $pengelolaLain, $kepalaWilayah, $pengelolaNonaktif] as $akunTidakBerwenang) {
+            try {
+                $this->layananPembatalan->batalkanPengiriman(
+                    $env['pengiriman'],
+                    $akunTidakBerwenang,
+                    'Coba batalkan tanpa wewenang',
+                );
+                $this->fail('Akun tidak berwenang seharusnya ditolak membatalkan pengiriman.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('pembatal_id', $e->errors());
+            }
+        }
+
+        $segar = $env['pengiriman']->fresh();
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $segar->status);
+        $this->assertNull($segar->alasan_batal);
+        $this->assertSame(2, Cadangan::where('pengiriman_id', $segar->id)->aktif()->count());
+    }
 }
