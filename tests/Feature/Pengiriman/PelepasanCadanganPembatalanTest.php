@@ -381,4 +381,35 @@ class PelepasanCadanganPembatalanTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DISETUJUI, $pengiriman->fresh()->status);
         $this->assertSame(1, Cadangan::where('pengiriman_id', $pengiriman->id)->aktif()->count());
     }
+
+    public function test_pengiriman_dibatalkan_tidak_dapat_disetujui_ulang_maupun_diberangkatkan(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000');
+
+        $pengiriman = $this->buatDanSetujui('KRM-TERMINAL-01', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '100.000'],
+        ]);
+
+        $this->layananPembatalan->batalkanPengiriman($pengiriman, $env['pengelola'], 'Status terminal dibatalkan');
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman($pengiriman->fresh(), $env['pengelola']);
+            $this->fail('Pengiriman berstatus DIBATALKAN tidak boleh disetujui kembali.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('status', $e->errors());
+        }
+
+        $layananPengiriman = new LayananPengiriman($this->layananStok);
+
+        try {
+            $layananPengiriman->berangkatkan($pengiriman->fresh(), $env['petugas'], 'Gerbang Gudang');
+            $this->fail('Pengiriman berstatus DIBATALKAN tidak boleh diberangkatkan.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('status', $e->errors());
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DIBATALKAN, $pengiriman->fresh()->status);
+        $this->assertSame('300.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+    }
 }
