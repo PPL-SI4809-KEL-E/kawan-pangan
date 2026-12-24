@@ -47,9 +47,11 @@
     @php
         $tabs = [
             'SEMUA' => ['label' => 'Semua', 'jumlah' => $ringkasan['semua']],
+            'DIRENCANAKAN' => ['label' => 'Direncanakan', 'jumlah' => $ringkasan['direncanakan'] ?? 0],
             'DISETUJUI' => ['label' => 'Siap berangkat', 'jumlah' => $ringkasan['siap_berangkat']],
             'DIKIRIM' => ['label' => 'Dalam perjalanan', 'jumlah' => $ringkasan['dalam_perjalanan']],
             'TIBA' => ['label' => 'Tiba di tujuan', 'jumlah' => $ringkasan['tiba']],
+            'DIBATALKAN' => ['label' => 'Dibatalkan', 'jumlah' => $ringkasan['dibatalkan'] ?? 0],
         ];
     @endphp
     @foreach ($tabs as $kode => $tab)
