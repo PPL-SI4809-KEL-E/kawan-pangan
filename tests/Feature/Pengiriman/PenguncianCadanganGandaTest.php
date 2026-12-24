@@ -4,6 +4,7 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\AmbangStatus;
 use App\Models\Cadangan;
 use App\Models\DetailPengiriman;
 use App\Models\Gudang;
@@ -14,11 +15,13 @@ use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananEstimasiStok;
 use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -380,5 +383,52 @@ class PenguncianCadanganGandaTest extends TestCase
 
         $this->assertSame('0.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
         $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+    }
+
+    public function test_estimasi_ketahanan_stok_langsung_turun_setelah_persetujuan_pengiriman(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-24 10:00:00'));
+        $env = $this->siapkanLingkungan(fisikBeras: '350.000');
+
+        $env['stokBeras']->update([
+            'mulai_pencatatan_lengkap' => today()->subDays(29)->toDateString(),
+        ]);
+
+        // Total penyaluran 30 hari terakhir = 300 kg -> pemakaian harian = 10 kg/hari.
+        $env['stokBeras']->mutasi()->create([
+            'jenis' => MutasiStok::JENIS_PENYALURAN,
+            'waktu' => '2026-12-10 09:00:00.000',
+            'jumlah' => '300.000',
+            'saldo_setelah' => '350.000',
+            'pencatat_id' => $env['pengelola']->id,
+            'ref_operasi' => 'REF-ESTIMASI-30H',
+        ]);
+
+        $layananEstimasi = new LayananEstimasiStok;
+        $ambang = AmbangStatus::aktif();
+
+        $sebelum = $layananEstimasi->denganTotalPeriode(
+            Stok::query()->whereKey($env['stokBeras']->id),
+            today(),
+        )->firstOrFail();
+        $ringkasSebelum = $layananEstimasi->ringkas([$sebelum], today(), $ambang);
+
+        $this->assertSame(350.0, $ringkasSebelum['stok_tersedia']);
+        $this->assertSame(35.0, $ringkasSebelum['hari']);
+        $this->assertSame('AMAN', $ringkasSebelum['status']);
+
+        // Setujui pengiriman 250 kg -> stok tersedia turun ke 100 kg (10 hari -> KRITIS).
+        $p = $this->buatRencanaTunggal('KRM-EST-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '250.000');
+        $this->layananPersetujuan->setujuiPengiriman($p, $env['pengelola']);
+
+        $sesudah = $layananEstimasi->denganTotalPeriode(
+            Stok::query()->whereKey($env['stokBeras']->id),
+            today(),
+        )->firstOrFail();
+        $ringkasSesudah = $layananEstimasi->ringkas([$sesudah], today(), $ambang);
+
+        $this->assertSame(100.0, $ringkasSesudah['stok_tersedia']);
+        $this->assertSame(10.0, $ringkasSesudah['hari']);
+        $this->assertSame('KRITIS', $ringkasSesudah['status']);
     }
 }
