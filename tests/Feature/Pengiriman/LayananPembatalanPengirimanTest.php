@@ -260,4 +260,70 @@ class LayananPembatalanPengirimanTest extends TestCase
         $this->assertSame('300.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
         $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
     }
+
+    public function test_pembatalan_ditolak_jika_alasan_batal_kosong_spasi_saja_atau_melebihi_255_karakter(): void
+    {
+        $env = $this->siapkanSkenario(status: Pengiriman::STATUS_DISETUJUI);
+
+        $daftarAlasanInvalid = [
+            null,
+            '',
+            '     ',
+            str_repeat('a', 256),
+        ];
+
+        foreach ($daftarAlasanInvalid as $alasanInvalid) {
+            try {
+                $this->layananPembatalan->batalkanPengiriman($env['pengiriman'], $env['pengelola'], $alasanInvalid);
+                $this->fail('Alasan pembatalan tidak valid seharusnya ditolak.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('alasan_batal', $e->errors());
+            }
+        }
+
+        // Status dan cadangan aktif tidak boleh berubah selama alasan tidak valid.
+        $segar = $env['pengiriman']->fresh();
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $segar->status);
+        $this->assertNull($segar->alasan_batal);
+        $this->assertSame(2, Cadangan::where('pengiriman_id', $segar->id)->aktif()->count());
+
+        // Tepat 255 karakter harus diterima.
+        $alasanPas = str_repeat('b', 255);
+        $hasil = $this->layananPembatalan->batalkanPengiriman($segar, $env['pengelola'], $alasanPas);
+        $this->assertSame(Pengiriman::STATUS_DIBATALKAN, $hasil->status);
+        $this->assertSame($alasanPas, $hasil->alasan_batal);
+    }
+
+    public function test_pembatalan_ditolak_untuk_status_dikirim_tiba_selesai_dan_dibatalkan_ulang(): void
+    {
+        $env = $this->siapkanSkenario(status: Pengiriman::STATUS_DISETUJUI);
+
+        foreach ([Pengiriman::STATUS_DIKIRIM, Pengiriman::STATUS_TIBA, Pengiriman::STATUS_SELESAI] as $statusTerlarang) {
+            $env['pengiriman']->update(['status' => $statusTerlarang]);
+
+            try {
+                $this->layananPembatalan->batalkanPengiriman($env['pengiriman']->fresh(), $env['pengelola'], 'Alasan batal valid');
+                $this->fail("Status {$statusTerlarang} seharusnya tidak dapat dibatalkan.");
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('status', $e->errors());
+            }
+
+            $this->assertSame($statusTerlarang, $env['pengiriman']->fresh()->status);
+        }
+
+        // Pengiriman yang sudah DIBATALKAN tidak dapat dibatalkan ulang.
+        $env['pengiriman']->update([
+            'status' => Pengiriman::STATUS_DIBATALKAN,
+            'alasan_batal' => 'Alasan pertama',
+        ]);
+
+        try {
+            $this->layananPembatalan->batalkanPengiriman($env['pengiriman']->fresh(), $env['pengelola'], 'Alasan kedua');
+            $this->fail('Pembatalan ulang seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('status', $e->errors());
+        }
+
+        $this->assertSame('Alasan pertama', $env['pengiriman']->fresh()->alasan_batal);
+    }
 }
