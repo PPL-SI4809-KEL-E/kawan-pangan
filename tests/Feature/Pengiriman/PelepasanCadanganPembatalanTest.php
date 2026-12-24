@@ -17,6 +17,7 @@ use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class PelepasanCadanganPembatalanTest extends TestCase
@@ -195,5 +196,34 @@ class PelepasanCadanganPembatalanTest extends TestCase
         $this->assertSame('180.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
         $this->assertSame('320.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
         $this->assertSame(Pengiriman::STATUS_DISETUJUI, $p2->fresh()->status);
+    }
+
+    public function test_pembatalan_tiga_komoditas_melepas_semua_cadangan_dengan_waktu_seragam_dan_memulihkan_semua_stok(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '500.000', fisikMinyak: '200.000', fisikGula: '150.000');
+
+        $pengiriman = $this->buatDanSetujui('KRM-LPS-MULTI', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '250.500'],
+            ['komoditas' => $env['minyak'], 'jumlah' => '75.250'],
+            ['komoditas' => $env['gula'], 'jumlah' => '40.125'],
+        ]);
+
+        $this->assertSame('249.500', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+        $this->assertSame('124.750', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
+        $this->assertSame('109.875', $this->layananStok->hitungStokTersedia($env['stokGula']));
+
+        $waktuBatal = Carbon::parse('2026-12-24 17:15:30');
+        $this->layananPembatalan->batalkanPengiriman($pengiriman, $env['pengelola'], 'Pembatalan pengiriman paket lengkap', $waktuBatal);
+
+        $semuaBatal = Cadangan::where('pengiriman_id', $pengiriman->id)->batal()->get();
+        $this->assertCount(3, $semuaBatal);
+        foreach ($semuaBatal as $baris) {
+            $this->assertSame(Cadangan::STATUS_BATAL, $baris->status);
+            $this->assertTrue($baris->selesai_pada->equalTo($waktuBatal));
+        }
+
+        $this->assertSame('500.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+        $this->assertSame('200.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
+        $this->assertSame('150.000', $this->layananStok->hitungStokTersedia($env['stokGula']));
     }
 }
