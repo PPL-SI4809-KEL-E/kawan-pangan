@@ -9,11 +9,15 @@ use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
+use App\Models\MutasiStok;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
+use App\Services\LayananRencanaPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -286,5 +290,72 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
             $this->assertSame($status, $pengiriman->fresh()->status);
             $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
         }
+    }
+
+    public function test_siklus_lengkap_rencana_persetujuan_dan_keberangkatan_menyelesaikan_cadangan_dan_mengurangi_fisik(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000');
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah,
+            'status' => StatusAkun::Aktif,
+            'kode_wilayah' => '32.04.12',
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-SIKLUS-007',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => '32.04.12',
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan beras darurat.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        // 1. Buat rencana pengiriman: belum membuat cadangan dan fisik masih 300.000.
+        $layananRencana = new LayananRencanaPengiriman($this->layananStok);
+        $rencana = $layananRencana->buatRencanaPengiriman(
+            laporan: $laporan,
+            gudangAsal: $env['gudang'],
+            pembuat: $env['pengelola'],
+            petugas: $env['petugas'],
+            jadwalBerangkat: '2026-12-26 08:00:00',
+            daftarDetail: [
+                ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '120.000'],
+            ],
+        );
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $rencana->status);
+        $this->assertSame('300.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        // 2. Setujui pengiriman: cadangan AKTIF 120.000 tercatat, fisik tetap 300.000, tersedia 180.000.
+        $disetujui = $this->layananPersetujuan->setujuiPengiriman($rencana, $env['pengelola']);
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $disetujui->status);
+        $this->assertSame('300.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('120.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('180.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        // 3. Berangkatkan pengiriman: fisik turun ke 180.000, cadangan SELESAI, tersedia tetap 180.000.
+        $layananPengiriman = new LayananPengiriman($this->layananStok);
+        $dikirim = $layananPengiriman->berangkatkan($disetujui, $env['petugas'], 'Gerbang Gudang');
+
+        $this->assertSame(Pengiriman::STATUS_DIKIRIM, $dikirim->status);
+        $this->assertSame('180.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('180.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        $this->assertDatabaseHas('cadangan', [
+            'pengiriman_id' => $rencana->id,
+            'status' => Cadangan::STATUS_SELESAI,
+        ]);
+        $this->assertDatabaseHas('mutasi_stok', [
+            'stok_id' => $env['stokBeras']->id,
+            'pengiriman_id' => $rencana->id,
+            'jenis' => MutasiStok::JENIS_PENYALURAN,
+            'jumlah' => '120.000',
+            'saldo_setelah' => '180.000',
+        ]);
     }
 }
