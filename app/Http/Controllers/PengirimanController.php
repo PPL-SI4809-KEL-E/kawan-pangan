@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Checkpoint;
 use App\Models\Pengiriman;
+use App\Models\User;
 use App\Services\LayananPengiriman;
+use App\Services\LayananPersetujuanPengiriman;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -71,6 +73,7 @@ class PengirimanController extends Controller
             'pembuat',
             'penyetuju',
             'detail.komoditas',
+            'cadangan.stok.komoditas',
             'checkpoints.petugas',
         ]);
 
@@ -78,11 +81,33 @@ class PengirimanController extends Controller
 
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
+            'prefixRute' => $this->prefixRute($user),
+            'bolehSetujui' => $user->can('approve', $pengiriman)
+                && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
             'bolehBerangkatkan' => $user->can('update', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DISETUJUI,
             'bolehUpdateCheckpoint' => $user->can('updateCheckpoint', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIKIRIM,
         ]);
+    }
+
+    public function setujui(
+        Request $request,
+        Pengiriman $pengiriman,
+        LayananPersetujuanPengiriman $layanan,
+    ): RedirectResponse {
+        Gate::authorize('approve', $pengiriman);
+
+        $pengiriman = $layanan->setujuiPengiriman(
+            pengiriman: $pengiriman,
+            penyetuju: $request->user(),
+        );
+
+        $jumlahCadangan = $pengiriman->cadangan->count();
+
+        return redirect()
+            ->route($this->prefixRute($request->user()).'.show', $pengiriman)
+            ->with('sukses', "Pengiriman {$pengiriman->no_resi} berhasil disetujui. {$jumlahCadangan} cadangan stok aktif telah dicatat.");
     }
 
     public function berangkatkan(
@@ -169,5 +194,12 @@ class PengirimanController extends Controller
         }
 
         return Storage::disk('local')->response($checkpoint->foto);
+    }
+
+    private function prefixRute(User $user): string
+    {
+        return $user->isSuperadmin()
+            ? 'admin.pengiriman'
+            : 'panel.instansi.pengiriman';
     }
 }
