@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature\Pengiriman;
+
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\Cadangan;
+use App\Models\DetailPengiriman;
+use App\Models\Gudang;
+use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Pengiriman;
+use App\Models\Stok;
+use App\Models\User;
+use App\Models\Wilayah;
+use App\Services\LayananPersetujuanPengiriman;
+use App\Services\LayananStok;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PenguncianCadanganGandaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private LayananStok $layananStok;
+
+    private LayananPersetujuanPengiriman $layananPersetujuan;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->layananStok = new LayananStok;
+        $this->layananPersetujuan = new LayananPersetujuanPengiriman($this->layananStok);
+    }
+
+    /**
+     * @return array{
+     *     instansi: Instansi,
+     *     gudang: Gudang,
+     *     beras: Komoditas,
+     *     minyak: Komoditas,
+     *     stokBeras: Stok,
+     *     stokMinyak: Stok,
+     *     pengelola: User,
+     *     petugas: User
+     * }
+     */
+    private function siapkanLingkungan(
+        string $fisikBeras = '300.000',
+        string $fisikMinyak = '150.000',
+    ): array {
+        Wilayah::firstOrCreate(['kode' => '32'], ['nama' => 'Jawa Barat', 'kode_induk' => null]);
+        Wilayah::firstOrCreate(['kode' => '32.04'], ['nama' => 'Kab. Bandung', 'kode_induk' => '32']);
+        Wilayah::firstOrCreate(['kode' => '32.04.12'], ['nama' => 'Dayeuhkolot', 'kode_induk' => '32.04']);
+
+        $instansi = Instansi::create([
+            'nama' => 'Bulog Bandung',
+            'alamat' => 'Jl. Soekarno Hatta',
+            'latitude' => -6.95,
+            'longitude' => 107.63,
+            'aktif' => true,
+        ]);
+
+        $gudang = Gudang::create([
+            'kode_gudang' => 'GDG-KUNCI-01',
+            'nama' => 'Gudang Utama Dayeuhkolot',
+            'instansi_id' => $instansi->id,
+            'kode_wilayah' => '32.04.12',
+            'alamat' => 'Jl. Raya Dayeuhkolot',
+            'latitude' => -6.98,
+            'longitude' => 107.62,
+            'aktif' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $minyak = Komoditas::create(['nama' => 'Minyak Goreng', 'satuan' => 'liter']);
+
+        $stokBeras = Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => $fisikBeras,
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        $stokMinyak = Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => $fisikMinyak,
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        $pengelola = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        $petugas = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PETUGAS,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        return compact(
+            'instansi',
+            'gudang',
+            'beras',
+            'minyak',
+            'stokBeras',
+            'stokMinyak',
+            'pengelola',
+            'petugas',
+        );
+    }
+
+    private function buatRencanaTunggal(
+        string $noResi,
+        Gudang $gudang,
+        User $pengelola,
+        User $petugas,
+        Komoditas $komoditas,
+        string $jumlah,
+    ): Pengiriman {
+        $pengiriman = Pengiriman::create([
+            'no_resi' => $noResi,
+            'gudang_asal_id' => $gudang->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $pengelola->id,
+            'petugas_id' => $petugas->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $komoditas->id,
+            'jumlah_dikirim' => $jumlah,
+        ]);
+
+        return $pengiriman;
+    }
+
+    public function test_tiga_pengiriman_beruntun_membagi_stok_hingga_habis_dan_keempat_ditolak(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000');
+
+        $p1 = $this->buatRencanaTunggal('KRM-KNC-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '125.250');
+        $p2 = $this->buatRencanaTunggal('KRM-KNC-02', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '74.750');
+        $p3 = $this->buatRencanaTunggal('KRM-KNC-03', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '100.000');
+        $p4 = $this->buatRencanaTunggal('KRM-KNC-04', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '0.001');
+
+        $this->layananPersetujuan->setujuiPengiriman($p1, $env['pengelola']);
+        $this->assertSame('174.750', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        $this->layananPersetujuan->setujuiPengiriman($p2, $env['pengelola']);
+        $this->assertSame('100.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        $this->layananPersetujuan->setujuiPengiriman($p3, $env['pengelola']);
+        $this->assertSame('300.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman($p4, $env['pengelola']);
+            $this->fail('Pengiriman keempat seharusnya ditolak karena seluruh stok sudah dicadangkan.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('stok', $e->errors());
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $p4->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $p4->id)->count());
+    }
+}
