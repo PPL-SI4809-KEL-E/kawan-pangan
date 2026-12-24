@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Models\Wilayah;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LayananRekomendasiGudang
@@ -22,6 +21,13 @@ class LayananRekomendasiGudang
     public const CAKUPAN_PENDUKUNG = 'PENDUKUNG';
 
     public const CAKUPAN_LUAR = 'LUAR_CAKUPAN';
+
+    /** @var array<string, string> */
+    public const LABEL_CAKUPAN = [
+        self::CAKUPAN_UTAMA => 'Gudang utama kecamatan',
+        self::CAKUPAN_PENDUKUNG => 'Gudang pendukung kecamatan',
+        self::CAKUPAN_LUAR => 'Di luar cakupan kecamatan',
+    ];
 
     public const STATUS_REKOMENDASI_CAKUPAN_UTAMA = 'CAKUPAN_UTAMA';
 
@@ -406,16 +412,15 @@ class LayananRekomendasiGudang
      */
     public function ambilKebutuhanDariLaporan(Laporan|int $laporan): array
     {
-        $laporanId = $laporan instanceof Laporan ? (int) $laporan->id : $laporan;
+        $model = $laporan instanceof Laporan ? $laporan : Laporan::findOrFail($laporan);
 
-        $daftarItem = DB::table('detail_laporan')
-            ->where('laporan_id', $laporanId)
-            ->orderBy('id')
-            ->get(['komoditas_id', 'jumlah_dibutuhkan'])
-            ->filter(fn (object $baris): bool => bccomp($this->formatKuantitas($baris->jumlah_dibutuhkan), '0.000', 3) > 0)
-            ->map(fn (object $baris): array => [
-                'komoditas_id' => (int) $baris->komoditas_id,
-                'jumlah_dibutuhkan' => $baris->jumlah_dibutuhkan,
+        // Yang sudah diterima atau sedang dikirim tidak dihitung lagi, supaya pengiriman susulan
+        // hanya mengisi kekurangannya.
+        $daftarItem = (new LayananKebutuhanLaporan)->ringkas($model)
+            ->filter(fn (array $item): bool => bccomp($item['belum_direncanakan'], '0', 3) > 0)
+            ->map(fn (array $item, int $komoditasId): array => [
+                'komoditas_id' => $komoditasId,
+                'jumlah_dibutuhkan' => $item['belum_direncanakan'],
             ])
             ->values()
             ->all();

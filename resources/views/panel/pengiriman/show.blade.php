@@ -71,6 +71,14 @@
         <div class="sheet-section">
             <dl class="kirim-meta-list">
                 <div>
+                    <dt>Laporan kebutuhan</dt>
+                    <dd>{{ $pengiriman->laporan?->kode_laporan ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Jadwal berangkat</dt>
+                    <dd class="num">{{ $pengiriman->jadwal_berangkat ? $pengiriman->jadwal_berangkat->translatedFormat('d M Y, H:i') : '-' }}</dd>
+                </div>
+                <div>
                     <dt>Petugas lapangan</dt>
                     <dd>{{ $pengiriman->petugas?->name ?? '-' }}</dd>
                 </div>
@@ -414,7 +422,7 @@
                             @endif
                             @if ($cp->foto)
                                 <p style="margin: var(--space-1) 0 0;">
-                                    <a class="btn btn-ghost btn-sm" href="{{ route('panel.instansi.pengiriman.checkpoint.foto', [$pengiriman, $cp]) }}" target="_blank" rel="noopener">
+                                    <a class="btn btn-ghost btn-sm" href="{{ route($prefixRute.'.checkpoint.foto', [$pengiriman, $cp]) }}" target="_blank" rel="noopener">
                                         <svg class="icon icon-sm" aria-hidden="true"><use href="#i-camera"/></svg>Lihat foto bukti
                                     </a>
                                 </p>

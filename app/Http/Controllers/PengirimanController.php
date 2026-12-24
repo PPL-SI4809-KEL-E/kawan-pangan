@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Cadangan;
 use App\Models\Checkpoint;
 use App\Models\Pengiriman;
-use App\Models\User;
 use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
@@ -47,6 +46,7 @@ class PengirimanController extends Controller
             'siap_berangkat' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DISETUJUI)->count(),
             'dalam_perjalanan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIKIRIM)->count(),
             'tiba' => (clone $baseQuery)->where('status', Pengiriman::STATUS_TIBA)->count(),
+            'selesai' => (clone $baseQuery)->where('status', Pengiriman::STATUS_SELESAI)->count(),
             'dibatalkan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIBATALKAN)->count(),
         ];
 
@@ -62,7 +62,7 @@ class PengirimanController extends Controller
             'daftarPengiriman' => $daftarPengiriman,
             'statusFilter' => $statusFilter,
             'ringkasan' => $ringkasan,
-            // PBI-21 · Tombol buat rencana hanya untuk yang boleh membuat (pengelola instansi).
+            'prefixRute' => $user->prefixRutePengiriman(),
             'bolehBuatRencana' => $user->can('create', Pengiriman::class),
         ]);
     }
@@ -72,6 +72,7 @@ class PengirimanController extends Controller
         Gate::authorize('view', $pengiriman);
 
         $pengiriman->load([
+            'laporan',
             'gudangAsal.wilayah',
             'wilayahTujuan',
             'petugas',
@@ -86,14 +87,15 @@ class PengirimanController extends Controller
 
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
-            'prefixRute' => $this->prefixRute($user),
+            'prefixRute' => $user->prefixRutePengiriman(),
             'bolehSetujui' => $user->can('approve', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
             'bolehBatalkan' => $user->can('cancel', $pengiriman)
                 && $pengiriman->bisaDibatalkan(),
-            'bolehBerangkatkan' => $user->can('update', $pengiriman)
+            // Keberangkatan dan checkpoint dikerjakan dari panel instansi, bukan panel Superadmin.
+            'bolehBerangkatkan' => $user->isBadanResmi() && $user->can('update', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DISETUJUI,
-            'bolehUpdateCheckpoint' => $user->can('updateCheckpoint', $pengiriman)
+            'bolehUpdateCheckpoint' => $user->isBadanResmi() && $user->can('updateCheckpoint', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIKIRIM,
         ]);
     }
@@ -113,7 +115,7 @@ class PengirimanController extends Controller
         $jumlahCadangan = $pengiriman->cadangan->count();
 
         return redirect()
-            ->route($this->prefixRute($request->user()).'.show', $pengiriman)
+            ->route($request->user()->prefixRutePengiriman().'.show', $pengiriman)
             ->with('sukses', "Pengiriman {$pengiriman->no_resi} berhasil disetujui. {$jumlahCadangan} cadangan stok aktif telah dicatat.");
     }
 
@@ -148,7 +150,7 @@ class PengirimanController extends Controller
             : "Pengiriman {$pengiriman->no_resi} berhasil dibatalkan.";
 
         return redirect()
-            ->route($this->prefixRute($request->user()).'.show', $pengiriman)
+            ->route($request->user()->prefixRutePengiriman().'.show', $pengiriman)
             ->with('sukses', $pesan);
     }
 
@@ -236,12 +238,5 @@ class PengirimanController extends Controller
         }
 
         return Storage::disk('local')->response($checkpoint->foto);
-    }
-
-    private function prefixRute(User $user): string
-    {
-        return $user->isSuperadmin()
-            ? 'admin.pengiriman'
-            : 'panel.instansi.pengiriman';
     }
 }
