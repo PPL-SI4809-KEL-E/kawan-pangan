@@ -335,4 +335,75 @@ class PengirimanPolicyTest extends TestCase
         $this->assertFalse($this->policy->updateCheckpoint($petugasInstansiLain, $pengiriman));
         $this->assertTrue($this->policy->view($kepalaWilayah, $pengiriman));
     }
+
+    // ── Persetujuan pengiriman (approve) ──────────────────────────
+
+    #[Test]
+    public function superadmin_boleh_menyetujui_pengiriman(): void
+    {
+        $admin = new User(['role' => Role::Superadmin->value]);
+
+        $this->assertTrue($this->policy->before($admin, 'approve'));
+    }
+
+    #[Test]
+    public function pengelola_boleh_menyetujui_pengiriman_instansinya(): void
+    {
+        $pengelola = $this->buatPengelola(id: 5, instansiId: 1);
+
+        $pengiriman = new Pengiriman(['petugas_id' => 10]);
+        $pengiriman->setRelation('gudangAsal', new Gudang(['instansi_id' => 1]));
+
+        $this->assertTrue($this->policy->approve($pengelola, $pengiriman));
+    }
+
+    #[Test]
+    public function pengelola_tidak_boleh_menyetujui_pengiriman_instansi_lain(): void
+    {
+        $pengelola = $this->buatPengelola(id: 5, instansiId: 1);
+
+        $pengirimanInstansiLain = new Pengiriman(['petugas_id' => 30]);
+        $pengirimanInstansiLain->setRelation('gudangAsal', new Gudang(['instansi_id' => 2]));
+
+        $this->assertFalse($this->policy->approve($pengelola, $pengirimanInstansiLain));
+    }
+
+    #[Test]
+    public function petugas_dan_badan_resmi_tanpa_jabatan_tidak_boleh_menyetujui_pengiriman(): void
+    {
+        $petugas = new User([
+            'role' => Role::BadanResmi->value,
+            'instansi_id' => 1,
+        ]);
+        $petugas->id = 10;
+        $petugas->forceFill(['jabatan' => User::JABATAN_PETUGAS]);
+
+        $tanpaJabatan = new User([
+            'role' => Role::BadanResmi->value,
+            'instansi_id' => 1,
+        ]);
+        $tanpaJabatan->id = 11;
+
+        $pengiriman = $this->buatPengiriman(petugasId: 10, instansiId: 1);
+
+        $this->assertFalse($this->policy->approve($petugas, $pengiriman));
+        $this->assertFalse($this->policy->approve($tanpaJabatan, $pengiriman));
+    }
+
+    #[Test]
+    public function kepala_wilayah_tidak_boleh_menyetujui_pengiriman(): void
+    {
+        $kepalaWilayah = new User([
+            'role' => Role::KepalaWilayah->value,
+            'kode_wilayah' => '32.04',
+        ]);
+
+        $pengiriman = $this->buatPengiriman(
+            petugasId: 10,
+            instansiId: 1,
+            wilayahTujuanKode: '32.04.12',
+        );
+
+        $this->assertFalse($this->policy->approve($kepalaWilayah, $pengiriman));
+    }
 }
