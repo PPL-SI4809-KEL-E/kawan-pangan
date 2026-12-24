@@ -262,4 +262,56 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
     }
+
+    public function test_superadmin_menyetujui_lalu_membatalkan_lewat_rute_admin_dengan_tautan_admin_konsisten(): void
+    {
+        $env = $this->siapkanLingkunganWeb();
+        $pengiriman = $this->buatRencanaLangsung($env, 'KRM-ADM-E2E', '180.000');
+
+        $superadmin = User::factory()->create([
+            'name' => 'Superadmin Pengawas',
+            'role' => Role::Superadmin,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => null,
+        ]);
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee(route('admin.pengiriman.index'))
+            ->assertSee(route('admin.pengiriman.setujui', $pengiriman))
+            ->assertSee(route('admin.pengiriman.batalkan', $pengiriman));
+
+        $this->actingAs($superadmin)
+            ->post(route('admin.pengiriman.setujui', $pengiriman))
+            ->assertRedirect(route('admin.pengiriman.show', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee('Superadmin Pengawas')
+            ->assertSee('Cadangan stok')
+            ->assertSee('Aktif')
+            ->assertDontSee('Setujui pengiriman')
+            ->assertSee('Batalkan pengiriman');
+
+        $this->actingAs($superadmin)
+            ->post(route('admin.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Evaluasi ulang alokasi provinsi',
+            ])
+            ->assertRedirect(route('admin.pengiriman.show', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $this->actingAs($superadmin)
+            ->get(route('admin.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee('Evaluasi ulang alokasi provinsi')
+            ->assertSee('Batal')
+            ->assertDontSee('Setujui pengiriman')
+            ->assertDontSee('Batalkan pengiriman');
+
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->aktif()->count());
+        $this->assertSame(1, Cadangan::where('pengiriman_id', $pengiriman->id)->batal()->count());
+    }
 }
