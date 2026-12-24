@@ -4,6 +4,7 @@ namespace Tests\Feature\Pengiriman;
 
 use App\Enums\Role;
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
@@ -13,6 +14,7 @@ use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -188,6 +190,95 @@ class CegahAlokasiGandaMutasiTest extends TestCase
         try {
             $this->layananStok->catatRusak($env['stokBeras'], '0.001', $env['pengelola'], 'REF-RUSAK-LEBIH');
             $this->fail('Mutasi rusak setelah stok tersedia 0.000 seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('jumlah', $e->errors());
+        }
+    }
+
+    public function test_mutasi_penerimaan_dan_retur_menambah_stok_tersedia_sehingga_pengiriman_kedua_dapat_disetujui(): void
+    {
+        $env = $this->siapkanPengirimanDisetujui(fisikBeras: '500.000', jumlahCadangan: '400.000');
+
+        $pengiriman2 = Pengiriman::create([
+            'no_resi' => 'KRM-MUT-002',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman2->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '250.000',
+        ]);
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman($pengiriman2, $env['pengelola']);
+            $this->fail('Pengiriman kedua 250.000 seharusnya ditolak saat stok tersedia masih 100.000.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('stok', $e->errors());
+        }
+
+        // Mutasi masuk tetap diizinkan dan menambah stok tersedia.
+        $this->layananStok->catatPenerimaan($env['stokBeras'], '100.000', $env['pengelola'], 'REF-MASUK-01');
+        $this->layananStok->catatRetur($env['stokBeras'], '50.000', $env['pengelola'], 'REF-RETUR-01');
+
+        $this->assertSame('650.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('250.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        $hasil2 = $this->layananPersetujuan->setujuiPengiriman($pengiriman2, $env['pengelola']);
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $hasil2->status);
+        $this->assertSame('650.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+    }
+
+    public function test_keberangkatan_pengiriman_pertama_memakai_cadangan_sendiri_dan_tetap_melindungi_cadangan_pengiriman_kedua(): void
+    {
+        $env = $this->siapkanPengirimanDisetujui(fisikBeras: '500.000', jumlahCadangan: '200.000');
+
+        $pengiriman2 = Pengiriman::create([
+            'no_resi' => 'KRM-MUT-003',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman2->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '250.000',
+        ]);
+
+        $this->layananPersetujuan->setujuiPengiriman($pengiriman2, $env['pengelola']);
+        $this->assertSame('450.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('50.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        // Berangkatkan pengiriman pertama: fisik berkurang 200, cadangan pertama SELESAI, cadangan kedua tetap AKTIF.
+        $layananPengiriman = new LayananPengiriman($this->layananStok);
+        $layananPengiriman->berangkatkan($env['pengiriman'], $env['petugas'], 'Pintu Muat A');
+
+        $this->assertSame('300.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertDatabaseHas('cadangan', [
+            'pengiriman_id' => $env['pengiriman']->id,
+            'status' => Cadangan::STATUS_SELESAI,
+        ]);
+        $this->assertDatabaseHas('cadangan', [
+            'pengiriman_id' => $pengiriman2->id,
+            'status' => Cadangan::STATUS_AKTIF,
+        ]);
+        $this->assertSame('250.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
+        $this->assertSame('50.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        // Mutasi keluar lain tetap tidak boleh memakan cadangan pengiriman kedua (250.000).
+        try {
+            $this->layananStok->catatPenyaluran($env['stokBeras'], '50.001', $env['pengelola'], 'REF-SALUR-LAIN');
+            $this->fail('Mutasi keluar seharusnya ditolak agar cadangan pengiriman kedua tetap terlindungi.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('jumlah', $e->errors());
         }
