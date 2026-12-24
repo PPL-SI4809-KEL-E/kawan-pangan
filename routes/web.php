@@ -143,6 +143,7 @@ Route::middleware(['auth', 'role:BADAN_RESMI'])->prefix('panel/instansi')->group
         Route::get('/', [PengirimanController::class, 'index'])->name('index');
         Route::get('/{pengiriman}', [PengirimanController::class, 'show'])->whereNumber('pengiriman')->name('show');
         Route::post('/{pengiriman}/setujui', [PengirimanController::class, 'setujui'])->whereNumber('pengiriman')->name('setujui');
+        Route::post('/{pengiriman}/batalkan', [PengirimanController::class, 'batalkan'])->whereNumber('pengiriman')->name('batalkan');
         Route::post('/{pengiriman}/berangkat', [PengirimanController::class, 'berangkatkan'])->whereNumber('pengiriman')->name('berangkat');
         Route::post('/{pengiriman}/checkpoint', [PengirimanController::class, 'simpanCheckpoint'])->whereNumber('pengiriman')->name('checkpoint.store');
         Route::get('/{pengiriman}/checkpoint/{checkpoint}/foto', [PengirimanController::class, 'fotoCheckpoint'])->name('checkpoint.foto');
@@ -208,5 +209,6 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
         Route::get('/rekomendasi/{laporan}', [RencanaPengirimanController::class, 'rekomendasi'])->name('rekomendasi');
         Route::get('/{pengiriman}', [PengirimanController::class, 'show'])->whereNumber('pengiriman')->name('show');
         Route::post('/{pengiriman}/setujui', [PengirimanController::class, 'setujui'])->whereNumber('pengiriman')->name('setujui');
+        Route::post('/{pengiriman}/batalkan', [PengirimanController::class, 'batalkan'])->whereNumber('pengiriman')->name('batalkan');
     });
 });
