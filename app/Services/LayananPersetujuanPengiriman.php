@@ -214,16 +214,27 @@ class LayananPersetujuanPengiriman
                 continue;
             }
 
-            $stokTersedia = $this->layananStok->hitungStokTersedia($stok);
-            if (bccomp($jumlahDiminta, $stokTersedia, 3) > 0) {
-                $pesanError[] = sprintf(
-                    'Stok tersedia %s (%s%s) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
-                    $namaKomoditas,
-                    $stokTersedia,
-                    $satuan,
-                    $jumlahDiminta,
-                    $satuan,
-                );
+            $ringkasan = $this->layananStok->ringkasKetersediaanStok($stok);
+            if (bccomp($jumlahDiminta, $ringkasan['tersedia'], 3) > 0) {
+                $pesanError[] = bccomp($ringkasan['cadangan_aktif'], '0.000', 3) > 0
+                    ? sprintf(
+                        'Stok tersedia %s (%s%s; %s%s sedang dicadangkan pengiriman aktif) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
+                        $namaKomoditas,
+                        $ringkasan['tersedia'],
+                        $satuan,
+                        $ringkasan['cadangan_aktif'],
+                        $satuan,
+                        $jumlahDiminta,
+                        $satuan,
+                    )
+                    : sprintf(
+                        'Stok tersedia %s (%s%s) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
+                        $namaKomoditas,
+                        $ringkasan['tersedia'],
+                        $satuan,
+                        $jumlahDiminta,
+                        $satuan,
+                    );
 
                 continue;
             }
