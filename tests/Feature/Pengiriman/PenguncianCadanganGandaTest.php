@@ -9,10 +9,12 @@ use App\Models\DetailPengiriman;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\MutasiStok;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -302,5 +304,45 @@ class PenguncianCadanganGandaTest extends TestCase
 
         $this->assertSame('89.875', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
         $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+    }
+
+    public function test_mutasi_idempoten_ditolak_karena_cadangan_tidak_mengunci_ref_operasi(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        $p = $this->buatRencanaTunggal('KRM-IDEM-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '150.000');
+        $this->layananPersetujuan->setujuiPengiriman($p, $env['pengelola']);
+
+        $ref = 'REF-IDEM-CADANGAN-01';
+
+        try {
+            $this->layananStok->catatMutasiIdempoten(
+                stok: $env['stokBeras'],
+                jenis: MutasiStok::JENIS_PENYALURAN,
+                jumlah: '100.000',
+                pencatat: $env['pengelola'],
+                refOperasi: $ref,
+            );
+            $this->fail('Mutasi keluar 100.000 saat stok tersedia 50.000 seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('jumlah', $e->errors());
+        }
+
+        $this->assertFalse($this->layananStok->refSudahAda($ref));
+
+        // Setelah pengiriman dibatalkan, cadangan lepas dan ref_operasi yang sama dapat dipakai ulang.
+        (new LayananPembatalanPengiriman)->batalkanPengiriman($p, $env['pengelola'], 'Pembatalan untuk uji idempotensi');
+
+        $mutasi = $this->layananStok->catatMutasiIdempoten(
+            stok: $env['stokBeras'],
+            jenis: MutasiStok::JENIS_PENYALURAN,
+            jumlah: '100.000',
+            pencatat: $env['pengelola'],
+            refOperasi: $ref,
+        );
+
+        $this->assertSame($ref, $mutasi->ref_operasi);
+        $this->assertSame('100.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertTrue($this->layananStok->refSudahAda($ref));
     }
 }
