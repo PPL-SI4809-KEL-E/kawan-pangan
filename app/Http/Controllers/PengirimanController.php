@@ -29,11 +29,12 @@ class PengirimanController extends Controller
         $user = $request->user();
         $statusFilter = strtoupper(trim((string) $request->query('status', 'SEMUA')));
         $statusValid = [
+            Pengiriman::STATUS_DIRENCANAKAN,
             Pengiriman::STATUS_DISETUJUI,
             Pengiriman::STATUS_DIKIRIM,
             Pengiriman::STATUS_TIBA,
             Pengiriman::STATUS_SELESAI,
-            Pengiriman::STATUS_DIRENCANAKAN,
+            Pengiriman::STATUS_DIBATALKAN,
         ];
         if (! in_array($statusFilter, $statusValid, true)) {
             $statusFilter = 'SEMUA';
@@ -42,9 +43,11 @@ class PengirimanController extends Controller
         $baseQuery = Pengiriman::untukPengguna($user);
         $ringkasan = [
             'semua' => (clone $baseQuery)->count(),
+            'direncanakan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIRENCANAKAN)->count(),
             'siap_berangkat' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DISETUJUI)->count(),
             'dalam_perjalanan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIKIRIM)->count(),
             'tiba' => (clone $baseQuery)->where('status', Pengiriman::STATUS_TIBA)->count(),
+            'dibatalkan' => (clone $baseQuery)->where('status', Pengiriman::STATUS_DIBATALKAN)->count(),
         ];
 
         $daftarPengiriman = (clone $baseQuery)
