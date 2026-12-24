@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature\Pengiriman;
+
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\Cadangan;
+use App\Models\DetailPengiriman;
+use App\Models\Gudang;
+use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Pengiriman;
+use App\Models\Stok;
+use App\Models\User;
+use App\Models\Wilayah;
+use App\Services\LayananPersetujuanPengiriman;
+use App\Services\LayananStok;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SiklusPersetujuanDanCadanganTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private LayananStok $layananStok;
+
+    private LayananPersetujuanPengiriman $layananPersetujuan;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->layananStok = new LayananStok;
+        $this->layananPersetujuan = new LayananPersetujuanPengiriman($this->layananStok);
+    }
+
+    /**
+     * @return array{
+     *     instansi: Instansi,
+     *     gudang: Gudang,
+     *     beras: Komoditas,
+     *     stokBeras: Stok,
+     *     pengelola: User,
+     *     petugas: User
+     * }
+     */
+    private function siapkanLingkungan(string $fisikBeras = '100.000'): array
+    {
+        Wilayah::firstOrCreate(['kode' => '32'], ['nama' => 'Jawa Barat', 'kode_induk' => null]);
+        Wilayah::firstOrCreate(['kode' => '32.04'], ['nama' => 'Kab. Bandung', 'kode_induk' => '32']);
+        Wilayah::firstOrCreate(['kode' => '32.04.12'], ['nama' => 'Dayeuhkolot', 'kode_induk' => '32.04']);
+
+        $instansi = Instansi::create([
+            'nama' => 'Bulog Bandung',
+            'alamat' => 'Jl. Soekarno Hatta',
+            'latitude' => -6.95,
+            'longitude' => 107.63,
+            'aktif' => true,
+        ]);
+
+        $gudang = Gudang::create([
+            'kode_gudang' => 'GDG-SIKLUS-01',
+            'nama' => 'Gudang Utama Dayeuhkolot',
+            'instansi_id' => $instansi->id,
+            'kode_wilayah' => '32.04.12',
+            'alamat' => 'Jl. Raya Dayeuhkolot',
+            'latitude' => -6.98,
+            'longitude' => 107.62,
+            'aktif' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        $stokBeras = Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => $fisikBeras,
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        $pengelola = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        $petugas = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PETUGAS,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        return compact('instansi', 'gudang', 'beras', 'stokBeras', 'pengelola', 'petugas');
+    }
+
+    public function test_persetujuan_dengan_presisi_tiga_desimal_menghabiskan_stok_tersedia_tepat_ke_nol(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '12.375');
+
+        $pengiriman = Pengiriman::create([
+            'no_resi' => 'KRM-SIKLUS-001',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '12.375',
+        ]);
+
+        $hasil = $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $hasil->status);
+        $this->assertDatabaseHas('cadangan', [
+            'pengiriman_id' => $pengiriman->id,
+            'stok_id' => $env['stokBeras']->id,
+            'jumlah' => '12.375',
+            'status' => Cadangan::STATUS_AKTIF,
+        ]);
+
+        $ringkasan = $this->layananStok->ringkasKetersediaanStok($env['stokBeras']);
+        $this->assertSame('12.375', $ringkasan['fisik']);
+        $this->assertSame('12.375', $ringkasan['cadangan_aktif']);
+        $this->assertSame('0.000', $ringkasan['tersedia']);
+    }
+}
