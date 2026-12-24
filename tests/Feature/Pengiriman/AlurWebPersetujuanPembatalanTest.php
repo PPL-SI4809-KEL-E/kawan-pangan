@@ -194,4 +194,27 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Beras Medium', '400', '0', '400']);
     }
+
+    public function test_tamu_belum_login_diarahkan_ke_login_pada_semua_rute_setujui_dan_batalkan(): void
+    {
+        $env = $this->siapkanLingkunganWeb();
+        $pengiriman = $this->buatRencanaLangsung($env);
+
+        $this->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertRedirect(route('login'));
+
+        $this->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+            'alasan_batal' => 'Tamu mencoba membatalkan',
+        ])->assertRedirect(route('login'));
+
+        $this->post(route('admin.pengiriman.setujui', $pengiriman))
+            ->assertRedirect(route('login'));
+
+        $this->post(route('admin.pengiriman.batalkan', $pengiriman), [
+            'alasan_batal' => 'Tamu mencoba membatalkan via admin',
+        ])->assertRedirect(route('login'));
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
+    }
 }
