@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Enums\StatusAkun;
+use App\Models\Cadangan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class LayananPembatalanPengiriman
@@ -87,5 +90,46 @@ class LayananPembatalanPengiriman
                 'status' => ['Hanya pengiriman berstatus Direncanakan atau Disetujui yang dapat dibatalkan.'],
             ]);
         }
+    }
+
+    /**
+     * Kunci baris stok terkait secara deterministik dan lepas seluruh cadangan AKTIF
+     * milik pengiriman menjadi BATAL beserta waktu selesai_pada.
+     */
+    public function lepasCadanganAktif(Pengiriman $pengiriman, Carbon $waktuBatal): int
+    {
+        $cadanganAktif = Cadangan::query()
+            ->where('pengiriman_id', $pengiriman->id)
+            ->aktif()
+            ->orderBy('stok_id')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        if ($cadanganAktif->isEmpty()) {
+            return 0;
+        }
+
+        $stokIds = $cadanganAktif
+            ->pluck('stok_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        Stok::query()
+            ->whereIn('id', $stokIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        return Cadangan::query()
+            ->where('pengiriman_id', $pengiriman->id)
+            ->aktif()
+            ->update([
+                'status' => Cadangan::STATUS_BATAL,
+                'selesai_pada' => $waktuBatal,
+            ]);
     }
 }
