@@ -130,4 +130,49 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
         $this->assertSame('12.375', $ringkasan['cadangan_aktif']);
         $this->assertSame('0.000', $ringkasan['tersedia']);
     }
+
+    public function test_persetujuan_mewariskan_flag_is_contoh_ke_seluruh_baris_cadangan(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+        $minyak = Komoditas::create(['nama' => 'Minyak Goreng', 'satuan' => 'liter']);
+        Stok::create([
+            'gudang_id' => $env['gudang']->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_fisik_layak' => '150.000',
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+            'is_contoh' => true,
+        ]);
+
+        $pengiriman = Pengiriman::create([
+            'no_resi' => 'KRM-CONTOH-001',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+            'is_contoh' => true,
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '50.000',
+        ]);
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $minyak->id,
+            'jumlah_dikirim' => '25.000',
+        ]);
+
+        $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+
+        $daftarCadangan = Cadangan::where('pengiriman_id', $pengiriman->id)->get();
+        $this->assertCount(2, $daftarCadangan);
+        foreach ($daftarCadangan as $baris) {
+            $this->assertTrue($baris->is_contoh);
+            $this->assertTrue($baris->adalahAktif());
+        }
+    }
 }
