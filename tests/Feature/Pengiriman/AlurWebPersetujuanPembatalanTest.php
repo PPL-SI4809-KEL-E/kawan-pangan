@@ -1,0 +1,197 @@
+<?php
+
+namespace Tests\Feature\Pengiriman;
+
+use App\Enums\Role;
+use App\Enums\StatusAkun;
+use App\Models\Cadangan;
+use App\Models\DetailPengiriman;
+use App\Models\Gudang;
+use App\Models\Instansi;
+use App\Models\Komoditas;
+use App\Models\Laporan;
+use App\Models\Pengiriman;
+use App\Models\Stok;
+use App\Models\User;
+use App\Models\Wilayah;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AlurWebPersetujuanPembatalanTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    /**
+     * @return array{
+     *     instansi: Instansi,
+     *     gudang: Gudang,
+     *     beras: Komoditas,
+     *     stokBeras: Stok,
+     *     pengelola: User,
+     *     petugas: User,
+     *     laporan: Laporan
+     * }
+     */
+    private function siapkanLingkunganWeb(string $fisikBeras = '400.000'): array
+    {
+        Wilayah::firstOrCreate(['kode' => '32'], ['nama' => 'Jawa Barat', 'kode_induk' => null]);
+        Wilayah::firstOrCreate(['kode' => '32.04'], ['nama' => 'Kab. Bandung', 'kode_induk' => '32']);
+        Wilayah::firstOrCreate(['kode' => '32.04.12'], ['nama' => 'Dayeuhkolot', 'kode_induk' => '32.04']);
+
+        $instansi = Instansi::create([
+            'nama' => 'Bulog Bandung',
+            'alamat' => 'Jl. Soekarno Hatta',
+            'latitude' => -6.95,
+            'longitude' => 107.63,
+            'aktif' => true,
+        ]);
+
+        $gudang = Gudang::create([
+            'kode_gudang' => 'GDG-E2E-01',
+            'nama' => 'Gudang Utama Dayeuhkolot',
+            'instansi_id' => $instansi->id,
+            'kode_wilayah' => '32.04.12',
+            'alamat' => 'Jl. Raya Dayeuhkolot',
+            'latitude' => -6.98,
+            'longitude' => 107.62,
+            'aktif' => true,
+        ]);
+
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+
+        $stokBeras = Stok::create([
+            'gudang_id' => $gudang->id,
+            'komoditas_id' => $beras->id,
+            'jumlah_fisik_layak' => $fisikBeras,
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        $pengelola = User::factory()->create([
+            'name' => 'Pengelola Bulog E2E',
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        $petugas = User::factory()->create([
+            'name' => 'Petugas Lapangan E2E',
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PETUGAS,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansi->id,
+        ]);
+
+        $pelapor = User::factory()->create([
+            'role' => Role::KepalaWilayah,
+            'status' => StatusAkun::Aktif,
+            'kode_wilayah' => '32.04.12',
+        ]);
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-E2E-001',
+            'pelapor_id' => $pelapor->id,
+            'kode_wilayah' => '32.04.12',
+            'jenis' => 'KEBUTUHAN_PANGAN',
+            'deskripsi' => 'Kebutuhan beras kecamatan Dayeuhkolot.',
+            'urgensi' => 'TINGGI',
+            'status' => Laporan::STATUS_DIVERIFIKASI,
+            'dibuat_pada' => now(),
+            'is_contoh' => false,
+        ]);
+
+        return compact('instansi', 'gudang', 'beras', 'stokBeras', 'pengelola', 'petugas', 'laporan');
+    }
+
+    private function buatRencanaLangsung(array $env, string $noResi = 'KRM-E2E-001', string $jumlah = '250.000'): Pengiriman
+    {
+        $pengiriman = Pengiriman::create([
+            'no_resi' => $noResi,
+            'laporan_id' => $env['laporan']->id,
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => $jumlah,
+        ]);
+
+        return $pengiriman;
+    }
+
+    public function test_alur_web_lengkap_buat_rencana_setujui_dan_batalkan_memulihkan_stok(): void
+    {
+        $env = $this->siapkanLingkunganWeb(fisikBeras: '400.000');
+
+        // 1. Buat rencana pengiriman 250 kg via form web.
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.store'), [
+                'laporan_id' => $env['laporan']->id,
+                'gudang_asal_id' => $env['gudang']->id,
+                'petugas_id' => $env['petugas']->id,
+                'jadwal_berangkat' => '2026-12-26 09:00:00',
+                'detail' => [
+                    ['komoditas_id' => $env['beras']->id, 'jumlah_dikirim' => '250'],
+                ],
+            ])
+            ->assertRedirect(route('panel.instansi.pengiriman.index'))
+            ->assertSessionHas('sukses');
+
+        $pengiriman = Pengiriman::latest('id')->firstOrFail();
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->status);
+
+        // 2. Setujui pengiriman via web -> cadangan aktif 250 kg, stok tersedia 150 kg.
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertRedirect(route('panel.instansi.pengiriman.show', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $this->actingAs($env['pengelola'])
+            ->get(route('panel.instansi.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee('Cadangan stok')
+            ->assertSee('Aktif')
+            ->assertSee('Pengelola Bulog E2E');
+
+        $this->actingAs($env['pengelola'])
+            ->get(route('panel.instansi.stok.index', ['gudang' => $env['gudang']->id]))
+            ->assertOk()
+            ->assertSeeInOrder(['Beras Medium', '400', '250', '150']);
+
+        // 3. Batalkan pengiriman via web -> cadangan menjadi Batal, stok tersedia pulih ke 400 kg.
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Kebutuhan dialihkan ke gudang terdekat',
+            ])
+            ->assertRedirect(route('panel.instansi.pengiriman.show', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->aktif()->count());
+        $this->assertSame(1, Cadangan::where('pengiriman_id', $pengiriman->id)->batal()->count());
+
+        $this->actingAs($env['pengelola'])
+            ->get(route('panel.instansi.pengiriman.show', $pengiriman))
+            ->assertOk()
+            ->assertSee('Pengiriman dibatalkan')
+            ->assertSee('Kebutuhan dialihkan ke gudang terdekat')
+            ->assertSee('Batal');
+
+        $this->actingAs($env['pengelola'])
+            ->get(route('panel.instansi.stok.index', ['gudang' => $env['gudang']->id]))
+            ->assertOk()
+            ->assertSeeInOrder(['Beras Medium', '400', '0', '400']);
+    }
+}
