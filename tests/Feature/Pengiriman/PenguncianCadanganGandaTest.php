@@ -15,6 +15,7 @@ use App\Models\Stok;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananPembatalanPengiriman;
+use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -344,5 +345,40 @@ class PenguncianCadanganGandaTest extends TestCase
         $this->assertSame($ref, $mutasi->ref_operasi);
         $this->assertSame('100.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
         $this->assertTrue($this->layananStok->refSudahAda($ref));
+    }
+
+    public function test_keberangkatan_pengiriman_satu_tidak_boleh_memakan_jatah_cadangan_pengiriman_dua(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        $p1 = $this->buatRencanaTunggal('KRM-BRK-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '100.000');
+        $p2 = $this->buatRencanaTunggal('KRM-BRK-02', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '100.000');
+
+        $this->layananPersetujuan->setujuiPengiriman($p1, $env['pengelola']);
+        $this->layananPersetujuan->setujuiPengiriman($p2, $env['pengelola']);
+
+        // Simulasikan jumlah dikirim pengiriman 1 melampaui jatah cadangannya sendiri (memakan jatah pengiriman 2).
+        DetailPengiriman::where('pengiriman_id', $p1->id)->update(['jumlah_dikirim' => '120.000']);
+
+        $layananPengiriman = new LayananPengiriman($this->layananStok);
+
+        try {
+            $layananPengiriman->berangkatkan($p1->fresh(), $env['petugas'], 'Pintu Gudang');
+            $this->fail('Keberangkatan pengiriman 1 tidak boleh memakan cadangan aktif pengiriman 2.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('jumlah', $e->errors());
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $p1->fresh()->status);
+        $this->assertSame('200.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame(1, Cadangan::where('pengiriman_id', $p2->id)->aktif()->count());
+
+        // Saat jumlah kembali sesuai jatahnya (100.000), keduanya bisa berangkat berurutan.
+        DetailPengiriman::where('pengiriman_id', $p1->id)->update(['jumlah_dikirim' => '100.000']);
+        $layananPengiriman->berangkatkan($p1->fresh(), $env['petugas'], 'Pintu Gudang');
+        $layananPengiriman->berangkatkan($p2->fresh(), $env['petugas'], 'Pintu Gudang');
+
+        $this->assertSame('0.000', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('0.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
     }
 }
