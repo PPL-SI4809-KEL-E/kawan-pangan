@@ -7,12 +7,61 @@ use App\Models\Cadangan;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
+use DateTimeInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LayananPembatalanPengiriman
 {
     public const PANJANG_MAKS_ALASAN = 255;
+
+    /**
+     * Batalkan pengiriman (DIRENCANAKAN atau DISETUJUI -> DIBATALKAN) dengan alasan_batal wajib
+     * sekaligus melepas seluruh cadangan aktif menjadi BATAL dalam satu transaksi atomik.
+     */
+    public function batalkanPengiriman(
+        Pengiriman|int $pengiriman,
+        User|int $pembatal,
+        ?string $alasanBatal,
+        ?DateTimeInterface $waktu = null,
+    ): Pengiriman {
+        $alasanBersih = $this->validasiAlasanBatal($alasanBatal);
+        $pengirimanId = $pengiriman instanceof Pengiriman
+            ? (int) $pengiriman->id
+            : $pengiriman;
+        $waktuBatal = $waktu !== null ? Carbon::instance($waktu) : Carbon::now();
+
+        return DB::transaction(function () use ($pengirimanId, $pembatal, $alasanBersih, $waktuBatal): Pengiriman {
+            /** @var Pengiriman|null $terkunci */
+            $terkunci = Pengiriman::with(['gudangAsal.instansi', 'detail.komoditas'])
+                ->whereKey($pengirimanId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($terkunci === null) {
+                throw ValidationException::withMessages([
+                    'pengiriman_id' => ['Data pengiriman tidak ditemukan.'],
+                ]);
+            }
+
+            $this->validasiPembatal($pembatal, $terkunci);
+            $this->validasiStatusPembatalan($terkunci);
+            $this->lepasCadanganAktif($terkunci, $waktuBatal);
+
+            $terkunci->status = Pengiriman::STATUS_DIBATALKAN;
+            $terkunci->alasan_batal = $alasanBersih;
+            $terkunci->save();
+
+            return $terkunci->fresh([
+                'gudangAsal.instansi',
+                'wilayahTujuan',
+                'penyetuju',
+                'detail.komoditas',
+                'cadangan.stok.komoditas',
+            ]) ?? $terkunci;
+        });
+    }
 
     /**
      * Pastikan pembatal adalah Superadmin aktif atau Pengelola Instansi aktif
