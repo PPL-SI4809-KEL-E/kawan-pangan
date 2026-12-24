@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cadangan;
 use App\Models\Checkpoint;
 use App\Models\Pengiriman;
 use App\Models\User;
+use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
 use Illuminate\Http\RedirectResponse;
@@ -84,6 +86,8 @@ class PengirimanController extends Controller
             'prefixRute' => $this->prefixRute($user),
             'bolehSetujui' => $user->can('approve', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
+            'bolehBatalkan' => $user->can('cancel', $pengiriman)
+                && $pengiriman->bisaDibatalkan(),
             'bolehBerangkatkan' => $user->can('update', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DISETUJUI,
             'bolehUpdateCheckpoint' => $user->can('updateCheckpoint', $pengiriman)
@@ -108,6 +112,41 @@ class PengirimanController extends Controller
         return redirect()
             ->route($this->prefixRute($request->user()).'.show', $pengiriman)
             ->with('sukses', "Pengiriman {$pengiriman->no_resi} berhasil disetujui. {$jumlahCadangan} cadangan stok aktif telah dicatat.");
+    }
+
+    public function batalkan(
+        Request $request,
+        Pengiriman $pengiriman,
+        LayananPembatalanPengiriman $layanan,
+    ): RedirectResponse {
+        Gate::authorize('cancel', $pengiriman);
+
+        $data = $request->validate([
+            'alasan_batal' => ['required', 'string', 'max:255'],
+        ], [
+            'alasan_batal.required' => 'Alasan pembatalan pengiriman wajib diisi.',
+            'alasan_batal.max' => 'Alasan pembatalan maksimal 255 karakter.',
+        ]);
+
+        $cadanganAktifSebelum = $pengiriman->cadanganAktif()->count();
+
+        $pengiriman = $layanan->batalkanPengiriman(
+            pengiriman: $pengiriman,
+            pembatal: $request->user(),
+            alasanBatal: $data['alasan_batal'],
+        );
+
+        $cadanganBatal = $pengiriman->cadangan
+            ->where('status', Cadangan::STATUS_BATAL)
+            ->count();
+
+        $pesan = $cadanganAktifSebelum > 0
+            ? "Pengiriman {$pengiriman->no_resi} dibatalkan. {$cadanganBatal} cadangan stok telah dilepas menjadi Batal."
+            : "Pengiriman {$pengiriman->no_resi} berhasil dibatalkan.";
+
+        return redirect()
+            ->route($this->prefixRute($request->user()).'.show', $pengiriman)
+            ->with('sukses', $pesan);
     }
 
     public function berangkatkan(
