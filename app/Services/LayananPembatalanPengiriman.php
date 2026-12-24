@@ -70,4 +70,22 @@ class LayananPembatalanPengiriman
 
         return $alasanBersih;
     }
+
+    /**
+     * Pastikan pengiriman masih berstatus DIRENCANAKAN atau DISETUJUI sebelum dibatalkan.
+     */
+    public function validasiStatusPembatalan(Pengiriman $pengiriman): void
+    {
+        if ($pengiriman->status === Pengiriman::STATUS_DIBATALKAN) {
+            throw ValidationException::withMessages([
+                'status' => ['Pengiriman ini sudah dibatalkan sebelumnya.'],
+            ]);
+        }
+
+        if (! $pengiriman->bisaDibatalkan()) {
+            throw ValidationException::withMessages([
+                'status' => ['Hanya pengiriman berstatus Direncanakan atau Disetujui yang dapat dibatalkan.'],
+            ]);
+        }
+    }
 }
