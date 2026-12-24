@@ -21,6 +21,16 @@ class Pengiriman extends Model
 
     public const STATUS_DIBATALKAN = 'DIBATALKAN';
 
+    /**
+     * Daftar status pengiriman yang masih diperbolehkan untuk dibatalkan.
+     *
+     * @var list<string>
+     */
+    public const STATUS_BISA_DIBATALKAN = [
+        self::STATUS_DIRENCANAKAN,
+        self::STATUS_DISETUJUI,
+    ];
+
     protected $table = 'pengiriman';
 
     protected $fillable = [
@@ -108,6 +118,14 @@ class Pengiriman extends Model
     {
         return $this->hasMany(Cadangan::class, 'pengiriman_id')
             ->where('status', Cadangan::STATUS_AKTIF);
+    }
+
+    /**
+     * Periksa apakah pengiriman masih berada pada status yang boleh dibatalkan.
+     */
+    public function bisaDibatalkan(): bool
+    {
+        return in_array($this->status, self::STATUS_BISA_DIBATALKAN, true);
     }
 
     /**
