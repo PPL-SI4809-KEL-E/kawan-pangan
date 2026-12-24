@@ -268,4 +268,39 @@ class PenguncianCadanganGandaTest extends TestCase
         $this->assertSame('100.000', (string) $env['stokMinyak']->fresh()->jumlah_fisik_layak);
         $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokMinyak']));
     }
+
+    public function test_batas_presisi_seperseribu_pada_mutasi_keluar_terhadap_sisa_stok_tersedia(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '100.000');
+
+        $p = $this->buatRencanaTunggal('KRM-PRESISI-01', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '89.875');
+        $this->layananPersetujuan->setujuiPengiriman($p, $env['pengelola']);
+
+        // Sisa stok tersedia tepat 10.125 kg.
+        $this->assertSame('10.125', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+
+        // Kelebihan 0.001 (10.126) ditolak pada semua jalur pengurangan.
+        $jalurLebih = [
+            fn () => $this->layananStok->catatPenyaluran($env['stokBeras'], '10.126', $env['pengelola'], 'REF-P-01'),
+            fn () => $this->layananStok->catatRusak($env['stokBeras'], '10.126', $env['pengelola'], 'REF-P-02'),
+            fn () => $this->layananStok->catatPenyesuaian($env['stokBeras'], '-10.126', $env['pengelola'], 'REF-P-03'),
+        ];
+
+        foreach ($jalurLebih as $aksi) {
+            try {
+                $aksi();
+                $this->fail('Mutasi 10.126 melebihi sisa 10.125 seharusnya ditolak.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('jumlah', $e->errors());
+            }
+        }
+
+        // Pengurangan bertahap tepat menghabiskan 10.125 (5.000 + 3.124 + 2.001 = 10.125) harus lolos.
+        $this->layananStok->catatPenyaluran($env['stokBeras'], '5.000', $env['pengelola'], 'REF-PAS-01');
+        $this->layananStok->catatRusak($env['stokBeras'], '3.124', $env['pengelola'], 'REF-PAS-02');
+        $this->layananStok->catatPenyesuaian($env['stokBeras'], '-2.001', $env['pengelola'], 'REF-PAS-03');
+
+        $this->assertSame('89.875', (string) $env['stokBeras']->fresh()->jumlah_fisik_layak);
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+    }
 }
