@@ -21,6 +21,7 @@ use App\Services\LayananRekomendasiGudang;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class PelepasanCadanganPembatalanTest extends TestCase
@@ -337,5 +338,47 @@ class PelepasanCadanganPembatalanTest extends TestCase
         $this->assertSame('350.000', $ringkasSesudah['fisik']);
         $this->assertSame('0.000', $ringkasSesudah['cadangan_aktif']);
         $this->assertSame('350.000', $ringkasSesudah['tersedia']);
+    }
+
+    public function test_pembatalan_ditolak_jika_pengiriman_atau_pembatal_tidak_ditemukan_atau_berstatus_menunggu_ditolak(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000');
+
+        try {
+            $this->layananPembatalan->batalkanPengiriman(888888, $env['pengelola'], 'Pengiriman tidak ada');
+            $this->fail('Pembatalan pengiriman_id tidak ditemukan seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('pengiriman_id', $e->errors());
+        }
+
+        $pengiriman = $this->buatDanSetujui('KRM-FAIL-01', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '100.000'],
+        ]);
+
+        $pengelolaMenunggu = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Menunggu,
+            'instansi_id' => $env['instansi']->id,
+        ]);
+
+        $pengelolaDitolak = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Ditolak,
+            'instansi_id' => $env['instansi']->id,
+        ]);
+
+        foreach ([999999, $pengelolaMenunggu, $pengelolaDitolak] as $pembatalInvalid) {
+            try {
+                $this->layananPembatalan->batalkanPengiriman($pengiriman, $pembatalInvalid, 'Alasan valid');
+                $this->fail('Pembatal tidak valid seharusnya ditolak.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('pembatal_id', $e->errors());
+            }
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $pengiriman->fresh()->status);
+        $this->assertSame(1, Cadangan::where('pengiriman_id', $pengiriman->id)->aktif()->count());
     }
 }
