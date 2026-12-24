@@ -217,4 +217,49 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
     }
+
+    public function test_badan_resmi_tanpa_jabatan_dan_pengelola_nonaktif_ditolak_setujui_dan_batalkan_lewat_web(): void
+    {
+        $env = $this->siapkanLingkunganWeb();
+        $pengiriman = $this->buatRencanaLangsung($env);
+
+        $tanpaJabatan = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $env['instansi']->id,
+        ]);
+        $tanpaJabatan->forceFill(['jabatan' => null])->save();
+
+        $this->actingAs($tanpaJabatan)
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertForbidden();
+
+        $this->actingAs($tanpaJabatan)
+            ->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Tanpa jabatan mencoba membatalkan',
+            ])
+            ->assertForbidden();
+
+        $pengelolaNonaktif = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Nonaktif,
+            'instansi_id' => $env['instansi']->id,
+        ]);
+
+        $this->actingAs($pengelolaNonaktif)
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->actingAs($pengelolaNonaktif)
+            ->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Akun nonaktif mencoba membatalkan',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
+    }
 }
