@@ -399,4 +399,58 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
         $this->assertSame('0.000', $sesudahBatal->viewData('ringkasanStok')[$kunci]['cadangan_aktif']);
         $this->assertSame('400.000', $sesudahBatal->viewData('ringkasanStok')[$kunci]['tersedia']);
     }
+
+    public function test_isolasi_lintas_instansi_menolak_detail_setujui_batalkan_dan_tidak_bocor_di_filter_daftar(): void
+    {
+        $env = $this->siapkanLingkunganWeb(fisikBeras: '400.000');
+        $pDirencanakan = $this->buatRencanaLangsung($env, 'KRM-RAHASIA-RENCANA', '100.000');
+        $pDibatalkan = $this->buatRencanaLangsung($env, 'KRM-RAHASIA-BATAL', '50.000');
+
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.batalkan', $pDibatalkan), [
+                'alasan_batal' => 'Batal internal instansi A',
+            ])
+            ->assertSessionHas('sukses');
+
+        $instansiLain = Instansi::create([
+            'nama' => 'Dinas Pangan Instansi B',
+            'alamat' => 'Jl. Braga No. 10',
+            'latitude' => -6.91,
+            'longitude' => 107.60,
+            'aktif' => true,
+        ]);
+
+        $pengelolaLain = User::factory()->create([
+            'role' => Role::BadanResmi,
+            'jabatan' => User::JABATAN_PENGELOLA,
+            'status' => StatusAkun::Aktif,
+            'instansi_id' => $instansiLain->id,
+        ]);
+
+        // Ditolak 403 pada show, setujui, dan batalkan milik instansi A.
+        $this->actingAs($pengelolaLain)
+            ->get(route('panel.instansi.pengiriman.show', $pDirencanakan))
+            ->assertForbidden();
+
+        $this->actingAs($pengelolaLain)
+            ->post(route('panel.instansi.pengiriman.setujui', $pDirencanakan))
+            ->assertForbidden();
+
+        $this->actingAs($pengelolaLain)
+            ->post(route('panel.instansi.pengiriman.batalkan', $pDirencanakan), [
+                'alasan_batal' => 'Coba batalkan lintas instansi',
+            ])
+            ->assertForbidden();
+
+        // Daftar pengiriman instansi B (tab DIRENCANAKAN dan DIBATALKAN) tidak membocorkan resi instansi A.
+        $this->actingAs($pengelolaLain)
+            ->get(route('panel.instansi.pengiriman.index', ['status' => Pengiriman::STATUS_DIRENCANAKAN]))
+            ->assertOk()
+            ->assertDontSee('KRM-RAHASIA-RENCANA');
+
+        $this->actingAs($pengelolaLain)
+            ->get(route('panel.instansi.pengiriman.index', ['status' => Pengiriman::STATUS_DIBATALKAN]))
+            ->assertOk()
+            ->assertDontSee('KRM-RAHASIA-BATAL');
+    }
 }
