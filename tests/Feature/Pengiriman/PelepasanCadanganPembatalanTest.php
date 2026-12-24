@@ -312,4 +312,30 @@ class PelepasanCadanganPembatalanTest extends TestCase
         $this->assertSame(LayananRekomendasiGudang::STATUS_REKOMENDASI_CAKUPAN_UTAMA, $setelahBatal['status_rekomendasi']);
         $this->assertTrue($setelahBatal['gudang_rekomendasi']['memenuhi_semua']);
     }
+
+    public function test_pembatalan_setelah_mutasi_keluar_lain_hanya_memulihkan_sesuai_saldo_fisik_aktual(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '500.000');
+
+        $pengiriman = $this->buatDanSetujui('KRM-MIX-01', $env['gudang'], $env['pengelola'], $env['petugas'], [
+            ['komoditas' => $env['beras'], 'jumlah' => '300.000'],
+        ]);
+
+        // Pakai sebagian stok tersedia (150 dari 200) untuk penyaluran & barang rusak.
+        $this->layananStok->catatPenyaluran($env['stokBeras'], '120.000', $env['pengelola'], 'REF-MIX-SALUR');
+        $this->layananStok->catatRusak($env['stokBeras'], '30.000', $env['pengelola'], 'REF-MIX-RUSAK');
+
+        $ringkasSebelum = $this->layananStok->ringkasKetersediaanStok($env['stokBeras']);
+        $this->assertSame('350.000', $ringkasSebelum['fisik']);
+        $this->assertSame('300.000', $ringkasSebelum['cadangan_aktif']);
+        $this->assertSame('50.000', $ringkasSebelum['tersedia']);
+
+        // Batalkan pengiriman -> tersedia pulih tepat ke saldo fisik aktual (350.000), bukan saldo awal (500.000).
+        $this->layananPembatalan->batalkanPengiriman($pengiriman, $env['pengelola'], 'Pengiriman dibatalkan');
+
+        $ringkasSesudah = $this->layananStok->ringkasKetersediaanStok($env['stokBeras']);
+        $this->assertSame('350.000', $ringkasSesudah['fisik']);
+        $this->assertSame('0.000', $ringkasSesudah['cadangan_aktif']);
+        $this->assertSame('350.000', $ringkasSesudah['tersedia']);
+    }
 }
