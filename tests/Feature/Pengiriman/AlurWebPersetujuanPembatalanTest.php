@@ -314,4 +314,44 @@ class AlurWebPersetujuanPembatalanTest extends TestCase
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->aktif()->count());
         $this->assertSame(1, Cadangan::where('pengiriman_id', $pengiriman->id)->batal()->count());
     }
+
+    public function test_pengiriman_sudah_diberangkatkan_menyembunyikan_aksi_dan_menolak_pembatalan_web(): void
+    {
+        $env = $this->siapkanLingkunganWeb(fisikBeras: '400.000');
+        $pengiriman = $this->buatRencanaLangsung($env, 'KRM-KIRIM-WEB', '120.000');
+
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.setujui', $pengiriman))
+            ->assertSessionHas('sukses');
+
+        $this->actingAs($env['pengelola'])
+            ->post(route('panel.instansi.pengiriman.berangkat', $pengiriman), [
+                'lokasi' => 'Gudang Utama Dayeuhkolot',
+            ])
+            ->assertSessionHas('sukses');
+
+        $urlDetail = route('panel.instansi.pengiriman.show', $pengiriman);
+
+        $this->actingAs($env['pengelola'])
+            ->get($urlDetail)
+            ->assertOk()
+            ->assertSee('Dalam perjalanan')
+            ->assertSee('Selesai')
+            ->assertDontSee('Setujui pengiriman')
+            ->assertDontSee('Batalkan pengiriman');
+
+        $this->actingAs($env['pengelola'])
+            ->from($urlDetail)
+            ->post(route('panel.instansi.pengiriman.batalkan', $pengiriman), [
+                'alasan_batal' => 'Coba batalkan setelah berangkat',
+            ])
+            ->assertRedirect($urlDetail)
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame(Pengiriman::STATUS_DIKIRIM, $pengiriman->fresh()->status);
+        $this->assertDatabaseHas('cadangan', [
+            'pengiriman_id' => $pengiriman->id,
+            'status' => Cadangan::STATUS_SELESAI,
+        ]);
+    }
 }
