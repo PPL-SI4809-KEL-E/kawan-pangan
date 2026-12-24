@@ -94,6 +94,27 @@
         </div>
     </section>
 
+    {{-- Informasi Pembatalan --}}
+    @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DIBATALKAN)
+        <section class="sheet" aria-labelledby="judul-pembatalan">
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2 id="judul-pembatalan">Pengiriman dibatalkan</h2>
+                    <span class="badge badge-kritis">Dibatalkan</span>
+                </div>
+                <dl class="kirim-meta-list">
+                    <div>
+                        <dt>Alasan pembatalan</dt>
+                        <dd>{{ $pengiriman->alasan_batal ?: '-' }}</dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-muted" style="margin: var(--space-3) 0 0;">
+                    Seluruh cadangan stok yang sebelumnya aktif untuk pengiriman ini telah dilepas menjadi Batal.
+                </p>
+            </div>
+        </section>
+    @endif
+
     {{-- Daftar Komoditas Dikirim --}}
     <section class="sheet" aria-labelledby="judul-muatan">
         <div class="sheet-section">
