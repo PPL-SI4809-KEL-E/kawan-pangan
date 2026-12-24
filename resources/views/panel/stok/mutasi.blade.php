@@ -25,6 +25,24 @@
         </div>
     </div></div>
 @else
+@php
+    $ringkasanStok = $ringkasanStok ?? [];
+    $gudangAwal = (string) old('gudang_id', $pilih['gudang']);
+    $komoditasAwal = (string) old('komoditas_id', $pilih['komoditas']);
+    $infoAwal = ($gudangAwal !== '' && $komoditasAwal !== '')
+        ? ($ringkasanStok["{$gudangAwal}:{$komoditasAwal}"] ?? null)
+        : null;
+    $komoditasAwalModel = $komoditasAwal !== ''
+        ? $pilihanKomoditas->firstWhere('id', (int) $komoditasAwal)
+        : null;
+    $satuanAwal = $komoditasAwalModel?->satuan ?? '';
+    $formatAngka = static function (string|float|int $nilai): string {
+        $teks = number_format((float) $nilai, 3, ',', '.');
+
+        return rtrim(rtrim($teks, '0'), ',');
+    };
+@endphp
+
 <form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" novalidate>
     @csrf
     {{-- Token lama dipakai lagi hanya bila belum tercatat; kalau bentrok dengan mutasi lain, pakai token baru. --}}
@@ -52,6 +70,45 @@
                 </select>
                 @error('komoditas_id')<span class="field-error">{{ $message }}</span>@enderror
             </div>
+        </div>
+
+        <div
+            class="mutasi-ketersediaan"
+            id="info-ketersediaan-stok"
+            data-ringkasan-stok='@json($ringkasanStok)'
+            @if ($infoAwal === null) hidden @endif
+            role="status"
+            aria-live="polite"
+        >
+            <div class="mutasi-ketersediaan-grid">
+                <div>
+                    <span class="mutasi-ketersediaan-label">Stok fisik layak</span>
+                    <strong class="num" id="info-stok-fisik">
+                        @if ($infoAwal !== null)
+                            {{ $formatAngka($infoAwal['fisik']) }}{{ $satuanAwal !== '' ? ' '.$satuanAwal : '' }}
+                        @endif
+                    </strong>
+                </div>
+                <div>
+                    <span class="mutasi-ketersediaan-label">Cadangan aktif</span>
+                    <strong class="num" id="info-stok-cadangan">
+                        @if ($infoAwal !== null)
+                            {{ $formatAngka($infoAwal['cadangan_aktif']) }}{{ $satuanAwal !== '' ? ' '.$satuanAwal : '' }}
+                        @endif
+                    </strong>
+                </div>
+                <div>
+                    <span class="mutasi-ketersediaan-label">Stok tersedia (batas keluar)</span>
+                    <strong class="num" id="info-stok-tersedia">
+                        @if ($infoAwal !== null)
+                            {{ $formatAngka($infoAwal['tersedia']) }}{{ $satuanAwal !== '' ? ' '.$satuanAwal : '' }}
+                        @endif
+                    </strong>
+                </div>
+            </div>
+            <p class="mutasi-ketersediaan-catatan" id="info-stok-catatan" @if ($infoAwal === null || (float) $infoAwal['cadangan_aktif'] <= 0) hidden @endif>
+                Sebagian stok sedang dicadangkan untuk pengiriman aktif. Mutasi keluar atau penurunan stock opname hanya dapat memakai stok tersedia.
+            </p>
         </div>
     </div>
 
@@ -111,6 +168,10 @@
     .mutasi-opsi:has(input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
     .mutasi-aksi { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .mutasi-form .field:last-child { margin-bottom: 0; }
+    .mutasi-ketersediaan { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-subtle, #f8fafc); }
+    .mutasi-ketersediaan-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .mutasi-ketersediaan-label { display: block; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+    .mutasi-ketersediaan-catatan { margin: var(--space-2) 0 0; font-size: var(--font-size-xs); color: var(--color-text-muted); }
     @media (min-width: 768px) { .mutasi-pilihan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 1024px) { .mutasi-pilihan { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
@@ -120,12 +181,43 @@
 <script>
     // Bantuan tampilan saja; semua validasi tetap di server.
     (() => {
+        const gudang = document.getElementById('gudang_id');
         const komoditas = document.getElementById('komoditas_id');
         const satuan = document.getElementById('satuan-jumlah');
         const label = document.getElementById('label-jumlah');
         const bantuan = document.getElementById('bantuan-jumlah');
+        const kotakInfo = document.getElementById('info-ketersediaan-stok');
+        const infoFisik = document.getElementById('info-stok-fisik');
+        const infoCadangan = document.getElementById('info-stok-cadangan');
+        const infoTersedia = document.getElementById('info-stok-tersedia');
+        const infoCatatan = document.getElementById('info-stok-catatan');
         if (!komoditas) return;
-        const perbaruiSatuan = () => { satuan.textContent = komoditas.selectedOptions[0]?.dataset.satuan || ''; };
+        const ringkasanStok = kotakInfo ? JSON.parse(kotakInfo.dataset.ringkasanStok || '{}') : {};
+        const formatAngka = (nilai) => {
+            const angka = Number(nilai);
+            if (!Number.isFinite(angka)) return '0';
+            return angka.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+        };
+        const perbaruiInfoStok = () => {
+            if (!kotakInfo || !gudang) return;
+            const kunci = `${gudang.value}:${komoditas.value}`;
+            const data = gudang.value && komoditas.value ? ringkasanStok[kunci] : null;
+            if (!data) {
+                kotakInfo.hidden = true;
+                return;
+            }
+            const unit = komoditas.selectedOptions[0]?.dataset.satuan || '';
+            const akhiran = unit ? ` ${unit}` : '';
+            if (infoFisik) infoFisik.textContent = `${formatAngka(data.fisik)}${akhiran}`;
+            if (infoCadangan) infoCadangan.textContent = `${formatAngka(data.cadangan_aktif)}${akhiran}`;
+            if (infoTersedia) infoTersedia.textContent = `${formatAngka(data.tersedia)}${akhiran}`;
+            if (infoCatatan) infoCatatan.hidden = Number(data.cadangan_aktif) <= 0;
+            kotakInfo.hidden = false;
+        };
+        const perbaruiSatuan = () => {
+            satuan.textContent = komoditas.selectedOptions[0]?.dataset.satuan || '';
+            perbaruiInfoStok();
+        };
         const perbaruiJenis = () => {
             const opname = document.querySelector('input[name="jenis"]:checked')?.value === 'PENYESUAIAN';
             label.firstChild.textContent = opname ? 'Jumlah fisik hasil hitung ' : 'Jumlah ';
@@ -133,6 +225,7 @@
                 ? 'Isi total stok yang benar-benar ada di gudang sekarang, bukan selisihnya.'
                 : 'Boleh desimal sampai 3 angka, misalnya 12,5.';
         };
+        gudang?.addEventListener('change', perbaruiInfoStok);
         komoditas.addEventListener('change', perbaruiSatuan);
         document.querySelectorAll('input[name="jenis"]').forEach((r) => r.addEventListener('change', perbaruiJenis));
         perbaruiSatuan();
