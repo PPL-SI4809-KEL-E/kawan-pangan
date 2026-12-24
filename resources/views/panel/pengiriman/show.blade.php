@@ -28,10 +28,11 @@
 
 @section('content')
 @php($info = $pengiriman->infoStatus())
+@php($prefixRute = $prefixRute ?? 'panel.instansi.pengiriman')
 
 <div class="page-header">
     <div>
-        <a class="btn btn-ghost btn-sm btn-back" href="{{ route('panel.instansi.pengiriman.index') }}">
+        <a class="btn btn-ghost btn-sm btn-back" href="{{ route($prefixRute.'.index') }}">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Daftar pengiriman
         </a>
         <h1>Pengiriman <span class="mono">{{ $pengiriman->no_resi }}</span></h1>
@@ -72,6 +73,10 @@
                 <div>
                     <dt>Petugas lapangan</dt>
                     <dd>{{ $pengiriman->petugas?->name ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Disetujui oleh</dt>
+                    <dd>{{ $pengiriman->penyetuju?->name ?? '-' }}</dd>
                 </div>
                 <div>
                     <dt>Disetujui pada</dt>
@@ -123,6 +128,77 @@
             @endif
         </div>
     </section>
+
+    {{-- Ringkasan Cadangan Stok --}}
+    @if ($pengiriman->cadangan->isNotEmpty())
+        <section class="sheet" aria-labelledby="judul-cadangan">
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2 id="judul-cadangan">Cadangan stok</h2>
+                    <span class="text-xs text-muted num">{{ $pengiriman->cadangan->count() }} baris</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Komoditas</th>
+                                <th scope="col" class="actions">Jumlah dicadangkan</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Dicatat pada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pengiriman->cadangan as $cadangan)
+                                @php($kelasCadangan = match ($cadangan->status) {
+                                    \App\Models\Cadangan::STATUS_AKTIF => 'badge-info',
+                                    \App\Models\Cadangan::STATUS_SELESAI => 'badge-aman',
+                                    default => 'badge-netral',
+                                })
+                                @php($labelCadangan = match ($cadangan->status) {
+                                    \App\Models\Cadangan::STATUS_AKTIF => 'Aktif',
+                                    \App\Models\Cadangan::STATUS_SELESAI => 'Selesai',
+                                    \App\Models\Cadangan::STATUS_BATAL => 'Batal',
+                                    default => $cadangan->status,
+                                })
+                                <tr>
+                                    <td><strong>{{ $cadangan->stok?->komoditas?->nama ?? 'Stok #'.$cadangan->stok_id }}</strong></td>
+                                    <td class="actions num">
+                                        {{ rtrim(rtrim(number_format((float) $cadangan->jumlah, 3, ',', '.'), '0'), ',') }}
+                                        {{ $cadangan->stok?->komoditas?->satuan ?? '' }}
+                                    </td>
+                                    <td><span class="badge {{ $kelasCadangan }}">{{ $labelCadangan }}</span></td>
+                                    <td class="num">{{ $cadangan->dibuat_pada ? $cadangan->dibuat_pada->translatedFormat('d M Y, H:i') : '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Aksi 0: Setujui Pengiriman (DIRENCANAKAN -> DISETUJUI + Cadangan AKTIF) --}}
+    @if (! empty($bolehSetujui))
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Persetujuan pengiriman</h2>
+                    <span class="badge badge-netral">Direncanakan</span>
+                </div>
+                <p class="text-sm text-muted">
+                    Saat disetujui, status pengiriman berubah menjadi <strong>Siap berangkat</strong> dan stok gudang asal dicadangkan aktif sesuai jumlah muatan dalam satu transaksi atomik.
+                </p>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-primary btn-block">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
+                    Setujui pengiriman
+                </button>
+            </div>
+        </form>
+    @endif
 
     {{-- Aksi 1: Berangkatkan Pengiriman (DISETUJUI -> DIKIRIM) --}}
     @if ($bolehBerangkatkan)
