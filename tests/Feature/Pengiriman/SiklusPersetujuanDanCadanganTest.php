@@ -16,6 +16,7 @@ use App\Models\Wilayah;
 use App\Services\LayananPersetujuanPengiriman;
 use App\Services\LayananStok;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SiklusPersetujuanDanCadanganTest extends TestCase
@@ -174,5 +175,38 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
             $this->assertTrue($baris->is_contoh);
             $this->assertTrue($baris->adalahAktif());
         }
+    }
+
+    public function test_persetujuan_ditolak_jika_instansi_pemilik_gudang_asal_nonaktif(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        $pengiriman = Pengiriman::create([
+            'no_resi' => 'KRM-INST-NONAKTIF',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '50.000',
+        ]);
+
+        $env['instansi']->forceFill(['aktif' => false])->save();
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+            $this->fail('Persetujuan dari instansi nonaktif seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('gudang_asal_id', $e->errors());
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
     }
 }
