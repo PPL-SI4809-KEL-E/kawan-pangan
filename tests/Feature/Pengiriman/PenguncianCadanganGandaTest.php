@@ -210,4 +210,42 @@ class PenguncianCadanganGandaTest extends TestCase
         $this->assertSame('200.000', $this->layananStok->totalCadanganAktif($env['stokBeras']));
         $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
     }
+
+    public function test_cadangan_aktif_di_gudang_a_tidak_mengurangi_stok_tersedia_gudang_b(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '300.000');
+
+        $gudangB = Gudang::create([
+            'kode_gudang' => 'GDG-KUNCI-02',
+            'nama' => 'Gudang Cabang Bojongsoang',
+            'instansi_id' => $env['instansi']->id,
+            'kode_wilayah' => '32.04.12',
+            'alamat' => 'Jl. Bojongsoang No. 8',
+            'latitude' => -6.97,
+            'longitude' => 107.64,
+            'aktif' => true,
+        ]);
+
+        $stokBerasGudangB = Stok::create([
+            'gudang_id' => $gudangB->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_fisik_layak' => '250.000',
+            'mulai_pencatatan_lengkap' => now()->subDays(30)->toDateString(),
+            'diperbarui_pada' => now(),
+        ]);
+
+        // Habiskan seluruh stok tersedia di Gudang A lewat persetujuan pengiriman.
+        $pGudangA = $this->buatRencanaTunggal('KRM-GDG-A', $env['gudang'], $env['pengelola'], $env['petugas'], $env['beras'], '300.000');
+        $this->layananPersetujuan->setujuiPengiriman($pGudangA, $env['pengelola']);
+
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($env['stokBeras']));
+        $this->assertSame('250.000', $this->layananStok->hitungStokTersedia($stokBerasGudangB));
+
+        // Persetujuan pengiriman di Gudang B untuk komoditas yang sama tetap lolos penuh.
+        $pGudangB = $this->buatRencanaTunggal('KRM-GDG-B', $gudangB, $env['pengelola'], $env['petugas'], $env['beras'], '250.000');
+        $hasilB = $this->layananPersetujuan->setujuiPengiriman($pGudangB, $env['pengelola']);
+
+        $this->assertSame(Pengiriman::STATUS_DISETUJUI, $hasilB->status);
+        $this->assertSame('0.000', $this->layananStok->hitungStokTersedia($stokBerasGudangB));
+    }
 }
