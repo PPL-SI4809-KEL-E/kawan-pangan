@@ -34,14 +34,29 @@ class MutasiStokController extends Controller
 
     private const JENIS_KELUAR = [MutasiStok::JENIS_PENYALURAN, MutasiStok::JENIS_RUSAK];
 
-    public function create(Request $request): View
+    public function create(Request $request, LayananStok $layanan): View
     {
         $this->pastikanPengelola($request);
 
+        $pilihanGudang = Gudang::where('instansi_id', $request->user()->instansi_id)
+            ->orderBy('nama')
+            ->get(['id', 'nama']);
+
+        $ringkasanStok = $pilihanGudang->isEmpty()
+            ? []
+            : Stok::query()
+                ->whereIn('gudang_id', $pilihanGudang->pluck('id'))
+                ->get(['id', 'gudang_id', 'komoditas_id', 'jumlah_fisik_layak'])
+                ->mapWithKeys(fn (Stok $stok): array => [
+                    "{$stok->gudang_id}:{$stok->komoditas_id}" => $layanan->ringkasKetersediaanStok($stok),
+                ])
+                ->all();
+
         return view('panel.stok.mutasi', [
-            'pilihanGudang' => Gudang::where('instansi_id', $request->user()->instansi_id)->orderBy('nama')->get(['id', 'nama']),
+            'pilihanGudang' => $pilihanGudang,
             'pilihanKomoditas' => Komoditas::orderBy('nama')->get(['id', 'nama', 'satuan']),
             'jenisMutasi' => self::JENIS,
+            'ringkasanStok' => $ringkasanStok,
             'pilih' => [
                 'gudang' => $request->integer('gudang') ?: null,
                 'komoditas' => $request->integer('komoditas') ?: null,

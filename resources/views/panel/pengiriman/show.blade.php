@@ -28,6 +28,7 @@
 
 @section('content')
 @php($info = $pengiriman->infoStatus())
+@php($prefixRute = $prefixRute ?? 'panel.instansi.pengiriman')
 
 <div class="page-header">
     <div>
@@ -82,6 +83,10 @@
                     <dd>{{ $pengiriman->petugas?->name ?? '-' }}</dd>
                 </div>
                 <div>
+                    <dt>Disetujui oleh</dt>
+                    <dd>{{ $pengiriman->penyetuju?->name ?? '-' }}</dd>
+                </div>
+                <div>
                     <dt>Disetujui pada</dt>
                     <dd class="num">{{ $pengiriman->disetujui_pada ? $pengiriman->disetujui_pada->translatedFormat('d M Y, H:i') : '-' }}</dd>
                 </div>
@@ -96,6 +101,27 @@
             </dl>
         </div>
     </section>
+
+    {{-- Informasi Pembatalan --}}
+    @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DIBATALKAN)
+        <section class="sheet" aria-labelledby="judul-pembatalan">
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2 id="judul-pembatalan">Pengiriman dibatalkan</h2>
+                    <span class="badge badge-kritis">Dibatalkan</span>
+                </div>
+                <dl class="kirim-meta-list">
+                    <div>
+                        <dt>Alasan pembatalan</dt>
+                        <dd>{{ $pengiriman->alasan_batal ?: '-' }}</dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-muted" style="margin: var(--space-3) 0 0;">
+                    Seluruh cadangan stok yang sebelumnya aktif untuk pengiriman ini telah dilepas menjadi Batal.
+                </p>
+            </div>
+        </section>
+    @endif
 
     {{-- Daftar Komoditas Dikirim --}}
     <section class="sheet" aria-labelledby="judul-muatan">
@@ -132,6 +158,77 @@
         </div>
     </section>
 
+    {{-- Ringkasan Cadangan Stok --}}
+    @if ($pengiriman->cadangan->isNotEmpty())
+        <section class="sheet" aria-labelledby="judul-cadangan">
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2 id="judul-cadangan">Cadangan stok</h2>
+                    <span class="text-xs text-muted num">{{ $pengiriman->cadangan->count() }} baris</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Komoditas</th>
+                                <th scope="col" class="actions">Jumlah dicadangkan</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Dicatat pada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pengiriman->cadangan as $cadangan)
+                                @php($kelasCadangan = match ($cadangan->status) {
+                                    \App\Models\Cadangan::STATUS_AKTIF => 'badge-info',
+                                    \App\Models\Cadangan::STATUS_SELESAI => 'badge-aman',
+                                    default => 'badge-netral',
+                                })
+                                @php($labelCadangan = match ($cadangan->status) {
+                                    \App\Models\Cadangan::STATUS_AKTIF => 'Aktif',
+                                    \App\Models\Cadangan::STATUS_SELESAI => 'Selesai',
+                                    \App\Models\Cadangan::STATUS_BATAL => 'Batal',
+                                    default => $cadangan->status,
+                                })
+                                <tr>
+                                    <td><strong>{{ $cadangan->stok?->komoditas?->nama ?? 'Stok #'.$cadangan->stok_id }}</strong></td>
+                                    <td class="actions num">
+                                        {{ rtrim(rtrim(number_format((float) $cadangan->jumlah, 3, ',', '.'), '0'), ',') }}
+                                        {{ $cadangan->stok?->komoditas?->satuan ?? '' }}
+                                    </td>
+                                    <td><span class="badge {{ $kelasCadangan }}">{{ $labelCadangan }}</span></td>
+                                    <td class="num">{{ $cadangan->dibuat_pada ? $cadangan->dibuat_pada->translatedFormat('d M Y, H:i') : '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Aksi 0: Setujui Pengiriman (DIRENCANAKAN -> DISETUJUI + Cadangan AKTIF) --}}
+    @if (! empty($bolehSetujui))
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Persetujuan pengiriman</h2>
+                    <span class="badge badge-netral">Direncanakan</span>
+                </div>
+                <p class="text-sm text-muted">
+                    Saat disetujui, status pengiriman berubah menjadi <strong>Siap berangkat</strong> dan stok gudang asal dicadangkan aktif sesuai jumlah muatan dalam satu transaksi atomik.
+                </p>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-primary btn-block">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
+                    Setujui pengiriman
+                </button>
+            </div>
+        </form>
+    @endif
+
     {{-- Aksi 1: Berangkatkan Pengiriman (DISETUJUI -> DIKIRIM) --}}
     @if ($bolehBerangkatkan)
         <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}">
@@ -161,6 +258,47 @@
                 <button type="submit" class="btn btn-primary btn-block">
                     <svg class="icon icon-sm" aria-hidden="true"><use href="#i-truck"/></svg>
                     Berangkatkan pengiriman
+                </button>
+            </div>
+        </form>
+    @endif
+
+    {{-- Aksi Pembatalan Pengiriman (DIRENCANAKAN / DISETUJUI -> DIBATALKAN + Lepas Cadangan) --}}
+    @if (! empty($bolehBatalkan))
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}">
+            @csrf
+            <div class="sheet-section">
+                <div class="sheet-head">
+                    <h2>Batalkan pengiriman</h2>
+                    <span class="badge badge-kritis">Pembatalan</span>
+                </div>
+                <p class="text-sm text-muted">
+                    @if ($pengiriman->status === \App\Models\Pengiriman::STATUS_DISETUJUI)
+                        Membatalkan pengiriman akan mengubah status menjadi <strong>Dibatalkan</strong> dan otomatis melepas seluruh cadangan stok aktif menjadi <strong>Batal</strong> sehingga stok kembali tersedia.
+                    @else
+                        Membatalkan rencana pengiriman akan mengubah status menjadi <strong>Dibatalkan</strong>.
+                    @endif
+                </p>
+
+                <div class="field @error('alasan_batal') has-error @enderror" style="margin-top: var(--space-4); margin-bottom: 0;">
+                    <label for="alasan-batal">Alasan pembatalan <span class="required">*</span></label>
+                    <textarea
+                        class="textarea"
+                        id="alasan-batal"
+                        name="alasan_batal"
+                        rows="2"
+                        maxlength="255"
+                        required
+                        placeholder="Tuliskan alasan pembatalan pengiriman, misalnya armada dialihkan atau kebutuhan sudah terpenuhi"
+                    >{{ old('alasan_batal') }}</textarea>
+                    <span class="field-help">Wajib diisi, maksimal 255 karakter.</span>
+                    @error('alasan_batal')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+            </div>
+
+            <div class="action-bar kirim-action-bar">
+                <button type="submit" class="btn btn-danger btn-block">
+                    Batalkan pengiriman
                 </button>
             </div>
         </form>

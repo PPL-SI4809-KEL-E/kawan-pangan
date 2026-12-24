@@ -55,10 +55,25 @@ class LayananPengiriman
                 ]);
             }
 
+            $komoditasIds = $terkunci->detail
+                ->pluck('komoditas_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $stokTerkunci = Stok::query()
+                ->where('gudang_id', $terkunci->gudang_asal_id)
+                ->whereIn('komoditas_id', $komoditasIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('komoditas_id');
+
             foreach ($terkunci->detail as $item) {
-                $stok = Stok::where('gudang_id', $terkunci->gudang_asal_id)
-                    ->where('komoditas_id', $item->komoditas_id)
-                    ->first();
+                /** @var Stok|null $stok */
+                $stok = $stokTerkunci->get((int) $item->komoditas_id);
 
                 if (! $stok) {
                     throw ValidationException::withMessages([

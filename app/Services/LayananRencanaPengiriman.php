@@ -121,29 +121,49 @@ class LayananRencanaPengiriman
             ->whereIn('id', $komoditasIds)
             ->get(['id', 'nama', 'satuan'])
             ->keyBy('id');
+        $daftarStok = Stok::query()
+            ->where('gudang_id', $gudangId)
+            ->whereIn('komoditas_id', $komoditasIds)
+            ->get()
+            ->keyBy('komoditas_id');
 
         $errors = [];
 
         foreach ($detailTervalidasi as $indeks => $item) {
             $komoditasId = (int) $item['komoditas_id'];
             $jumlahDikirim = (string) $item['jumlah_dikirim'];
-            $stokTersedia = $this->ambilStokTersediaGudang($gudangId, $komoditasId, $kecualikanPengirimanId);
+            /** @var Stok|null $stok */
+            $stok = $daftarStok->get($komoditasId);
+            $ringkasan = $stok !== null
+                ? $this->layananStok->ringkasKetersediaanStok($stok, $kecualikanPengirimanId)
+                : ['fisik' => '0.000', 'cadangan_aktif' => '0.000', 'tersedia' => '0.000'];
 
-            if (bccomp($jumlahDikirim, $stokTersedia, 3) > 0) {
+            if (bccomp($jumlahDikirim, $ringkasan['tersedia'], 3) > 0) {
                 $komoditas = $daftarKomoditas->get($komoditasId);
                 $namaKomoditas = $komoditas?->nama ?? "Komoditas #{$komoditasId}";
                 $satuan = $komoditas && trim((string) $komoditas->satuan) !== '' ? ' '.$komoditas->satuan : '';
 
-                $errors["detail.{$indeks}.jumlah_dikirim"] = [
-                    sprintf(
+                $pesan = bccomp($ringkasan['cadangan_aktif'], '0.000', 3) > 0
+                    ? sprintf(
+                        'Jumlah dikirim %s (%s%s) melebihi stok tersedia di gudang asal (%s%s; %s%s sedang dicadangkan pengiriman aktif).',
+                        $namaKomoditas,
+                        $jumlahDikirim,
+                        $satuan,
+                        $ringkasan['tersedia'],
+                        $satuan,
+                        $ringkasan['cadangan_aktif'],
+                        $satuan,
+                    )
+                    : sprintf(
                         'Jumlah dikirim %s (%s%s) melebihi stok tersedia di gudang asal (%s%s).',
                         $namaKomoditas,
                         $jumlahDikirim,
                         $satuan,
-                        $stokTersedia,
+                        $ringkasan['tersedia'],
                         $satuan,
-                    ),
-                ];
+                    );
+
+                $errors["detail.{$indeks}.jumlah_dikirim"] = [$pesan];
             }
         }
 
@@ -188,9 +208,16 @@ class LayananRencanaPengiriman
             );
             $this->validasiSisaKebutuhan($modelLaporan, $detailTervalidasi);
 
+            $komoditasIds = array_values(array_unique(array_map(
+                static fn (array $item): int => (int) $item['komoditas_id'],
+                $detailTervalidasi,
+            )));
+            sort($komoditasIds);
+
             Stok::query()
                 ->where('gudang_id', $modelGudang->id)
-                ->whereIn('komoditas_id', array_column($detailTervalidasi, 'komoditas_id'))
+                ->whereIn('komoditas_id', $komoditasIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
 

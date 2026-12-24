@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cadangan;
 use App\Models\Checkpoint;
 use App\Models\Pengiriman;
+use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
+use App\Services\LayananPersetujuanPengiriman;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,11 +28,11 @@ class PengirimanController extends Controller
         $user = $request->user();
         $statusFilter = strtoupper(trim((string) $request->query('status', 'SEMUA')));
         $statusValid = [
+            Pengiriman::STATUS_DIRENCANAKAN,
             Pengiriman::STATUS_DISETUJUI,
             Pengiriman::STATUS_DIKIRIM,
             Pengiriman::STATUS_TIBA,
             Pengiriman::STATUS_SELESAI,
-            Pengiriman::STATUS_DIRENCANAKAN,
             Pengiriman::STATUS_DIBATALKAN,
         ];
         if (! in_array($statusFilter, $statusValid, true)) {
@@ -76,6 +79,7 @@ class PengirimanController extends Controller
             'pembuat',
             'penyetuju',
             'detail.komoditas',
+            'cadangan.stok.komoditas',
             'checkpoints.petugas',
         ]);
 
@@ -84,12 +88,70 @@ class PengirimanController extends Controller
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
             'prefixRute' => $user->prefixRutePengiriman(),
+            'bolehSetujui' => $user->can('approve', $pengiriman)
+                && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
+            'bolehBatalkan' => $user->can('cancel', $pengiriman)
+                && $pengiriman->bisaDibatalkan(),
             // Keberangkatan dan checkpoint dikerjakan dari panel instansi, bukan panel Superadmin.
             'bolehBerangkatkan' => $user->isBadanResmi() && $user->can('update', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DISETUJUI,
             'bolehUpdateCheckpoint' => $user->isBadanResmi() && $user->can('updateCheckpoint', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIKIRIM,
         ]);
+    }
+
+    public function setujui(
+        Request $request,
+        Pengiriman $pengiriman,
+        LayananPersetujuanPengiriman $layanan,
+    ): RedirectResponse {
+        Gate::authorize('approve', $pengiriman);
+
+        $pengiriman = $layanan->setujuiPengiriman(
+            pengiriman: $pengiriman,
+            penyetuju: $request->user(),
+        );
+
+        $jumlahCadangan = $pengiriman->cadangan->count();
+
+        return redirect()
+            ->route($request->user()->prefixRutePengiriman().'.show', $pengiriman)
+            ->with('sukses', "Pengiriman {$pengiriman->no_resi} berhasil disetujui. {$jumlahCadangan} cadangan stok aktif telah dicatat.");
+    }
+
+    public function batalkan(
+        Request $request,
+        Pengiriman $pengiriman,
+        LayananPembatalanPengiriman $layanan,
+    ): RedirectResponse {
+        Gate::authorize('cancel', $pengiriman);
+
+        $data = $request->validate([
+            'alasan_batal' => ['required', 'string', 'max:255'],
+        ], [
+            'alasan_batal.required' => 'Alasan pembatalan pengiriman wajib diisi.',
+            'alasan_batal.max' => 'Alasan pembatalan maksimal 255 karakter.',
+        ]);
+
+        $cadanganAktifSebelum = $pengiriman->cadanganAktif()->count();
+
+        $pengiriman = $layanan->batalkanPengiriman(
+            pengiriman: $pengiriman,
+            pembatal: $request->user(),
+            alasanBatal: $data['alasan_batal'],
+        );
+
+        $cadanganBatal = $pengiriman->cadangan
+            ->where('status', Cadangan::STATUS_BATAL)
+            ->count();
+
+        $pesan = $cadanganAktifSebelum > 0
+            ? "Pengiriman {$pengiriman->no_resi} dibatalkan. {$cadanganBatal} cadangan stok telah dilepas menjadi Batal."
+            : "Pengiriman {$pengiriman->no_resi} berhasil dibatalkan.";
+
+        return redirect()
+            ->route($request->user()->prefixRutePengiriman().'.show', $pengiriman)
+            ->with('sukses', $pesan);
     }
 
     public function berangkatkan(
