@@ -240,4 +240,18 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
     }
+
+    public function test_persetujuan_ditolak_jika_pengiriman_id_tidak_ditemukan(): void
+    {
+        $env = $this->siapkanLingkungan();
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman(999999, $env['pengelola']);
+            $this->fail('Persetujuan untuk pengiriman_id tidak ada seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('pengiriman_id', $e->errors());
+        }
+
+        $this->assertDatabaseCount('cadangan', 0);
+    }
 }
