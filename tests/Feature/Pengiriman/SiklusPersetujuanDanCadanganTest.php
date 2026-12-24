@@ -209,4 +209,35 @@ class SiklusPersetujuanDanCadanganTest extends TestCase
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
         $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
     }
+
+    public function test_persetujuan_ditolak_jika_ada_item_detail_bernilai_nol(): void
+    {
+        $env = $this->siapkanLingkungan(fisikBeras: '200.000');
+
+        $pengiriman = Pengiriman::create([
+            'no_resi' => 'KRM-ITEM-NOL',
+            'gudang_asal_id' => $env['gudang']->id,
+            'kode_wilayah_tujuan' => '32.04.12',
+            'pembuat_id' => $env['pengelola']->id,
+            'petugas_id' => $env['petugas']->id,
+            'status' => Pengiriman::STATUS_DIRENCANAKAN,
+            'jadwal_berangkat' => now()->addDay(),
+        ]);
+
+        DetailPengiriman::create([
+            'pengiriman_id' => $pengiriman->id,
+            'komoditas_id' => $env['beras']->id,
+            'jumlah_dikirim' => '0.000',
+        ]);
+
+        try {
+            $this->layananPersetujuan->setujuiPengiriman($pengiriman, $env['pengelola']);
+            $this->fail('Persetujuan dengan jumlah_dikirim 0.000 seharusnya ditolak.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('detail', $e->errors());
+        }
+
+        $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->fresh()->status);
+        $this->assertSame(0, Cadangan::where('pengiriman_id', $pengiriman->id)->count());
+    }
 }
