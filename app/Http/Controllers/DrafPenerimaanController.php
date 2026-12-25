@@ -6,6 +6,7 @@ use App\Models\Gudang;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\User;
+use App\Services\LayananKebutuhanLaporan;
 use App\Services\LayananStok;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -183,6 +184,15 @@ class DrafPenerimaanController extends Controller
         $pengiriman->status = Pengiriman::STATUS_SELESAI;
         $pengiriman->draf_penerimaan = null;
         $pengiriman->save();
-        $pengiriman->laporan()->where('status', Laporan::STATUS_DIVERIFIKASI)->update(['status' => Laporan::STATUS_SELESAI]);
+
+        $laporan = $pengiriman->laporan()
+            ->whereIn('status', Laporan::STATUS_SIAP_DIKIRIM)
+            ->lockForUpdate()
+            ->first();
+        $laporan?->update([
+            'status' => app(LayananKebutuhanLaporan::class)->terpenuhi($laporan)
+                ? Laporan::STATUS_SELESAI
+                : Laporan::STATUS_DITERIMA_SEBAGIAN,
+        ]);
     }
 }

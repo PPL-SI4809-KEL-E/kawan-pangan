@@ -164,6 +164,33 @@ class DrafPenerimaanTest extends TestCase
         $this->assertDatabaseMissing('mutasi_stok', ['pengiriman_id' => $this->kiriman->id, 'jenis' => MutasiStok::JENIS_PENERIMAAN]);
     }
 
+    public function test_penerimaan_kurang_membuat_laporan_diterima_sebagian_lalu_selesai_setelah_susulan(): void
+    {
+        $detail = $this->kiriman->detail()->sole();
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-SEBAGIAN', 'pelapor_id' => auth()->id(), 'kode_wilayah' => $this->kiriman->kode_wilayah_tujuan,
+            'jenis' => 'KEKURANGAN_STOK', 'urgensi' => 'SEDANG', 'status' => Laporan::STATUS_DIVERIFIKASI, 'dibuat_pada' => now(),
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $detail->komoditas_id, 'jumlah_dibutuhkan' => '10']);
+        $this->kiriman->update(['laporan_id' => $laporan->id]);
+        $susulan = $this->kiriman->replicate(['draf_penerimaan'])->fill(['no_resi' => 'RESI-SUSULAN']);
+        $susulan->save();
+        $itemSusulan = $susulan->detail()->create(['komoditas_id' => $detail->komoditas_id, 'jumlah_dikirim' => '4']);
+        $gudang = $this->buatGudangTujuan();
+        $terima = fn (Pengiriman $kiriman, int $item, string $jumlah) => $this->put(route('panel.wilayah.penerimaan.simpan', $kiriman), [
+            'final' => '1',
+            'item' => [$item => ['jumlah' => $jumlah, 'alasan' => 'Lainnya']],
+            'gudang_tujuan_id' => $gudang->id,
+            'foto' => [UploadedFile::fake()->image('bukti.png')],
+        ])->assertSessionHasNoErrors();
+
+        $terima($this->kiriman, $this->item, '6');
+        $this->assertSame(Laporan::STATUS_DITERIMA_SEBAGIAN, $laporan->fresh()->status);
+
+        $terima($susulan, $itemSusulan->id, '4');
+        $this->assertSame(Laporan::STATUS_SELESAI, $laporan->fresh()->status);
+    }
+
     private function buatGudangTujuan(): Gudang
     {
         return Gudang::create([
