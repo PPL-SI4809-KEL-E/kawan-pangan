@@ -29,6 +29,7 @@ class LayananRingkasanPanel
     public const STATUS_LAPORAN_DIPROSES = [
         Laporan::STATUS_DIAJUKAN,
         Laporan::STATUS_DIVERIFIKASI,
+        Laporan::STATUS_DITERIMA_SEBAGIAN,
     ];
 
     public function __construct(private readonly LayananEstimasiStok $estimasi = new LayananEstimasiStok) {}

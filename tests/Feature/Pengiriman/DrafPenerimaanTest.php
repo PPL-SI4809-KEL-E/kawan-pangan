@@ -144,8 +144,7 @@ class DrafPenerimaanTest extends TestCase
         $gudang->update(['aktif' => false]);
         $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
             ->assertSessionHasErrors('gudang_tujuan_id');
-        $gudang->update(['aktif' => true, 'kode_wilayah' => $this->kiriman->gudangAsal->kode_wilayah]);
-        $this->assertNotSame($this->kiriman->kode_wilayah_tujuan, $gudang->kode_wilayah);
+        $gudang->update(['aktif' => true, 'kode_wilayah' => '32.73.01']);
         $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
             ->assertSessionHasErrors('gudang_tujuan_id');
         $this->assertDatabaseCount('penerimaan', 0);
@@ -161,6 +160,58 @@ class DrafPenerimaanTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('detail_penerimaan', ['jumlah_diterima' => 0, 'alasan_selisih' => 'Lainnya']);
+        $this->assertDatabaseMissing('mutasi_stok', ['pengiriman_id' => $this->kiriman->id, 'jenis' => MutasiStok::JENIS_PENERIMAAN]);
+    }
+
+    public function test_penerimaan_kurang_membuat_laporan_diterima_sebagian_lalu_selesai_setelah_susulan(): void
+    {
+        $detail = $this->kiriman->detail()->sole();
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-SEBAGIAN', 'pelapor_id' => auth()->id(), 'kode_wilayah' => $this->kiriman->kode_wilayah_tujuan,
+            'jenis' => 'KEKURANGAN_STOK', 'urgensi' => 'SEDANG', 'status' => Laporan::STATUS_DIVERIFIKASI, 'dibuat_pada' => now(),
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $detail->komoditas_id, 'jumlah_dibutuhkan' => '10']);
+        $this->kiriman->update(['laporan_id' => $laporan->id]);
+        $susulan = $this->kiriman->replicate(['draf_penerimaan'])->fill(['no_resi' => 'RESI-SUSULAN']);
+        $susulan->save();
+        $itemSusulan = $susulan->detail()->create(['komoditas_id' => $detail->komoditas_id, 'jumlah_dikirim' => '4']);
+        $gudang = $this->buatGudangTujuan();
+        $terima = fn (Pengiriman $kiriman, int $item, string $jumlah) => $this->put(route('panel.wilayah.penerimaan.simpan', $kiriman), [
+            'final' => '1',
+            'item' => [$item => ['jumlah' => $jumlah, 'alasan' => 'Lainnya']],
+            'gudang_tujuan_id' => $gudang->id,
+            'foto' => [UploadedFile::fake()->image('bukti.png')],
+        ])->assertSessionHasNoErrors();
+
+        $terima($this->kiriman, $this->item, '6');
+        $this->assertSame(Laporan::STATUS_DITERIMA_SEBAGIAN, $laporan->fresh()->status);
+
+        $terima($susulan, $itemSusulan->id, '4');
+        $this->assertSame(Laporan::STATUS_SELESAI, $laporan->fresh()->status);
+    }
+
+    public function test_tujuan_desa_bisa_diterima_gudang_kecamatan_tetapi_bukan_gudang_asal(): void
+    {
+        $gudang = $this->buatGudangTujuan();
+        $gudang->update(['kode_wilayah' => '32.04.12']);
+        $isian = ['final' => '1', 'item' => [$this->item => ['jumlah' => '1', 'alasan' => 'Lainnya']]];
+        $foto = fn () => ['foto' => [UploadedFile::fake()->image('bukti.png')]];
+
+        $this->get($this->url)->assertSee('Gudang penerima uji')->assertDontSee('>'.$this->kiriman->gudangAsal->nama.'</option>', false);
+        $this->put($this->url, $isian + $foto() + ['gudang_tujuan_id' => $this->kiriman->gudang_asal_id])->assertSessionHasErrors('gudang_tujuan_id');
+        $this->put($this->url, $isian + $foto() + ['gudang_tujuan_id' => $gudang->id])->assertSessionHasNoErrors();
+        $this->assertSame('1.000', Stok::where('gudang_id', $gudang->id)->sole()->jumlah_fisik_layak);
+    }
+
+    public function test_tanpa_gudang_penerima_konfirmasi_tetap_tercatat_tanpa_mutasi_masuk(): void
+    {
+        $this->put($this->url, [
+            'final' => '1',
+            'item' => [$this->item => ['jumlah' => '1', 'alasan' => 'Lainnya']],
+            'foto' => [UploadedFile::fake()->image('bukti.png')],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(Pengiriman::STATUS_SELESAI, $this->kiriman->fresh()->status);
         $this->assertDatabaseMissing('mutasi_stok', ['pengiriman_id' => $this->kiriman->id, 'jenis' => MutasiStok::JENIS_PENERIMAAN]);
     }
 

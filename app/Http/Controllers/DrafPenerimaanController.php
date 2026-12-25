@@ -6,6 +6,7 @@ use App\Models\Gudang;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\User;
+use App\Services\LayananKebutuhanLaporan;
 use App\Services\LayananStok;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -87,7 +88,10 @@ class DrafPenerimaanController extends Controller
                 $gudang = null;
                 if ($final && $adaBarang) {
                     $gudang = $this->gudangTujuan($kiriman)->whereKey($data['gudang_tujuan_id'] ?? 0)->lockForUpdate()->first();
-                    if ($gudang === null) {
+                    // Tanpa satu pun gudang penerima, barang dianggap langsung dibagikan ke warga:
+                    // penerimaan tetap dicatat, tetapi tidak ada stok gudang yang bertambah.
+                    $langsungDibagikan = empty($data['gudang_tujuan_id']) && ! $this->gudangTujuan($kiriman)->exists();
+                    if ($gudang === null && ! $langsungDibagikan) {
                         throw ValidationException::withMessages(['gudang_tujuan_id' => 'Pilih gudang aktif di wilayah tujuan.']);
                     }
                 }
@@ -130,9 +134,19 @@ class DrafPenerimaanController extends Controller
             : back()->with('sukses', 'Draf penerimaan tersimpan.');
     }
 
+    /**
+     * Gudang aktif yang bisa menerima barang: di wilayah tujuan, di bawahnya, atau di kecamatannya
+     * bila tujuannya desa. Gudang asal tidak ikut, karena barangnya baru saja keluar dari sana.
+     */
     private function gudangTujuan(Pengiriman $pengiriman): Builder
     {
-        return Gudang::where('kode_wilayah', $pengiriman->kode_wilayah_tujuan)->where('aktif', true);
+        $tujuan = trim((string) $pengiriman->kode_wilayah_tujuan);
+        $kecamatan = implode('.', array_slice(explode('.', $tujuan), 0, 3));
+
+        return Gudang::where('aktif', true)
+            ->whereKeyNot($pengiriman->gudang_asal_id)
+            ->where(fn (Builder $q) => $q->whereIn('kode_wilayah', array_unique([$tujuan, $kecamatan]))
+                ->orWhere('kode_wilayah', 'like', $tujuan.'.%'));
     }
 
     private function finalisasi(
@@ -183,6 +197,15 @@ class DrafPenerimaanController extends Controller
         $pengiriman->status = Pengiriman::STATUS_SELESAI;
         $pengiriman->draf_penerimaan = null;
         $pengiriman->save();
-        $pengiriman->laporan()->where('status', Laporan::STATUS_DIVERIFIKASI)->update(['status' => Laporan::STATUS_SELESAI]);
+
+        $laporan = $pengiriman->laporan()
+            ->whereIn('status', Laporan::STATUS_SIAP_DIKIRIM)
+            ->lockForUpdate()
+            ->first();
+        $laporan?->update([
+            'status' => app(LayananKebutuhanLaporan::class)->terpenuhi($laporan)
+                ? Laporan::STATUS_SELESAI
+                : Laporan::STATUS_DITERIMA_SEBAGIAN,
+        ]);
     }
 }

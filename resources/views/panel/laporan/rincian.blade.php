@@ -8,6 +8,7 @@
     $kelasRiwayat = [
         \App\Models\Laporan::STATUS_DIVERIFIKASI => 'is-masuk',
         \App\Models\Laporan::STATUS_SELESAI => 'is-masuk',
+        \App\Models\Laporan::STATUS_DITERIMA_SEBAGIAN => 'is-masuk',
         \App\Models\Laporan::STATUS_DIAJUKAN => 'is-keluar',
         \App\Models\Laporan::STATUS_DITOLAK => 'is-rusak',
     ];
