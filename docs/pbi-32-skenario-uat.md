@@ -27,16 +27,16 @@ Langkah sebelum UAT (dikerjakan Scrum Master):
 | Peran | Email | Penugasan |
 | --- | --- | --- |
 | Superadmin | `admin@demo.kawanpangan.test` | Seluruh data |
-| Kepala Wilayah | `kepala.wilayah@demo.kawanpangan.test` | Kec. Dayeuhkolot (32.04.12) |
+| Kepala Wilayah | `kepala.wilayah@demo.kawanpangan.test` | Kec. Lembang (32.17.01) |
 | Badan Resmi · Pengelola | `pengelola.bulog@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
 | Badan Resmi · Petugas | `petugas.lapangan@demo.kawanpangan.test` | Perum Bulog Kanwil Jawa Barat |
 | Pengunjung | tanpa akun | Halaman publik |
 
 Semua akun demo bertanda data contoh. Jangan pakai akun demo untuk data sungguhan.
 
-## 2. Status fitur per 9 Desember 2026
+## 2. Status fitur per 22 Desember 2026
 
-Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setelah tiketnya masuk `main`.
+Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setelah tiketnya masuk `main`. **Siap diuji** berarti kodenya sudah ada dan lolos tes otomatis, tetapi PR-nya harus masuk `main` dulu sebelum diuji di alamat live.
 
 | Alur | Tiket | PIC | Status |
 | --- | --- | --- | --- |
@@ -45,16 +45,16 @@ Skenario yang fiturnya belum siap ditandai **Menunggu**. Uji skenario itu setela
 | Data master: wilayah, komoditas, instansi, gudang, ambang status | PBI-08, PBI-09 | Tim | Siap |
 | Cakupan gudang | PBI-10 | Naufan | Siap |
 | Daftar stok dan catat mutasi | PBI-12, PBI-13 | Tim | Siap |
-| Buat dan ajukan laporan kebutuhan | PBI-18 (PSKE-94) | Calista | Menunggu |
+| Buat dan ajukan laporan kebutuhan | PBI-18 (PSKE-94) | Calista | Siap diuji |
 | Ubah, hapus, dan pantau laporan | PBI-19 (PSKE-108) | Hafizh | Siap |
-| Verifikasi, tolak, dan tutup laporan | PBI-20 (PSKE-109) | Calista | Menunggu |
-| Rencana pengiriman dan rekomendasi gudang | PBI-21 (PSKE-110) | Rizky | Menunggu |
-| Persetujuan dan pembatalan pengiriman | PBI-22 (PSKE-111) | Rizky | Menunggu |
+| Verifikasi, tolak, dan tutup laporan | PBI-20 (PSKE-109) | Calista | Siap diuji |
+| Rencana pengiriman dan rekomendasi gudang | PBI-21 (PSKE-110) | Rizky | Siap diuji |
+| Persetujuan dan pembatalan pengiriman | PBI-22 (PSKE-111) | Rizky | Siap diuji |
 | Berangkatkan pengiriman dan checkpoint | PBI-24 (PSKE-113) | Naufan | Siap |
-| Konfirmasi penerimaan per item | PBI-23 (PSKE-112) | Syamsul | Menunggu |
-| Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Siap diuji (`/lacak`) |
+| Konfirmasi penerimaan per item | PBI-23 (PSKE-112) | Syamsul | Siap |
+| Lacak pengiriman publik | PBI-25 (PSKE-143) | Hafizh | Siap |
 | Artikel dan kontak | PBI-27 (PSKE-144) | Yudha | Menunggu |
-| Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Menunggu (PR #53) |
+| Sebaran gudang di peta | PBI-28 (PSKE-145) | Naufan | Siap |
 | Dashboard ringkasan | PBI-30 (PSKE-142, PSKE-146) | Hadid | Siap |
 | Halaman error 403, 404, 419, 429, 500 | PSKE-141 | Hadid | Siap |
 
@@ -97,9 +97,9 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | UAT-C4 | Catat mutasi **Barang masuk** 500 kg beras. | Saldo stok bertambah 500 kg dan waktu "terakhir diperbarui" berganti ke jam sekarang (WIB). | Siap | | |
 | UAT-C5 | Catat mutasi **Penyaluran** melebihi saldo. | Ditolak dengan pesan stok tidak cukup. Saldo tidak berubah. | Siap | | |
 | UAT-C6 | Login sebagai Petugas, coba buka halaman catat mutasi. | Akses ditolak (403) karena hanya Pengelola yang boleh mencatat mutasi. | Siap | | |
-| UAT-C7 | Verifikasi laporan kebutuhan yang masuk, tolak satu dengan alasan. | Status laporan berubah dan Kepala Wilayah melihat alasannya. | Menunggu PBI-20 | | |
-| UAT-C8 | Buat rencana pengiriman dari laporan terverifikasi, pilih gudang rekomendasi. | Rencana tersimpan dengan nomor resi. | Menunggu PBI-21 | | |
-| UAT-C9 | Setujui pengiriman, lalu berangkatkan dan isi checkpoint. | Stok gudang berkurang saat berangkat. Checkpoint tercatat berurutan. | Menunggu PBI-22 | | |
+| UAT-C7 | Verifikasi laporan kebutuhan yang masuk, tolak satu dengan alasan. | Status laporan berubah dan Kepala Wilayah melihat alasannya. | Siap diuji | | |
+| UAT-C8 | Buat rencana pengiriman dari laporan terverifikasi, pilih gudang rekomendasi. | Rencana tersimpan dengan nomor resi. | Siap diuji | | |
+| UAT-C9 | Setujui pengiriman, lalu berangkatkan dan isi checkpoint. | Stok gudang berkurang saat berangkat. Checkpoint tercatat berurutan. | Siap diuji | | |
 | UAT-C10 | Login sebagai Petugas, buka **Pengiriman**, buka `RESI-SIM-BDG-001` yang sudah disetujui, tekan **Berangkatkan**, lalu isi checkpoint dengan foto dari kamera. | Status jadi Dikirim dan stok gudang asal berkurang. Checkpoint muncul berurutan di riwayat dengan waktu WIB. | Siap | | |
 | UAT-C11 | Login sebagai Pengelola, buka dashboard. | **Prioritas hari ini** hanya menghitung gudang instansi sendiri: stok kritis, laporan menunggu verifikasi, dan pengiriman aktif dari gudangnya, masing-masing dengan waktu pembaruan. | Siap | | |
 
@@ -109,25 +109,28 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | --- | --- | --- | --- | --- | --- |
 | UAT-D1 | Login sebagai Kepala Wilayah. | Panel menampilkan nama kecamatan penugasan, bukan kode mentah. | Siap | | |
 | UAT-D2 | Buka **Laporan saya**. | Daftar laporan milik wilayah sendiri tampil dengan status masing-masing (data demo: `LPR-DEMO-001` Draf, `002` Diajukan, `003` Ditolak dengan alasan). | Siap | | |
-| UAT-D3 | Buat laporan kebutuhan beras untuk 300 KK dengan lampiran foto, simpan sebagai draf, lalu ajukan. | Draf tersimpan. Setelah diajukan, laporan pindah dari status Draf. | Menunggu PBI-18 | | |
+| UAT-D3 | Buat laporan kebutuhan beras untuk 300 KK dengan lampiran foto, simpan sebagai draf, lalu ajukan. | Draf tersimpan. Setelah diajukan, laporan pindah dari status Draf. | Siap diuji | | |
 | UAT-D4 | Ubah laporan berstatus Draf, lalu hapus draf lain. | Perubahan tersimpan dan draf terhapus beserta lampirannya. Tombol ubah dan hapus tidak muncul di laporan yang sudah diajukan. | Siap | | |
-| UAT-D5 | Konfirmasi penerimaan pengiriman: isi jumlah diterima, alasan selisih, dan foto bukti. | Stok wilayah bertambah sesuai jumlah diterima. Laporan berstatus selesai. | Menunggu PBI-23 | | |
+| UAT-D5 | Konfirmasi penerimaan pengiriman: isi jumlah diterima, alasan selisih, dan foto bukti. | Stok gudang tujuan bertambah sesuai jumlah diterima. Laporan berstatus Selesai bila kebutuhan terpenuhi, atau Diterima sebagian bila masih kurang. | Siap | | |
 | UAT-D6 | Buka dashboard Kepala Wilayah. | **Prioritas hari ini** menampilkan komoditas kritis di wilayah sendiri, laporan yang sedang diproses beserta jumlah draf, dan pengiriman aktif menuju wilayah, masing-masing dengan waktu pembaruan. | Siap | | |
 
 ### E. Alur ujung ke ujung (demo utama)
 
-Jalankan berurutan setelah semua tiket di bagian 2 siap. Ini juga naskah demo Sprint Review, sekitar 10 menit.
+Jalankan berurutan setelah semua tiket alur inti di bagian 2 siap. Ini juga naskah demo Sprint Review, sekitar 10 menit. Alur yang sama dijaga tes otomatis `tests/Feature/Demo/AlurDemoTest.php`.
+
+Sebelum tampil, jalankan `php artisan kawan:data-demo --force` supaya stok Lembang kembali KRITIS. Latihan sebaiknya di laptop, karena riwayat penyaluran dari latihan ikut menaikkan rata-rata pemakaian gudang asal.
 
 | Urutan | Peran | Aksi | Yang ditunjukkan ke penonton |
 | --- | --- | --- | --- |
-| 1 | Pengunjung | Buka beranda, ketuk Dayeuhkolot. | Stok beras menipis, estimasi hari aman rendah. |
-| 2 | Kepala Wilayah | Buat dan ajukan laporan kebutuhan beras. | Laporan masuk ke antrean Badan Resmi. |
-| 3 | Badan Resmi · Pengelola | Verifikasi laporan, buat rencana pengiriman dari gudang rekomendasi. | Nomor resi terbit. |
-| 4 | Badan Resmi · Pengelola | Setujui dan berangkatkan pengiriman. | Stok gudang berkurang. |
-| 5 | Pengunjung | Lacak pengiriman dengan nomor resi. | Checkpoint perjalanan. |
-| 6 | Kepala Wilayah | Konfirmasi penerimaan dengan selisih 5 kg dan foto. | Stok wilayah bertambah. |
-| 7 | Pengunjung | Buka lagi beranda, ketuk Dayeuhkolot. | Warna wilayah dan estimasi hari aman membaik. |
-| 8 | Superadmin | Buka dashboard. | Ringkasan laporan dan pengiriman terbaru. |
+| 1 | Pengunjung | Buka beranda, cari Lembang. | Status KRITIS, beras cukup untuk sekitar 9 hari. |
+| 2 | Kepala Wilayah | Buat laporan 1.000 kg beras, lalu ajukan. | Laporan masuk ke antrean Badan Resmi dan tidak bisa diubah lagi. |
+| 3 | Badan Resmi · Pengelola | Buka **Laporan masuk**, verifikasi, lalu buat rencana pengiriman 600 kg. | Sistem menyarankan Gudang Bulog Dayeuhkolot karena stok Lembang tidak cukup. Nomor resi terbit. |
+| 4 | Badan Resmi · Pengelola | Setujui pengiriman. | Stok dicadangkan: stok fisik tetap, stok tersedia berkurang. |
+| 5 | Badan Resmi · Petugas | Berangkatkan, isi checkpoint perjalanan, lalu tiba. | Stok fisik gudang asal berkurang 600 kg. |
+| 6 | Pengunjung | Lacak dengan nomor resi. | Riwayat checkpoint tanpa data pribadi petugas. |
+| 7 | Kepala Wilayah | Konfirmasi 595 kg dengan alasan selisih dan foto. | Laporan menjadi Diterima sebagian, sisa kebutuhan 405 kg. |
+| 8 | Pengunjung | Buka lagi beranda, cari Lembang. | Status membaik menjadi WASPADA, sekitar 15 hari. |
+| 9 | Superadmin | Buka dashboard. | Ringkasan stok, laporan, dan pengiriman. |
 
 ### F. Pemeriksaan di HP
 
@@ -198,10 +201,10 @@ Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT
 | T-04 | Audit HP | Daftar stok | Tabel 11 kolom (±1130px) hanya bisa dibaca dengan geser ke samping di HP. | Sedang | Hadid | PSKE-147 | Diperbaiki (PR #54): tiap baris jadi kartu label–nilai di layar < 768px |
 | T-05 | Audit HP | Verifikasi akun | Tab status terpotong di HP tanpa tanda bahwa bisa digeser. | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #55): tab dilipat ke baris kedua, tinggi 44px |
 | T-06 | Audit HP | Header panel | Tinggi tautan logo 28px, di bawah anjuran 44px untuk area ketuk. | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #55): tinggi 44px |
-| T-07 | Audit HP | Beranda | Pilihan komoditas di atlas teksnya 14px, iOS Safari memperbesar halaman saat diketuk. | Sedang | Hadid | PSKE-147 | Terbuka: menunggu PR #53 karena mengubah `beranda.css` yang sama |
+| T-07 | Audit HP | Beranda | Pilihan komoditas di atlas teksnya 14px, iOS Safari memperbesar halaman saat diketuk. | Sedang | Hadid | PSKE-147 | Diperbaiki: 16px di layar < 768px |
 | T-08 | Audit HP | Daftar pengiriman | Filter status terpotong; "Dalam perjalanan" dan "Tiba di tujuan" di luar layar. | Sedang | Hadid | PSKE-147 | Diperbaiki (PR #56): filter dilipat ke baris kedua, tinggi 44px |
 | T-09 | Audit HP | Pengiriman, rincian akun | Tanggal tampil dalam bahasa Inggris ("09 Dec 2026"). | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #56): "09 Des 2026" |
-| T-10 | Audit HP | Akun, master gudang, wilayah, laporan, gudang instansi, cakupan, instansi, komoditas | Tabel lebar (450–894px) masih harus digeser ke samping. Di akun dan master gudang kolom Aksi di luar layar. | Sedang | Hadid | PSKE-147 | Terbuka: pakai `.table-kartu` seperti daftar stok |
+| T-10 | Audit HP | Akun, master gudang, wilayah, laporan, gudang instansi, cakupan, instansi, komoditas | Tabel lebar (450–894px) masih harus digeser ke samping. Di akun dan master gudang kolom Aksi di luar layar. | Sedang | Hadid | PSKE-147 | Sebagian: akun, master gudang, instansi, komoditas, wilayah, cakupan, dan panel instansi sudah jadi kartu. Tabel laporan masih terbuka |
 | T-11 | Audit HP | Tautan kembali, filter laporan | Tombol kecil (`btn-sm`) tingginya 32px, di bawah anjuran 44px. | Rendah | | | Terbuka |
 | T-12 | Audit HP | Login, atur cakupan | Area ketuk "Ingat saya" 22px. Kode gudang di atur cakupan teksnya di bawah 12px. | Rendah | | | Terbuka |
 | | UAT | | | | | | |

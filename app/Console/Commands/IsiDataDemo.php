@@ -41,9 +41,10 @@ class IsiDataDemo extends Command
         ],
         'kepala' => [
             'email' => 'kepala.wilayah@demo.kawanpangan.test',
-            'name' => 'Kepala Wilayah Dayeuhkolot (Demo)',
+            // Lembang berstatus KRITIS, jadi perubahan status setelah bantuan diterima terlihat di peta.
+            'name' => 'Kepala Wilayah Lembang (Demo)',
             'role' => Role::KepalaWilayah,
-            'kode_wilayah' => '32.04.12',
+            'kode_wilayah' => '32.17.01',
         ],
         'pengelola' => [
             'email' => 'pengelola.bulog@demo.kawanpangan.test',
@@ -81,8 +82,8 @@ class IsiDataDemo extends Command
             'status' => Laporan::STATUS_DIAJUKAN,
             'jenis' => 'BENCANA',
             'urgensi' => 'TINGGI',
-            'deskripsi' => 'Banjir di Kp. Bojongasih, 120 KK butuh beras untuk 7 hari.',
-            'jumlah' => '2500',
+            'deskripsi' => 'Longsor menutup jalan desa, 120 KK butuh beras untuk 7 hari.',
+            'jumlah' => '1000',
             'stok' => '150',
             'hari_lalu' => 1,
         ],

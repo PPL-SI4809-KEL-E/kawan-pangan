@@ -33,7 +33,7 @@ class IsiDataDemoTest extends TestCase
         $kepala = User::query()->where('email', IsiDataDemo::AKUN_DEMO['kepala']['email'])->firstOrFail();
         $this->assertSame(Role::KepalaWilayah, $kepala->role);
         $this->assertSame(StatusAkun::Aktif, $kepala->status);
-        $this->assertSame('32.04.12', $kepala->kode_wilayah);
+        $this->assertSame('32.17.01', $kepala->kode_wilayah);
         $this->assertTrue(Hash::check('DemoPangan2026', $kepala->password));
 
         $pengelola = User::query()->where('email', IsiDataDemo::AKUN_DEMO['pengelola']['email'])->firstOrFail();
