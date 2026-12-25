@@ -1,5 +1,5 @@
 @extends('layouts.panel')
-@section('title', 'Draf penerimaan')
+@section('title', 'Konfirmasi penerimaan')
 @section('content')
 <a href="{{ route('panel.wilayah.penerimaan.index') }}">Kembali ke pengiriman masuk</a>
 <h1>Penerimaan {{ $pengiriman->no_resi }}</h1>
@@ -38,7 +38,7 @@
             </select>
         </label>
         @if ($gudangTujuan->isEmpty())
-            <p>Wilayah tujuan belum memiliki gudang aktif. Simpan draf hingga ada gudang yang bisa menerima barang.</p>
+            <p>Wilayah tujuan belum memiliki gudang penerima. Konfirmasi tetap dicatat sebagai barang yang langsung dibagikan ke warga, tanpa menambah stok gudang.</p>
         @endif
         <label class="field">Catatan (opsional)
             <textarea class="input" name="catatan" maxlength="500">{{ old('catatan', $draf['catatan'] ?? '') }}</textarea>
@@ -51,7 +51,7 @@
         @endif
         <button class="btn btn-secondary" @disabled($pengiriman->detail->isEmpty())>Simpan sebagai draf</button>
         <button class="btn btn-primary" name="final" value="1" @disabled($pengiriman->detail->isEmpty())>Kirim konfirmasi</button>
-        <p>Konfirmasi bersifat final. Stok gudang bertambah sesuai jumlah yang diterima.</p>
+        <p>Konfirmasi bersifat final. Stok gudang tujuan bertambah sesuai jumlah yang diterima.</p>
     </div>
 </form>
 <script>

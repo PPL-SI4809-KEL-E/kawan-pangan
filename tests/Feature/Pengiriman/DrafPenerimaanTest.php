@@ -203,6 +203,18 @@ class DrafPenerimaanTest extends TestCase
         $this->assertSame('1.000', Stok::where('gudang_id', $gudang->id)->sole()->jumlah_fisik_layak);
     }
 
+    public function test_tanpa_gudang_penerima_konfirmasi_tetap_tercatat_tanpa_mutasi_masuk(): void
+    {
+        $this->put($this->url, [
+            'final' => '1',
+            'item' => [$this->item => ['jumlah' => '1', 'alasan' => 'Lainnya']],
+            'foto' => [UploadedFile::fake()->image('bukti.png')],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(Pengiriman::STATUS_SELESAI, $this->kiriman->fresh()->status);
+        $this->assertDatabaseMissing('mutasi_stok', ['pengiriman_id' => $this->kiriman->id, 'jenis' => MutasiStok::JENIS_PENERIMAAN]);
+    }
+
     private function buatGudangTujuan(): Gudang
     {
         return Gudang::create([

@@ -88,7 +88,10 @@ class DrafPenerimaanController extends Controller
                 $gudang = null;
                 if ($final && $adaBarang) {
                     $gudang = $this->gudangTujuan($kiriman)->whereKey($data['gudang_tujuan_id'] ?? 0)->lockForUpdate()->first();
-                    if ($gudang === null) {
+                    // Tanpa satu pun gudang penerima, barang dianggap langsung dibagikan ke warga:
+                    // penerimaan tetap dicatat, tetapi tidak ada stok gudang yang bertambah.
+                    $langsungDibagikan = empty($data['gudang_tujuan_id']) && ! $this->gudangTujuan($kiriman)->exists();
+                    if ($gudang === null && ! $langsungDibagikan) {
                         throw ValidationException::withMessages(['gudang_tujuan_id' => 'Pilih gudang aktif di wilayah tujuan.']);
                     }
                 }
