@@ -144,8 +144,7 @@ class DrafPenerimaanTest extends TestCase
         $gudang->update(['aktif' => false]);
         $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
             ->assertSessionHasErrors('gudang_tujuan_id');
-        $gudang->update(['aktif' => true, 'kode_wilayah' => $this->kiriman->gudangAsal->kode_wilayah]);
-        $this->assertNotSame($this->kiriman->kode_wilayah_tujuan, $gudang->kode_wilayah);
+        $gudang->update(['aktif' => true, 'kode_wilayah' => '32.73.01']);
         $this->put($this->url, $payload + $isian + ['foto' => [UploadedFile::fake()->image('bukti.png')]])
             ->assertSessionHasErrors('gudang_tujuan_id');
         $this->assertDatabaseCount('penerimaan', 0);
@@ -189,6 +188,19 @@ class DrafPenerimaanTest extends TestCase
 
         $terima($susulan, $itemSusulan->id, '4');
         $this->assertSame(Laporan::STATUS_SELESAI, $laporan->fresh()->status);
+    }
+
+    public function test_tujuan_desa_bisa_diterima_gudang_kecamatan_tetapi_bukan_gudang_asal(): void
+    {
+        $gudang = $this->buatGudangTujuan();
+        $gudang->update(['kode_wilayah' => '32.04.12']);
+        $isian = ['final' => '1', 'item' => [$this->item => ['jumlah' => '1', 'alasan' => 'Lainnya']]];
+        $foto = fn () => ['foto' => [UploadedFile::fake()->image('bukti.png')]];
+
+        $this->get($this->url)->assertSee('Gudang penerima uji')->assertDontSee('>'.$this->kiriman->gudangAsal->nama.'</option>', false);
+        $this->put($this->url, $isian + $foto() + ['gudang_tujuan_id' => $this->kiriman->gudang_asal_id])->assertSessionHasErrors('gudang_tujuan_id');
+        $this->put($this->url, $isian + $foto() + ['gudang_tujuan_id' => $gudang->id])->assertSessionHasNoErrors();
+        $this->assertSame('1.000', Stok::where('gudang_id', $gudang->id)->sole()->jumlah_fisik_layak);
     }
 
     private function buatGudangTujuan(): Gudang

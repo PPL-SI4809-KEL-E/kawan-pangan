@@ -131,9 +131,19 @@ class DrafPenerimaanController extends Controller
             : back()->with('sukses', 'Draf penerimaan tersimpan.');
     }
 
+    /**
+     * Gudang aktif yang bisa menerima barang: di wilayah tujuan, di bawahnya, atau di kecamatannya
+     * bila tujuannya desa. Gudang asal tidak ikut, karena barangnya baru saja keluar dari sana.
+     */
     private function gudangTujuan(Pengiriman $pengiriman): Builder
     {
-        return Gudang::where('kode_wilayah', $pengiriman->kode_wilayah_tujuan)->where('aktif', true);
+        $tujuan = trim((string) $pengiriman->kode_wilayah_tujuan);
+        $kecamatan = implode('.', array_slice(explode('.', $tujuan), 0, 3));
+
+        return Gudang::where('aktif', true)
+            ->whereKeyNot($pengiriman->gudang_asal_id)
+            ->where(fn (Builder $q) => $q->whereIn('kode_wilayah', array_unique([$tujuan, $kecamatan]))
+                ->orWhere('kode_wilayah', 'like', $tujuan.'.%'));
     }
 
     private function finalisasi(
