@@ -18,6 +18,9 @@ class Laporan extends Model
 
     public const STATUS_DITOLAK = 'DITOLAK';
 
+    /** Sebagian bantuan sudah diterima, sisanya masih bisa dikirim lewat pengiriman susulan. */
+    public const STATUS_DITERIMA_SEBAGIAN = 'DITERIMA_SEBAGIAN';
+
     public const STATUS_SELESAI = 'SELESAI';
 
     /**
@@ -25,14 +28,14 @@ class Laporan extends Model
      *
      * @var list<string>
      */
-    public const STATUS_SIAP_DIKIRIM = [self::STATUS_DIVERIFIKASI];
+    public const STATUS_SIAP_DIKIRIM = [self::STATUS_DIVERIFIKASI, self::STATUS_DITERIMA_SEBAGIAN];
 
     /**
      * PBI-20 · Status yang masih boleh ditutup oleh Badan Resmi.
      *
      * @var list<string>
      */
-    public const STATUS_BISA_DITUTUP = [self::STATUS_DIVERIFIKASI];
+    public const STATUS_BISA_DITUTUP = [self::STATUS_DIVERIFIKASI, self::STATUS_DITERIMA_SEBAGIAN];
 
     /**
      * PBI-19 · Label dan kelas badge per status (Layar M-08 dan M-09).
@@ -43,6 +46,7 @@ class Laporan extends Model
         self::STATUS_DRAF => ['label' => 'Draf', 'badge' => 'badge-netral'],
         self::STATUS_DIAJUKAN => ['label' => 'Diajukan', 'badge' => 'badge-info'],
         self::STATUS_DIVERIFIKASI => ['label' => 'Diverifikasi', 'badge' => 'badge-aman'],
+        self::STATUS_DITERIMA_SEBAGIAN => ['label' => 'Diterima sebagian', 'badge' => 'badge-waspada'],
         self::STATUS_DITOLAK => ['label' => 'Ditolak', 'badge' => 'badge-kritis'],
         self::STATUS_SELESAI => ['label' => 'Selesai', 'badge' => 'badge-aman'],
     ];
@@ -203,6 +207,15 @@ class Laporan extends Model
                 'label' => $ditolak ? 'Ditolak' : 'Diverifikasi',
                 'waktu' => $this->diverifikasi_pada,
                 'oleh' => $this->verifikator?->name,
+            ];
+        }
+
+        if ($this->status === Laporan::STATUS_DITERIMA_SEBAGIAN) {
+            $riwayat[] = [
+                'status' => Laporan::STATUS_DITERIMA_SEBAGIAN,
+                'label' => 'Bantuan diterima sebagian',
+                'waktu' => $this->updated_at,
+                'oleh' => null,
             ];
         }
 
