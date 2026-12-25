@@ -1,4 +1,4 @@
-{{-- Rincian laporan (PSKE-121), dipakai Kepala Wilayah (M-09) dan Badan Resmi (M-13). Variabel: $laporan, $ruteLampiran. --}}
+{{-- Rincian laporan (PSKE-121), dipakai Kepala Wilayah (M-09) dan Badan Resmi (M-13). Variabel: $laporan, $ruteLampiran, $kebutuhan. --}}
 @php
     // Angka kuantitas: pemisah ribuan titik, desimal koma, nol di belakang dibuang.
     $angka = function ($nilai) {
@@ -59,26 +59,48 @@
             <thead>
                 <tr>
                     <th scope="col">Komoditas</th>
-                    <th scope="col">Satuan</th>
-                    <th scope="col" class="num">Jumlah dibutuhkan</th>
+                    <th scope="col" class="num">Dibutuhkan</th>
                     <th scope="col" class="num">Stok dilaporkan</th>
+                    <th scope="col" class="num">Diterima</th>
+                    <th scope="col" class="num">Sisa</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($laporan->detail as $item)
                     <tr>
-                        <td><strong>{{ $item->komoditas?->nama ?? '–' }}</strong></td>
-                        <td>{{ $item->komoditas?->satuan ?? '–' }}</td>
+                        <td><strong>{{ $item->komoditas?->nama ?? '–' }}</strong> <span class="text-muted">({{ $item->komoditas?->satuan ?? '–' }})</span></td>
                         <td class="num">{{ $angka($item->jumlah_dibutuhkan) }}</td>
                         <td class="num">{{ $item->stok_dilaporkan === null ? '–' : $angka($item->stok_dilaporkan) }}</td>
+                        <td class="num">{{ $angka($kebutuhan[$item->komoditas_id]['diterima'] ?? 0) }}</td>
+                        <td class="num">{{ $angka($kebutuhan[$item->komoditas_id]['sisa'] ?? 0) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="4">Laporan ini belum memiliki item komoditas.</td></tr>
+                    <tr><td colspan="5">Laporan ini belum memiliki item komoditas.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </section>
+
+@if (! $laporan->masihDraf())
+    <section class="card" aria-labelledby="judul-pengiriman">
+        <h2 class="card-title" id="judul-pengiriman">Pengiriman untuk laporan ini</h2>
+        @if ($laporan->pengiriman->isEmpty())
+            <p class="text-muted">Belum ada pengiriman yang direncanakan.</p>
+        @else
+            <ul class="stack">
+                @foreach ($laporan->pengiriman as $kiriman)
+                    @php($info = $kiriman->infoStatus())
+                    <li class="cluster">
+                        <a class="mono" href="{{ route('lacak.index', ['resi' => $kiriman->no_resi]) }}">{{ $kiriman->no_resi }}</a>
+                        <span class="badge {{ $info['kelas'] }}">{{ $info['label'] }}</span>
+                        <span class="text-muted text-xs">dari {{ $kiriman->gudangAsal?->nama ?? '–' }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+@endif
 
 <section class="card" aria-labelledby="judul-lampiran">
     <h2 class="card-title" id="judul-lampiran">Lampiran</h2>

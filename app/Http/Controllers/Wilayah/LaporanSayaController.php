@@ -8,6 +8,7 @@ use App\Models\Komoditas;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
 use App\Models\Notifikasi;
+use App\Services\LayananKebutuhanLaporan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,8 @@ class LaporanSayaController extends Controller
             'detail' => fn ($q) => $q->orderBy('id'),
             'detail.komoditas:id,nama,satuan',
             'lampiran' => fn ($q) => $q->orderBy('id'),
+            'pengiriman' => fn ($q) => $q->orderByDesc('id'),
+            'pengiriman.gudangAsal:id,nama',
         ]);
 
         // PBI-20 · Membuka laporan berarti notifikasi tentang laporan ini sudah dibaca.
@@ -88,7 +91,10 @@ class LaporanSayaController extends Controller
             ->where('dibaca', false)
             ->update(['dibaca' => true]);
 
-        return view('panel.laporan.show', ['laporan' => $laporan]);
+        return view('panel.laporan.show', [
+            'laporan' => $laporan,
+            'kebutuhan' => app(LayananKebutuhanLaporan::class)->ringkas($laporan),
+        ]);
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\CakupanGudang;
 use App\Models\LampiranLaporan;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
+use App\Services\LayananKebutuhanLaporan;
 use App\Services\LayananRencanaPengiriman;
 use App\Services\LayananVerifikasiLaporan;
 use Illuminate\Database\Eloquent\Builder;
@@ -78,6 +79,8 @@ class VerifikasiLaporanController extends Controller
             'detail' => fn ($q) => $q->orderBy('id'),
             'detail.komoditas:id,nama,satuan',
             'lampiran' => fn ($q) => $q->orderBy('id'),
+            'pengiriman' => fn ($q) => $q->orderByDesc('id'),
+            'pengiriman.gudangAsal:id,nama',
         ]);
 
         $bolehBuatRencana = in_array($laporan->status, Laporan::STATUS_SIAP_DIKIRIM, true)
@@ -87,6 +90,7 @@ class VerifikasiLaporanController extends Controller
         return view('panel.verifikasi-laporan.show', [
             'laporan' => $laporan,
             'bolehBuatRencanaPengiriman' => $bolehBuatRencana,
+            'kebutuhan' => app(LayananKebutuhanLaporan::class)->ringkas($laporan),
         ]);
     }
 
