@@ -68,7 +68,7 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | --- | --- | --- | --- | --- | --- |
 | UAT-A1 | Buka beranda. | Peta tampil, wilayah berwarna sesuai status stok, legenda terbaca. | Siap | | |
 | UAT-A2 | Ketuk salah satu kecamatan di peta. | Detail wilayah muncul: stok per komoditas, estimasi hari aman, waktu pembaruan dalam WIB. Di HP detail muncul sebagai panel bawah. | Siap | | |
-| UAT-A3 | Cari "Dayeuhkolot" di kolom pencarian peta. | Peta berpindah ke Dayeuhkolot dan detailnya terbuka. | Siap | | |
+| UAT-A3 | Buka Jawa Barat, lalu Kab. Bandung, lalu cari "Dayeuhkolot" di kolom **Cari kecamatan** dan pilih hasilnya. | Daftar tersaring dan detail Dayeuhkolot terbuka. Pencarian hanya berlaku untuk level yang sedang dibuka. | Siap | | |
 | UAT-A4 | Buka alamat yang tidak ada, misalnya `/halaman-tidak-ada`. | Halaman 404 berbahasa Indonesia dengan tombol kembali ke beranda. | Siap | | |
 | UAT-A5 | Buka `/lacak`, masukkan nomor resi (juga coba resi salah). | Status, asal, tujuan, muatan, dan riwayat checkpoint tampil tanpa nama, foto, catatan, atau koordinat petugas. Resi salah memunculkan pesan "tidak ditemukan". | Siap diuji | | |
 | UAT-A6 | Buka artikel dan kontak. | Artikel terbit dan kontak instansi tampil. | Menunggu PBI-27 | | |
@@ -122,14 +122,14 @@ Sebelum tampil, jalankan `php artisan kawan:data-demo --force` supaya stok Lemba
 
 | Urutan | Peran | Aksi | Yang ditunjukkan ke penonton |
 | --- | --- | --- | --- |
-| 1 | Pengunjung | Buka beranda, cari Lembang. | Status KRITIS, beras cukup untuk sekitar 9 hari. |
+| 1 | Pengunjung | Buka beranda, lalu Jawa Barat, Kab. Bandung Barat, Lembang. | Status KRITIS, beras cukup untuk sekitar 9 hari. |
 | 2 | Kepala Wilayah | Buat laporan 1.000 kg beras, lalu ajukan. | Laporan masuk ke antrean Badan Resmi dan tidak bisa diubah lagi. |
 | 3 | Badan Resmi · Pengelola | Buka **Laporan masuk**, verifikasi, lalu buat rencana pengiriman 600 kg. | Sistem menyarankan Gudang Bulog Dayeuhkolot karena stok Lembang tidak cukup. Nomor resi terbit. |
 | 4 | Badan Resmi · Pengelola | Setujui pengiriman. | Stok dicadangkan: stok fisik tetap, stok tersedia berkurang. |
 | 5 | Badan Resmi · Petugas | Berangkatkan, isi checkpoint perjalanan, lalu tiba. | Stok fisik gudang asal berkurang 600 kg. |
 | 6 | Pengunjung | Lacak dengan nomor resi. | Riwayat checkpoint tanpa data pribadi petugas. |
 | 7 | Kepala Wilayah | Konfirmasi 595 kg dengan alasan selisih dan foto. | Laporan menjadi Diterima sebagian, sisa kebutuhan 405 kg. |
-| 8 | Pengunjung | Buka lagi beranda, cari Lembang. | Status membaik menjadi WASPADA, sekitar 15 hari. |
+| 8 | Pengunjung | Buka lagi Lembang di peta lewat jalur yang sama. | Status membaik menjadi WASPADA, sekitar 15 hari. |
 | 9 | Superadmin | Buka dashboard. | Ringkasan stok, laporan, dan pengiriman. |
 
 ### F. Pemeriksaan di HP
