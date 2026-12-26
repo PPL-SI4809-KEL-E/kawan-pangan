@@ -55,6 +55,14 @@ class DrafPenerimaanTest extends TestCase
         $this->assertDatabaseCount('penerimaan', 0);
     }
 
+    public function test_jumlah_dikirim_tampil_dengan_format_angka_indonesia(): void
+    {
+        foreach (['600' => 'Dikirim 600 kg', '1250.5' => 'Dikirim 1.250,5 kg'] as $jumlah => $teks) {
+            $this->kiriman->detail()->update(['jumlah_dikirim' => $jumlah]);
+            $this->get($this->url)->assertOk()->assertSee($teks);
+        }
+    }
+
     public function test_validasi_item_alasan_jumlah_dan_bukti(): void
     {
         $id = $this->item;
