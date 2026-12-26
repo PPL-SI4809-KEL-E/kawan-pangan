@@ -122,14 +122,14 @@ Sebelum tampil, jalankan `php artisan kawan:data-demo --force` supaya stok Lemba
 
 | Urutan | Peran | Aksi | Yang ditunjukkan ke penonton |
 | --- | --- | --- | --- |
-| 1 | Pengunjung | Buka beranda, cari Lembang. | Status KRITIS, beras cukup untuk sekitar 9 hari. |
+| 1 | Pengunjung | Buka beranda, lalu Jawa Barat, Kab. Bandung Barat, Lembang. | Status KRITIS, beras cukup untuk sekitar 9 hari. |
 | 2 | Kepala Wilayah | Buat laporan 1.000 kg beras, lalu ajukan. | Laporan masuk ke antrean Badan Resmi dan tidak bisa diubah lagi. |
 | 3 | Badan Resmi · Pengelola | Buka **Laporan masuk**, verifikasi, lalu buat rencana pengiriman 600 kg. | Sistem menyarankan Gudang Bulog Dayeuhkolot karena stok Lembang tidak cukup. Nomor resi terbit. |
 | 4 | Badan Resmi · Pengelola | Setujui pengiriman. | Stok dicadangkan: stok fisik tetap, stok tersedia berkurang. |
 | 5 | Badan Resmi · Petugas | Berangkatkan, isi checkpoint perjalanan, lalu tiba. | Stok fisik gudang asal berkurang 600 kg. |
 | 6 | Pengunjung | Lacak dengan nomor resi. | Riwayat checkpoint tanpa data pribadi petugas. |
 | 7 | Kepala Wilayah | Konfirmasi 595 kg dengan alasan selisih dan foto. | Laporan menjadi Diterima sebagian, sisa kebutuhan 405 kg. |
-| 8 | Pengunjung | Buka lagi beranda, cari Lembang. | Status membaik menjadi WASPADA, sekitar 15 hari. |
+| 8 | Pengunjung | Buka lagi Lembang di peta lewat jalur yang sama. | Status membaik menjadi WASPADA, sekitar 15 hari. |
 | 9 | Superadmin | Buka dashboard. | Ringkasan stok, laporan, dan pengiriman. |
 
 ### F. Pemeriksaan di HP
