@@ -68,7 +68,7 @@ Isi kolom **Hasil** dengan `Lulus`, `Gagal`, atau `Dilewati`. Kalau gagal, catat
 | --- | --- | --- | --- | --- | --- |
 | UAT-A1 | Buka beranda. | Peta tampil, wilayah berwarna sesuai status stok, legenda terbaca. | Siap | | |
 | UAT-A2 | Ketuk salah satu kecamatan di peta. | Detail wilayah muncul: stok per komoditas, estimasi hari aman, waktu pembaruan dalam WIB. Di HP detail muncul sebagai panel bawah. | Siap | | |
-| UAT-A3 | Cari "Dayeuhkolot" di kolom pencarian peta. | Peta berpindah ke Dayeuhkolot dan detailnya terbuka. | Siap | | |
+| UAT-A3 | Buka Jawa Barat, lalu Kab. Bandung, lalu cari "Dayeuhkolot" di kolom **Cari kecamatan** dan pilih hasilnya. | Daftar tersaring dan detail Dayeuhkolot terbuka. Pencarian hanya berlaku untuk level yang sedang dibuka. | Siap | | |
 | UAT-A4 | Buka alamat yang tidak ada, misalnya `/halaman-tidak-ada`. | Halaman 404 berbahasa Indonesia dengan tombol kembali ke beranda. | Siap | | |
 | UAT-A5 | Buka `/lacak`, masukkan nomor resi (juga coba resi salah). | Status, asal, tujuan, muatan, dan riwayat checkpoint tampil tanpa nama, foto, catatan, atau koordinat petugas. Resi salah memunculkan pesan "tidak ditemukan". | Siap diuji | | |
 | UAT-A6 | Buka artikel dan kontak. | Artikel terbit dan kontak instansi tampil. | Menunggu PBI-27 | | |
