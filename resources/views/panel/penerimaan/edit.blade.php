@@ -3,7 +3,10 @@
 @section('content')
 <a href="{{ route('panel.wilayah.penerimaan.index') }}">Kembali ke pengiriman masuk</a>
 <h1>Penerimaan {{ $pengiriman->no_resi }}</h1>
-@php $draf = $pengiriman->draf_penerimaan ?? []; @endphp
+@php
+    $draf = $pengiriman->draf_penerimaan ?? [];
+    $angka = fn ($nilai) => rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',');
+@endphp
 <form class="stack" method="post" action="{{ route('panel.wilayah.penerimaan.simpan', $pengiriman) }}" enctype="multipart/form-data">
     @csrf
     @method('PUT')
@@ -11,7 +14,7 @@
         @php $id = $detail->id; @endphp
         <fieldset class="card stack" data-dikirim="{{ $detail->jumlah_dikirim }}" style="min-width:0">
             <legend>{{ $detail->komoditas->nama }}</legend>
-            <p>Dikirim {{ $detail->jumlah_dikirim }} {{ $detail->komoditas->satuan }}</p>
+            <p>Dikirim {{ $angka($detail->jumlah_dikirim) }} {{ $detail->komoditas->satuan }}</p>
             <label class="field">Jumlah diterima ({{ $detail->komoditas->satuan }})
                 <input class="input" name="item[{{ $id }}][jumlah]" type="number" min="0" max="99999999999.999" step="0.001" data-jumlah
                     value="{{ old("item.$id.jumlah", $draf['item'][$id]['jumlah'] ?? '') }}">
