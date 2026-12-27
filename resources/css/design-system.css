@@ -6,3 +6,74 @@
 
 [hidden] { display: none !important; }
 .field-error:empty { display: none; }
+
+/* Toolbar pencarian & tabel di halaman panel (mis. Kelola Kontak) */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.toolbar .input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--kp-ink, #1f2937);
+  border: 1px solid var(--kp-border, #d1d5db);
+}
+
+.btn-ghost:hover {
+  background: var(--kp-surface-subtle, #f3f4f6);
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--kp-border, #e5e7eb);
+  border-radius: var(--kp-radius-md, 0.5rem);
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--kp-border, #e5e7eb);
+  vertical-align: middle;
+}
+
+.table-wrap thead th {
+  background: var(--kp-surface-subtle, #f9fafb);
+  font-weight: 600;
+  color: var(--kp-ink-muted, #4b5563);
+  white-space: nowrap;
+}
+
+.table-wrap tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table-wrap tbody tr:hover {
+  background: var(--kp-surface-subtle, #f9fafb);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.actions form {
+  margin: 0;
+}
