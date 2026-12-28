@@ -69,6 +69,18 @@ class PencarianKontakBertingkatTest extends TestCase
             ->assertSee('C Kontak Kecamatan');
     }
 
+    public function test_wilayah_tanpa_kontak_sama_sekali_menampilkan_pesan_kosong(): void
+    {
+        Wilayah::create(['kode' => '34', 'nama' => 'DI Yogyakarta', 'kode_induk' => null]);
+
+        $this->get(route('kontak.index', ['provinsi' => '34']))
+            ->assertOk()
+            ->assertSee('0 kontak untuk')
+            ->assertSee('Tidak ada kontak yang cocok. Coba pilih tingkat wilayah di atasnya.')
+            ->assertDontSee('A Kontak Provinsi')
+            ->assertSee('Hapus pencarian');
+    }
+
     public function test_tingkat_yang_tidak_sesuai_induknya_diabaikan(): void
     {
         $this->get(route('kontak.index', ['provinsi' => '33', 'kabupaten' => '32.04']))
