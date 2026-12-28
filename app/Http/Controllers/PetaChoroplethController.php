@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AmbangStatus;
+use App\Models\Artikel;
 use App\Services\LayananPetaChoropleth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,9 @@ use InvalidArgumentException;
  */
 class PetaChoroplethController extends Controller
 {
+    /** PSKE-151: jumlah artikel terbaru yang tampil di beranda. */
+    public const JUMLAH_INFORMASI_BERANDA = 3;
+
     public function __construct(
         private readonly LayananPetaChoropleth $layananPeta,
     ) {}
@@ -33,7 +37,19 @@ class PetaChoroplethController extends Controller
         // Tanpa tabel/baris ambang (misalnya tes tanpa migrasi), pakai nilai awal 14/30.
         $ambang = rescue(fn () => AmbangStatus::query()->find(1), null, false);
 
+        // PSKE-151: informasi pangan terbaru. Beranda tetap terbuka walau tabel artikel belum ada.
+        $informasiTerbaru = rescue(
+            fn () => Artikel::terbit()
+                ->latest('diterbitkan_pada')
+                ->latest('id')
+                ->limit(self::JUMLAH_INFORMASI_BERANDA)
+                ->get(),
+            collect(),
+            false,
+        );
+
         return view('welcome', [
+            'informasiTerbaru' => $informasiTerbaru,
             'petaAwal' => $petaAwal,
             'petaWilayah' => $petaAwal['wilayah'] ?? null,
             'ambang' => [

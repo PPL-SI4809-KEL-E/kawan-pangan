@@ -348,3 +348,23 @@
 @media (min-width: 768px) {
   .atlas-lapisan { padding-left: var(--space-6); padding-right: var(--space-6); }
 }
+
+/* Tambahan PSKE-151 (PBI-26): informasi pangan terbaru dan pintasan kontak daerah */
+.info { max-width: 1180px; margin: 0 auto; padding: var(--space-12) var(--space-4) 0; }
+.info-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); margin-bottom: var(--space-6); }
+.info-head h2 { margin: 0; font-size: 1.75rem; font-weight: var(--font-weight-semibold); letter-spacing: -0.02em; }
+.info-list { display: grid; gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
+.info-list li { min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.info-list h3 { margin: var(--space-1) 0 var(--space-2); font-size: var(--font-size-md); }
+.info-list h3 a { color: var(--color-text); }
+.info-list p { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.info-kosong { margin: 0; color: var(--color-text-muted); }
+.info-kontak { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-8); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.info-kontak h3 { margin: 0; font-size: var(--font-size-md); }
+.info-kontak p { margin: var(--space-1) 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+
+@media (min-width: 768px) {
+  .info { padding: var(--space-16) var(--space-6) 0; }
+  .info-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) { .info { padding-left: var(--space-10); padding-right: var(--space-10); } }
