@@ -111,7 +111,7 @@ class LayananPetaChoropleth
             'induk_model' => $indukModel,
             'komoditas_id' => $komoditasId,
             'breadcrumbs' => $this->bangunBreadcrumbs($level, $indukModel),
-            'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
+            'daftar_komoditas' => $daftarKomoditas,
         ];
     }
 
@@ -176,6 +176,10 @@ class LayananPetaChoropleth
             'label_induk' => $indukModel?->nama ?? 'Indonesia',
             'pemetaan_gudang' => $pemetaanGudang,
             'stok_mutasi' => $this->ambilStokDanMutasi($semuaGudangIds, $komoditasId, $acuan),
+            'komoditas_teoretis' => $meta['daftar_komoditas']->filter(
+                fn (Komoditas $komoditas): bool => $komoditas->kebutuhan_per_kapita_harian > 0
+                    && ($komoditasId === null || (int) $komoditas->id === $komoditasId),
+            ),
             'jumlah_anak_map' => $jumlahAnakMap,
             'acuan' => $acuan,
             'ambang' => AmbangStatus::aktif(),
@@ -244,7 +248,7 @@ class LayananPetaChoropleth
             'induk' => $indukModel ? ['kode' => $indukModel->kode, 'nama' => $indukModel->nama] : null,
             'breadcrumbs' => $meta['breadcrumbs'],
             'komoditas_id' => $meta['komoditas_id'],
-            'daftar_komoditas' => $meta['daftar_komoditas'],
+            'daftar_komoditas' => $meta['daftar_komoditas']->map->only(['id', 'nama', 'satuan'])->values()->all(),
             'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
             'gudang' => $daftarGudangPeta,
             'ringkasan_cakupan' => [

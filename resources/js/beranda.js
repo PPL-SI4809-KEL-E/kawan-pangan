@@ -801,16 +801,19 @@ async function mulai() {
                             tr.append(el('td', '', t.nama), tdInfo);
                             return tr;
                         }
-                        // Angka teoretis sengaja tanpa warna Kritis/Waspada/Aman: ini skenario, bukan status stok.
                         const hariT = t.hari === null || t.hari === undefined ? null : Number(t.hari);
                         const teksT = teksHari(hariT);
                         const tdKebutuhan = el('td');
                         tdKebutuhan.append(document.createTextNode(`${angkaDesimal.format(Number(t.kebutuhan_harian) || 0)} ${t.satuan}/hari`));
-                        const teksEstimasiT = teksT === null ? 'belum dihitung' : (Number(t.stok_tersedia) <= 0 ? 'Habis' : `${teksT} hari`);
+                        const teksEstimasiT = teksT === null ? (t.pesan || 'Belum dihitung') : `${teksT} hari`;
+                        const tdEstimasi = el('td', 'is-netral', teksEstimasiT);
+                        if (STATUS_VALID.includes(t.status)) {
+                            tdEstimasi.append(el('span', 'detail-sub-rate', `${LABEL[t.status]} (teoretis)`));
+                        }
                         tr.append(
                             el('td', '', t.nama),
                             tdKebutuhan,
-                            el('td', 'is-netral', teksEstimasiT),
+                            tdEstimasi,
                         );
                         return tr;
                     }));

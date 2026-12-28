@@ -304,6 +304,22 @@ class DetailStokWilayahTest extends TestCase
         $res->assertSee('"penggunaan_harian"', false);
     }
 
+    public function test_kebutuhan_harian_tersedia_meski_stok_wilayah_belum_tercatat(): void
+    {
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat', 'kode_induk' => null, 'jumlah_penduduk' => 1000]);
+        $beras = new Komoditas(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $beras->forceFill(['kebutuhan_per_kapita_harian' => '0.250', 'aktif' => true])->save();
+
+        $this->getJson('/api/peta?level=1&komoditas_id='.$beras->id)
+            ->assertOk()
+            ->assertJsonPath('wilayah.0.status', 'tanpa_data')
+            ->assertJsonPath('wilayah.0.komoditas', [])
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.kebutuhan_harian', 250)
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.hari', null)
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.status', 'tanpa_data')
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.pesan', 'Belum ada stok tercatat.');
+    }
+
     /**
      * @return array{0: Instansi, 1: User}
      */

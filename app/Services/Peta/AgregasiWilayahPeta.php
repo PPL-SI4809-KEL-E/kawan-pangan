@@ -160,7 +160,7 @@ class AgregasiWilayahPeta
                 'status' => $status,
             ];
 
-            $teoretisKomoditas[] = $this->susunSkenarioTeoretis(
+            $teoretisKomoditas[$contoh->komoditas_id] = $this->susunSkenarioTeoretis(
                 $contoh->komoditas,
                 (float) $ringkas['stok_tersedia'],
                 $jumlahPenduduk,
@@ -174,13 +174,17 @@ class AgregasiWilayahPeta
             }
         }
 
+        foreach ($konteks->komoditasTeoretis as $komoditas) {
+            $teoretisKomoditas[$komoditas->id] ??= $this->susunSkenarioTeoretis($komoditas, null, $jumlahPenduduk, $konteks->ambang);
+        }
+
         return [
             'status' => $statusTerburuk,
             'hari_minimum' => $hariMinimum,
             'terakhir_diperbarui' => $terakhirDiperbarui,
             'rekap_satuan' => $rekapSatuan,
             'komoditas' => $ringkasanKomoditas,
-            'teoretis' => $teoretisKomoditas,
+            'teoretis' => array_values($teoretisKomoditas),
         ];
     }
 
@@ -244,7 +248,7 @@ class AgregasiWilayahPeta
      */
     private function susunSkenarioTeoretis(
         Komoditas $komoditas,
-        float $stokTersedia,
+        ?float $stokTersedia,
         ?int $jumlahPenduduk,
         AmbangStatus $ambang,
     ): array {
@@ -266,7 +270,7 @@ class AgregasiWilayahPeta
                 'satuan' => $komoditas->satuan,
                 'kebutuhan_per_kapita_harian' => $perKapita !== null ? round($perKapita, 3) : null,
                 'kebutuhan_harian' => null,
-                'stok_tersedia' => round($stokTersedia, 2),
+                'stok_tersedia' => $stokTersedia === null ? null : round($stokTersedia, 2),
                 'hari' => null,
                 'status' => 'tanpa_data',
                 'tersedia' => false,
@@ -275,9 +279,9 @@ class AgregasiWilayahPeta
         }
 
         $kebutuhanHarian = $jumlahPenduduk * $perKapita;
-        $hariTeoretis = $this->layananEstimasi->hitungKetahanan($stokTersedia, $kebutuhanHarian);
-        $statusTeoretis = $stokTersedia <= 0.0
-            ? 'kritis'
+        $hariTeoretis = $stokTersedia === null ? null : $this->layananEstimasi->hitungKetahanan($stokTersedia, $kebutuhanHarian);
+        $statusTeoretis = $hariTeoretis === null
+            ? 'tanpa_data'
             : $this->normalisasiStatus($this->layananEstimasi->tentukanStatus($hariTeoretis, $ambang));
 
         return [
@@ -286,11 +290,11 @@ class AgregasiWilayahPeta
             'satuan' => $komoditas->satuan,
             'kebutuhan_per_kapita_harian' => round($perKapita, 3),
             'kebutuhan_harian' => round($kebutuhanHarian, 2),
-            'stok_tersedia' => round($stokTersedia, 2),
-            'hari' => is_infinite($hariTeoretis) ? null : round($hariTeoretis, 1),
+            'stok_tersedia' => $stokTersedia === null ? null : round($stokTersedia, 2),
+            'hari' => $hariTeoretis === null || is_infinite($hariTeoretis) ? null : round($hariTeoretis, 1),
             'status' => $statusTeoretis,
             'tersedia' => true,
-            'pesan' => null,
+            'pesan' => $stokTersedia === null ? 'Belum ada stok tercatat.' : null,
         ];
     }
 
