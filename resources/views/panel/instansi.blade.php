@@ -23,6 +23,12 @@
         @include('panel.partials.prioritas', ['prioritas' => $prioritas, 'peran' => 'instansi'])
     @endisset
 
+    @include('panel.partials.notifikasi', [
+        'notifikasi' => $notifikasi ?? collect(),
+        'judul' => 'Notifikasi stok kritis',
+        'keterangan' => 'Peringatan saat status stok gudang instansi Anda berubah menjadi kritis.',
+    ])
+
     {{-- Daftar gudang instansi dan akses Layar M-12 (PSKE-48 / PBI-10) --}}
     <section id="gudang">
         <div class="section-head">

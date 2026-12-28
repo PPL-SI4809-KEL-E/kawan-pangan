@@ -75,6 +75,12 @@ Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
+// PBI-29 / PSKE-161 · Tandai notifikasi sebagai sudah dibaca oleh penerimanya
+Route::post('/panel/notifikasi/{notifikasi}/dibaca', [PanelController::class, 'tandaiNotifikasiDibaca'])
+    ->middleware('auth')
+    ->whereNumber('notifikasi')
+    ->name('panel.notifikasi.dibaca');
+
 // PBI-04 · Panel Sederhana per Role (PSKE-31)
 Route::middleware(['auth', 'role:SUPERADMIN'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [PanelController::class, 'admin'])->name('dashboard');

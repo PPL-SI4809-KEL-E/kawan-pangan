@@ -12,6 +12,8 @@ use App\Models\Notifikasi;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\LayananRingkasanPanel;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -54,12 +56,7 @@ class PanelController extends Controller
     public function wilayah(LayananRingkasanPanel $ringkasanPanel): View
     {
         return view('panel.wilayah', [
-            'notifikasi' => Notifikasi::query()
-                ->where('penerima_id', auth()->id())
-                ->latest('dibuat_pada')
-                ->latest('id')
-                ->limit(5)
-                ->get(),
+            'notifikasi' => $this->notifikasiTerbaru(auth()->id()),
             'prioritas' => $ringkasanPanel->untuk(auth()->user()),
         ]);
     }
@@ -76,7 +73,37 @@ class PanelController extends Controller
 
         return view('panel.instansi', [
             'gudangList' => $gudangList,
+            'notifikasi' => $this->notifikasiTerbaru($user?->id),
             'prioritas' => $ringkasanPanel->untuk($user),
         ]);
+    }
+
+    /**
+     * PBI-29 / PSKE-161 · Tandai notifikasi milik pengguna yang masuk sebagai sudah dibaca.
+     */
+    public function tandaiNotifikasiDibaca(Notifikasi $notifikasi): RedirectResponse
+    {
+        abort_unless((int) $notifikasi->penerima_id === (int) auth()->id(), 403);
+
+        $notifikasi->update(['dibaca' => true]);
+
+        return back();
+    }
+
+    /**
+     * @return Collection<int, Notifikasi>
+     */
+    private function notifikasiTerbaru(?int $penerimaId): Collection
+    {
+        if ($penerimaId === null) {
+            return collect();
+        }
+
+        return Notifikasi::query()
+            ->where('penerima_id', $penerimaId)
+            ->latest('dibuat_pada')
+            ->latest('id')
+            ->limit(5)
+            ->get();
     }
 }
