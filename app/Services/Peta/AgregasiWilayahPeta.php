@@ -54,6 +54,16 @@ class AgregasiWilayahPeta
         $rekapSatuanList = $this->formatRekapSatuan($agregat['rekap_satuan']);
         $rekapKg = $agregat['rekap_satuan']['kg'] ?? null;
         $jumlahAnak = $konteks->jumlahAnakUntuk($wilayah->kode);
+        $stokKg = $rekapKg !== null ? round($rekapKg['stok_tersedia'], 2) : 0.0;
+        $laporanWilayah = $konteks->laporanUntuk($wilayah->kode);
+        $indikatorKebutuhan = $this->susunRingkasanIndikatorKebutuhan(
+            $agregat['teoretis'],
+            $stokKg,
+            (float) $laporanWilayah['kebutuhan_laporan'],
+        );
+        $statusStokIndikator = in_array($agregat['status'], ['kritis', 'waspada', 'aman'], true)
+            ? $agregat['status']
+            : 'netral';
 
         return [
             'id' => $wilayah->kode,
@@ -67,9 +77,21 @@ class AgregasiWilayahPeta
             'lng' => $wilayah->lng !== null ? (float) $wilayah->lng : null,
             'status' => $agregat['status'],
             'hari' => $agregat['hari_minimum'] !== null ? round($agregat['hari_minimum'], 1) : null,
-            'stok_kg' => $rekapKg !== null ? round($rekapKg['stok_tersedia'], 2) : 0.0,
+            'stok_kg' => $stokKg,
             'stok_fisik_kg' => $rekapKg !== null ? round($rekapKg['stok_fisik'], 2) : 0.0,
             'cadangan_kg' => $rekapKg !== null ? round($rekapKg['cadangan_aktif'], 2) : 0.0,
+            'indikator_stok' => [
+                'status' => $statusStokIndikator,
+                'hari' => $agregat['hari_minimum'] !== null ? round($agregat['hari_minimum'], 1) : null,
+                'stok_kg' => $stokKg,
+            ],
+            'indikator_kebutuhan' => $indikatorKebutuhan,
+            'indikator_laporan' => [
+                'status' => $laporanWilayah['status'],
+                'jumlah_aktif' => $laporanWilayah['jumlah_aktif'],
+                'jumlah_kritis' => $laporanWilayah['jumlah_kritis'],
+                'urgensi_tertinggi' => $laporanWilayah['urgensi_tertinggi'],
+            ],
             'rekap_satuan' => $rekapSatuanList,
             'jumlah_gudang' => $jumlahGudang,
             'belum_tercakup' => $jumlahGudang === 0,
@@ -303,5 +325,72 @@ class AgregasiWilayahPeta
             LayananEstimasiStok::STATUS_RIWAYAT_KURANG => 'riwayat_kurang',
             default => 'tanpa_data',
         };
+    }
+
+    /**
+     * Ringkas indikator kebutuhan wilayah dari skenario teoretis komoditas dan kebutuhan laporan aktif.
+     *
+     * @param  array<int, array<string, mixed>>  $teoretisKomoditas
+     * @return array{status: string, kebutuhan_harian: ?float, kebutuhan_laporan: float, hari_teoretis: ?float}
+     */
+    private function susunRingkasanIndikatorKebutuhan(
+        array $teoretisKomoditas,
+        float $stokKg,
+        float $kebutuhanLaporan,
+    ): array {
+        $statusTerburuk = 'netral';
+        $skorTerburuk = 0;
+        $hariMinimum = null;
+        $totalKebutuhanHarian = 0.0;
+        $adaTeoretis = false;
+
+        foreach ($teoretisKomoditas as $item) {
+            if (empty($item['tersedia'])) {
+                continue;
+            }
+
+            $adaTeoretis = true;
+            $totalKebutuhanHarian += (float) ($item['kebutuhan_harian'] ?? 0);
+
+            if (isset($item['hari']) && is_numeric($item['hari'])) {
+                $hariItem = (float) $item['hari'];
+                $hariMinimum = $hariMinimum === null ? $hariItem : min($hariMinimum, $hariItem);
+            }
+
+            $statusItem = in_array($item['status'] ?? '', ['kritis', 'waspada', 'aman'], true)
+                ? (string) $item['status']
+                : 'netral';
+            $skor = match ($statusItem) {
+                'kritis' => 3,
+                'waspada' => 2,
+                'aman' => 1,
+                default => 0,
+            };
+
+            if ($skor > $skorTerburuk) {
+                $skorTerburuk = $skor;
+                $statusTerburuk = $statusItem;
+            }
+        }
+
+        if (! $adaTeoretis) {
+            $statusFallback = $kebutuhanLaporan > 0.0
+                ? ($kebutuhanLaporan > $stokKg ? 'kritis' : 'waspada')
+                : 'netral';
+
+            return [
+                'status' => $statusFallback,
+                'kebutuhan_harian' => null,
+                'kebutuhan_laporan' => round($kebutuhanLaporan, 2),
+                'hari_teoretis' => null,
+            ];
+        }
+
+        return [
+            'status' => $statusTerburuk,
+            'kebutuhan_harian' => round($totalKebutuhanHarian, 2),
+            'kebutuhan_laporan' => round($kebutuhanLaporan, 2),
+            'hari_teoretis' => $hariMinimum !== null ? round($hariMinimum, 1) : null,
+        ];
     }
 }
