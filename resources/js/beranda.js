@@ -280,13 +280,18 @@ async function mulai() {
     const drillLabel = document.getElementById('peta-drill-label');
     const lapisanWrap = document.getElementById('peta-lapisan');
     const toggleGudang = document.getElementById('toggle-gudang');
+    const toggleDesa = document.getElementById('toggle-desa');
     const toggleBelumTercakup = document.getElementById('toggle-belum-tercakup');
     const jumlahGudangPetaEl = document.getElementById('jumlah-gudang-peta');
+    const jumlahDesaPetaEl = document.getElementById('jumlah-desa-peta');
     const jumlahBelumTercakupEl = document.getElementById('jumlah-belum-tercakup');
+    const kecamatanWrap = document.getElementById('peta-kecamatan-wrap');
+    const kecamatanSelect = document.getElementById('peta-filter-kecamatan');
     const tombolFilter = [...document.querySelectorAll('[data-filter]')];
     const desktop = window.matchMedia('(min-width: 1024px)');
 
     const cacheApi = new Map();
+    const cacheDesa = new Map();
     const cacheGeo = new Map();
     if (!simulasi && awal.payload?.level === 1 && !awal.payload?.kode_induk) {
         cacheApi.set('1::', awal.payload);
@@ -295,6 +300,9 @@ async function mulai() {
     let filter = 'semua';
     let terpilih = null;
     let tampilkanGudang = toggleGudang ? toggleGudang.checked : true;
+    let tampilkanDesa = toggleDesa ? toggleDesa.checked : true;
+    let kecamatanFilterDesa = '';
+    let daftarDesaAktif = [];
     let hanyaBelumTercakup = false;
     let data = [];
     let urut = [];
@@ -319,6 +327,7 @@ async function mulai() {
     }) : null;
     const grupLapisan = peta && L ? L.featureGroup().addTo(peta) : null;
     const grupGudang = peta && L ? L.featureGroup().addTo(peta) : null;
+    const grupDesa = peta && L ? L.featureGroup().addTo(peta) : null;
     if (peta) {
         L.control.zoom({ position: 'bottomright' }).addTo(peta);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -442,6 +451,123 @@ async function mulai() {
             marker.bindTooltip(`${g.nama} · radius ${angka.format(radiusKm)} km`, { direction: 'top', offset: [0, -12] });
             marker.bindPopup(buatPopupGudang(g));
         });
+    }
+
+    function buatPopupDesa(d) {
+        const box = el('div', 'desa-popup');
+        box.append(el('strong', '', d.nama));
+        const subLokasi = d.nama_kecamatan ? `Kec. ${d.nama_kecamatan}` : (d.kode_kecamatan || '');
+        if (subLokasi) box.append(el('span', 'desa-popup-meta', subLokasi));
+        if (Number.isFinite(Number(d.jumlah_penduduk)) && Number(d.jumlah_penduduk) > 0) {
+            box.append(el('span', '', `Penduduk: ${angka.format(Number(d.jumlah_penduduk))} jiwa`));
+        }
+
+        const stokInfo = d.indikator_stok ?? {};
+        const hariStok = teksHari(stokInfo.hari);
+        const teksStok = hariStok === null
+            ? 'Stok kecamatan: belum dihitung'
+            : `Stok kecamatan: ${hariStok} hari (${angkaDesimal.format(Number(stokInfo.stok_kg) || 0)} kg)`;
+        box.append(el('span', '', teksStok));
+
+        const kebutuhanInfo = d.indikator_kebutuhan ?? {};
+        if (kebutuhanInfo.kebutuhan_harian !== null && kebutuhanInfo.kebutuhan_harian !== undefined) {
+            box.append(el('span', '', `Kebutuhan harian: ${angkaDesimal.format(Number(kebutuhanInfo.kebutuhan_harian) || 0)} kg/hari`));
+        }
+
+        const laporanInfo = d.indikator_laporan ?? {};
+        const jmlLaporan = Number(laporanInfo.jumlah_aktif) || 0;
+        const teksLaporan = jmlLaporan > 0
+            ? `Laporan aktif: ${angka.format(jmlLaporan)} (${laporanInfo.urgensi_tertinggi || 'AKTIF'})`
+            : 'Laporan aktif: 0';
+        box.append(el('span', 'desa-popup-meta', teksLaporan));
+
+        return box;
+    }
+
+    function gambarDesa(map, Leaflet, daftarDesa) {
+        if (!map || !Leaflet || !grupDesa) return;
+        grupDesa.clearLayers();
+        if (!tampilkanDesa || !Array.isArray(daftarDesa)) return;
+
+        daftarDesa.forEach((d) => {
+            if (!Number.isFinite(Number(d.lat)) || !Number.isFinite(Number(d.lng))) return;
+            const statusDesa = STATUS_VALID.includes(d.status) ? d.status : 'netral';
+            const marker = Leaflet.circleMarker([Number(d.lat), Number(d.lng)], {
+                radius: 6.5,
+                color: '#FFFFFF',
+                weight: 2,
+                fillColor: WARNA[statusDesa],
+                fillOpacity: 0.95,
+                className: 'peta-desa-marker',
+            }).addTo(grupDesa);
+
+            const kecLabel = d.nama_kecamatan ? ` · Kec. ${d.nama_kecamatan}` : '';
+            marker.bindTooltip(`${d.nama}${kecLabel}`, { direction: 'top', offset: [0, -8] });
+            marker.bindPopup(buatPopupDesa(d));
+        });
+    }
+
+    function renderFilterKecamatanDesa(daftarKecamatan) {
+        if (!kecamatanWrap || !kecamatanSelect) return;
+        const daftarK = Array.isArray(daftarKecamatan) ? daftarKecamatan : [];
+        if (simulasi || !daftarK.length) {
+            kecamatanWrap.hidden = true;
+            kecamatanSelect.replaceChildren(new Option('Semua kecamatan (marker desa)', ''));
+            return;
+        }
+
+        const opsi = [new Option('Semua kecamatan (marker desa)', '')];
+        daftarK.forEach((k) => {
+            const label = k.jumlah_desa > 0
+                ? `${k.nama} (${angka.format(k.jumlah_desa)} desa)`
+                : k.nama;
+            opsi.push(new Option(label, String(k.kode)));
+        });
+        kecamatanSelect.replaceChildren(...opsi);
+        kecamatanSelect.value = daftarK.some((k) => String(k.kode) === kecamatanFilterDesa)
+            ? kecamatanFilterDesa
+            : '';
+        kecamatanWrap.hidden = false;
+    }
+
+    async function muatMarkerDesa(tokenIni, { fokus = false } = {}) {
+        if (simulasi) return;
+        const kodeInduk = payloadAktif?.kode_induk ?? '';
+        const kodeKec = kecamatanFilterDesa || '';
+        const kunci = `${kodeKec}:${kodeInduk}:${komoditasAktif}`;
+
+        let json = cacheDesa.get(kunci);
+        if (!json) {
+            const params = new URLSearchParams();
+            if (kodeKec) params.set('kode_kecamatan', kodeKec);
+            else if (kodeInduk) params.set('kode_induk', kodeInduk);
+            if (komoditasAktif) params.set('komoditas_id', String(komoditasAktif));
+
+            try {
+                const res = await fetch(`/api/peta/desa?${params.toString()}`, { headers: { Accept: 'application/json' } });
+                if (!res.ok) return;
+                json = await res.json();
+                cacheDesa.set(kunci, json);
+            } catch {
+                return;
+            }
+        }
+
+        if (tokenIni !== renderToken) return;
+
+        daftarDesaAktif = Array.isArray(json?.desa) ? json.desa : [];
+        if (jumlahDesaPetaEl) jumlahDesaPetaEl.textContent = angka.format(daftarDesaAktif.length);
+        if (lapisanWrap && daftarDesaAktif.length > 0) lapisanWrap.hidden = false;
+
+        renderFilterKecamatanDesa(json?.daftar_kecamatan ?? []);
+        gambarDesa(peta, L, daftarDesaAktif);
+
+        if (fokus && peta && grupDesa && daftarDesaAktif.length > 0) {
+            const boundsDesa = grupDesa.getBounds();
+            if (boundsDesa.isValid()) {
+                peta.flyToBounds(boundsDesa, { padding: [56, 56], maxZoom: 13, duration: 0.45 });
+            }
+        }
     }
 
     function tandai(id, aktif) {
@@ -659,6 +785,16 @@ async function mulai() {
     toggleGudang?.addEventListener('change', () => {
         tampilkanGudang = toggleGudang.checked;
         gambarGudang(peta, L, payloadAktif);
+    });
+
+    toggleDesa?.addEventListener('change', () => {
+        tampilkanDesa = toggleDesa.checked;
+        gambarDesa(peta, L, daftarDesaAktif);
+    });
+
+    kecamatanSelect?.addEventListener('change', () => {
+        kecamatanFilterDesa = kecamatanSelect.value;
+        muatMarkerDesa(renderToken, { fokus: kecamatanFilterDesa !== '' });
     });
 
     toggleBelumTercakup?.addEventListener('click', () => {
@@ -1001,6 +1137,9 @@ async function mulai() {
         await gambarWilayah(peta, L, payload, tokenIni);
         if (tokenIni !== renderToken) return;
         gambarGudang(peta, L, payload);
+        kecamatanFilterDesa = '';
+        await muatMarkerDesa(tokenIni);
+        if (tokenIni !== renderToken) return;
 
         // Di desktop, wilayah paling kritis langsung tampil di panel detail tanpa menggeser bingkai level.
         if (desktop.matches && urut.length) pilih(urut[0].id, { tanpaFly: true });

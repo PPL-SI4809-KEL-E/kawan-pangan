@@ -94,17 +94,29 @@
                     <p class="sebaran-catatan" id="sebaran-netral" hidden></p>
                 </div>
 
-                <div class="atlas-lapisan" id="peta-lapisan" aria-label="Sebaran gudang dan cakupan" hidden>
+                <div class="atlas-lapisan" id="peta-lapisan" aria-label="Sebaran gudang, desa, dan cakupan" hidden>
                     <label class="atlas-toggle">
                         <input type="checkbox" id="toggle-gudang" checked>
                         <span>Gudang &amp; radius</span>
                         <span class="atlas-toggle-count" id="jumlah-gudang-peta">0</span>
+                    </label>
+                    <label class="atlas-toggle">
+                        <input type="checkbox" id="toggle-desa" checked>
+                        <span>Marker desa</span>
+                        <span class="atlas-toggle-count" id="jumlah-desa-peta">0</span>
                     </label>
                     <button type="button" class="atlas-toggle-btn" id="toggle-belum-tercakup" aria-pressed="false">
                         <span class="swatch swatch-uncovered" aria-hidden="true"></span>
                         <span>Belum tercakup</span>
                         <span class="atlas-toggle-count" id="jumlah-belum-tercakup">0</span>
                     </button>
+                </div>
+
+                <div class="atlas-kecamatan-wrap" id="peta-kecamatan-wrap" hidden>
+                    <label class="sr-only" for="peta-filter-kecamatan">Filter marker desa per kecamatan</label>
+                    <select class="select atlas-kecamatan" id="peta-filter-kecamatan" aria-label="Filter marker desa per kecamatan">
+                        <option value="">Semua kecamatan (marker desa)</option>
+                    </select>
                 </div>
 
                 <div class="atlas-komoditas-wrap" id="peta-komoditas-wrap" hidden>
