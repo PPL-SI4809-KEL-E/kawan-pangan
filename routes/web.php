@@ -51,6 +51,8 @@ Route::get('/lacak', [LacakPengirimanController::class, 'index'])
 Route::get('/artikel', [ArtikelPublikController::class, 'index'])->name('artikel.index');
 Route::get('/artikel/{artikel}', [ArtikelPublikController::class, 'show'])->whereNumber('artikel')->name('artikel.show');
 Route::get('/kontak', [KontakPublikController::class, 'index'])->name('kontak.index');
+// PBI-26 · Pilihan wilayah untuk pencarian kontak bertingkat (PSKE-151).
+Route::get('/kontak/opsi-wilayah', [KontakPublikController::class, 'opsiWilayah'])->name('kontak.opsi-wilayah');
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
