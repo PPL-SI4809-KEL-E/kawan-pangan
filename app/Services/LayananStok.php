@@ -600,6 +600,10 @@ class LayananStok
         ?int $pengirimanId,
         DateTimeInterface|string|null $waktu,
     ): MutasiStok {
+        $notifikasiStok = new LayananNotifikasiStok;
+        $estimasi = new LayananEstimasiStok($this);
+        $statusSebelum = $notifikasiStok->statusStok($stokTerkunci->id, $estimasi);
+
         $waktuMutasi = $this->tentukanWaktuMilidetik($stokTerkunci->id, $waktu);
         $refFinal = $this->siapkanRefOperasi($refOperasi, $waktuMutasi);
 
@@ -611,7 +615,7 @@ class LayananStok
         $stokTerkunci->save();
 
         try {
-            return MutasiStok::create([
+            $mutasi = MutasiStok::create([
                 'stok_id' => $stokTerkunci->id,
                 'jenis' => $jenis,
                 'jumlah' => $jumlahMutasi,
@@ -628,6 +632,11 @@ class LayananStok
                 'ref_operasi' => ['Referensi operasi sudah pernah dicatat.'],
             ]);
         }
+
+        $statusSesudah = $notifikasiStok->statusStok($stokTerkunci->id, $estimasi);
+        $notifikasiStok->beritahuJikaJadiKritis($stokTerkunci, $statusSebelum, $statusSesudah);
+
+        return $mutasi;
     }
 
     /**

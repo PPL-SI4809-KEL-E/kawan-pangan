@@ -25,3 +25,7 @@ Route::get('/health', function () {
 Route::get('/peta', [PetaChoroplethController::class, 'apiLevel'])
     ->middleware('throttle:peta')
     ->name('api.peta');
+
+Route::get('/peta/desa', [PetaChoroplethController::class, 'apiDesa'])
+    ->middleware('throttle:peta')
+    ->name('api.peta.desa');

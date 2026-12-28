@@ -8,6 +8,7 @@ use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\User;
@@ -310,14 +311,34 @@ class DetailStokWilayahTest extends TestCase
         $beras = new Komoditas(['nama' => 'Beras Medium', 'satuan' => 'kg']);
         $beras->forceFill(['kebutuhan_per_kapita_harian' => '0.250', 'aktif' => true])->save();
 
-        $this->getJson('/api/peta?level=1&komoditas_id='.$beras->id)
+        $url = '/api/peta?level=1&komoditas_id='.$beras->id.'&indikator=kebutuhan';
+        $this->getJson($url)
             ->assertOk()
             ->assertJsonPath('wilayah.0.status', 'tanpa_data')
             ->assertJsonPath('wilayah.0.komoditas', [])
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.status', 'netral')
             ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.kebutuhan_harian', 250)
             ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.hari', null)
             ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.status', 'tanpa_data')
             ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.pesan', 'Belum ada stok tercatat.');
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-KEBUTUHAN-TANPA-STOK',
+            'pelapor_id' => User::factory()->kepalaWilayah('32')->create()->id,
+            'kode_wilayah' => '32',
+            'jenis' => 'KEKURANGAN_STOK',
+            'deskripsi' => 'Kebutuhan beras sebelum stok tercatat.',
+            'urgensi' => 'DARURAT',
+            'status' => Laporan::STATUS_DIAJUKAN,
+            'dibuat_pada' => now(),
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $beras->id, 'jumlah_dibutuhkan' => 12]);
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.kebutuhan_harian', 250)
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.hari_teoretis', null)
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.status', 'kritis');
     }
 
     public function test_periode_demo_satu_hari_menghitung_penyaluran_pada_tanggal_acuan_saja(): void

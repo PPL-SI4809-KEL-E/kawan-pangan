@@ -41,6 +41,9 @@ final readonly class KonteksAgregasiPeta
     /** @var array<string, int> */
     public array $jumlahAnakMap;
 
+    /** @var array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}> */
+    public array $laporanPerWilayah;
+
     public Carbon $acuan;
 
     public AmbangStatus $ambang;
@@ -53,6 +56,7 @@ final readonly class KonteksAgregasiPeta
      *     stok_mutasi: array{0: Collection<int, Collection<int, Stok>>, 1: Collection<int, Collection<int, object>>},
      *     komoditas_teoretis: Collection<int, Komoditas>,
      *     jumlah_anak_map: array<string, int>,
+     *     laporan_per_wilayah?: array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}>,
      *     acuan: Carbon,
      *     ambang: AmbangStatus,
      * }  $data
@@ -65,6 +69,7 @@ final readonly class KonteksAgregasiPeta
         [$this->stokGrouped, $this->mutasiPerGudang] = $data['stok_mutasi'];
         $this->komoditasTeoretis = $data['komoditas_teoretis'];
         $this->jumlahAnakMap = $data['jumlah_anak_map'];
+        $this->laporanPerWilayah = $data['laporan_per_wilayah'] ?? [];
         $this->acuan = $data['acuan'];
         $this->ambang = $data['ambang'];
     }
@@ -80,6 +85,20 @@ final readonly class KonteksAgregasiPeta
     public function jumlahAnakUntuk(string $kodeWilayah): int
     {
         return (int) ($this->jumlahAnakMap[$kodeWilayah] ?? 0);
+    }
+
+    /**
+     * @return array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}
+     */
+    public function laporanUntuk(string $kodeWilayah): array
+    {
+        return $this->laporanPerWilayah[$kodeWilayah] ?? [
+            'status' => 'netral',
+            'jumlah_aktif' => 0,
+            'jumlah_kritis' => 0,
+            'urgensi_tertinggi' => null,
+            'kebutuhan_laporan' => 0.0,
+        ];
     }
 
     /**
