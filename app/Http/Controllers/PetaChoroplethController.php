@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AmbangStatus;
 use App\Models\Artikel;
 use App\Services\LayananPetaChoropleth;
+use App\Services\Peta\LayananMarkerDesaPeta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,6 +21,7 @@ class PetaChoroplethController extends Controller
 
     public function __construct(
         private readonly LayananPetaChoropleth $layananPeta,
+        private readonly LayananMarkerDesaPeta $layananMarkerDesa,
     ) {}
 
     /**
@@ -80,6 +82,35 @@ class PetaChoroplethController extends Controller
             return response()->json([
                 'message' => $e->getMessage(),
                 'errors' => ['kode_induk' => [$e->getMessage()]],
+            ], 422);
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Endpoint JSON titik koordinat marker desa (level 4) yang dapat difilter per kecamatan.
+     */
+    public function apiDesa(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'kode_kecamatan' => ['nullable', 'string', 'max:20'],
+            'kode_induk' => ['nullable', 'string', 'max:20'],
+            'komoditas_id' => ['nullable', 'integer', 'exists:komoditas,id'],
+        ]);
+
+        $kodeKecamatan = $validated['kode_kecamatan'] ?? null;
+        $kodeInduk = $validated['kode_induk'] ?? null;
+        $komoditasId = isset($validated['komoditas_id']) ? (int) $validated['komoditas_id'] : null;
+
+        try {
+            $payload = $this->layananMarkerDesa->ambilMarkerDesa($kodeKecamatan, $kodeInduk, $komoditasId);
+        } catch (InvalidArgumentException $e) {
+            $field = $kodeKecamatan !== null && trim($kodeKecamatan) !== '' ? 'kode_kecamatan' : 'kode_induk';
+
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => [$field => [$e->getMessage()]],
             ], 422);
         }
 
