@@ -21,6 +21,7 @@
         </a>
         <nav class="pub-nav" aria-label="Navigasi beranda">
             <a href="#peta" aria-current="page">Peta</a>
+            <a href="#informasi">Informasi</a>
             <a href="#cara-kerja">Cara kerja</a>
             <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
             <a href="{{ route('artikel.index') }}">Artikel</a>
@@ -192,6 +193,34 @@
                         <ol class="ledger" data-detail="aktivitas"></ol>
                     </section>
                 </article>
+            </div>
+        </section>
+
+        {{-- PBI-26 · Informasi pangan terbaru dan pintasan kontak daerah (PSKE-151). --}}
+        <section class="info" id="informasi" aria-labelledby="info-judul">
+            <div class="info-head">
+                <h2 id="info-judul">Informasi pangan terbaru</h2>
+                <a href="{{ route('artikel.index') }}">Lihat semua artikel</a>
+            </div>
+            @if ($informasiTerbaru->isEmpty())
+                <p class="info-kosong">Belum ada informasi yang diterbitkan.</p>
+            @else
+                <ul class="info-list">
+                    @foreach ($informasiTerbaru as $item)
+                        <li>
+                            <p class="info-meta">{{ $item->kategori ?: 'Umum' }} · {{ ($item->diterbitkan_pada ?? $item->created_at)?->translatedFormat('d M Y') }}</p>
+                            <h3><a href="{{ route('artikel.show', $item) }}">{{ $item->judul }}</a></h3>
+                            <p>{{ \Illuminate\Support\Str::limit($item->isi, 140) }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            <div class="info-kontak">
+                <div>
+                    <h3>Perlu menghubungi petugas di daerah Anda?</h3>
+                    <p>Pilih provinsi sampai desa untuk menemukan kontak instansi yang melayani.</p>
+                </div>
+                <a class="btn btn-primary" href="{{ route('kontak.index') }}">Cari kontak daerah</a>
             </div>
         </section>
 

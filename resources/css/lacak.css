@@ -21,3 +21,17 @@
   .lacak-form-baris { flex-direction: row; }
   .lacak-form-baris .input { flex: 1; }
 }
+
+/* Tambahan PSKE-151 (PBI-26): pencarian kontak bertingkat */
+.kontak-main { max-width: 1040px; }
+.kontak-wilayah { min-width: 0; margin: 0; padding: 0; border: 0; }
+.kontak-wilayah legend { margin-bottom: var(--space-3); padding: 0; font-weight: var(--font-weight-semibold); }
+.kontak-wilayah-grid { display: grid; gap: var(--space-3); }
+.kontak-wilayah-grid .field { min-width: 0; }
+.kontak-aksi { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kontak-telepon { white-space: nowrap; }
+.kontak-ringkas { margin: var(--space-6) 0 0; color: var(--color-text-muted); }
+
+@media (min-width: 640px) {
+  .kontak-wilayah-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

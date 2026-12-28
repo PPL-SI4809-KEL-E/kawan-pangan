@@ -16,6 +16,7 @@ export default defineConfig({
                 'resources/css/beranda.css',
                 'resources/js/beranda.js',
                 'resources/css/lacak.css',
+                'resources/js/kontak.js',
             ],
             refresh: true,
         }),
