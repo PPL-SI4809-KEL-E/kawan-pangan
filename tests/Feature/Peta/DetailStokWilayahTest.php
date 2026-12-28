@@ -320,6 +320,46 @@ class DetailStokWilayahTest extends TestCase
             ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.pesan', 'Belum ada stok tercatat.');
     }
 
+    public function test_periode_demo_satu_hari_menghitung_penyaluran_pada_tanggal_acuan_saja(): void
+    {
+        $acuan = Carbon::today();
+        [$instansi, $pencatat] = $this->buatInstansiDanPencatat();
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat', 'kode_induk' => null]);
+        $gudang = Gudang::create([
+            'nama' => 'Gudang Demo',
+            'instansi_id' => $instansi->id,
+            'kode_wilayah' => '32',
+            'alamat' => 'Bandung',
+            'latitude' => '-6.91',
+            'longitude' => '107.59',
+            'aktif' => true,
+        ]);
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $stok = $this->buatStokDenganPenyaluran($gudang, $beras, $pencatat, 50, 99, 1, $acuan, 'DEMO-KEMARIN');
+        $stok->mutasi()->create([
+            'jenis' => MutasiStok::JENIS_PENYALURAN,
+            'jumlah' => '10',
+            'saldo_setelah' => '50',
+            'waktu' => $acuan->copy()->setHour(8)->format('Y-m-d H:i:s.000'),
+            'pencatat_id' => $pencatat->id,
+            'ref_operasi' => 'DEMO-HARI-INI',
+        ]);
+
+        $this->getJson('/api/peta?level=1')
+            ->assertOk()
+            ->assertJsonPath('periode_riwayat_hari', 30)
+            ->assertJsonPath('wilayah.0.status', 'riwayat_kurang');
+
+        config(['kawan_pangan.estimasi_hari_riwayat' => 1]);
+        $this->getJson('/api/peta?level=1')
+            ->assertOk()
+            ->assertJsonPath('periode_riwayat_hari', 1)
+            ->assertJsonPath('wilayah.0.komoditas.0.penggunaan_harian', 10)
+            ->assertJsonPath('wilayah.0.hari', 5)
+            ->assertJsonPath('wilayah.0.status', 'kritis')
+            ->assertJsonPath('wilayah.0.jumlah_gudang_lengkap', 1);
+    }
+
     /**
      * @return array{0: Instansi, 1: User}
      */

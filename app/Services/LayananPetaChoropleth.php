@@ -249,6 +249,7 @@ class LayananPetaChoropleth
             'breadcrumbs' => $meta['breadcrumbs'],
             'komoditas_id' => $meta['komoditas_id'],
             'daftar_komoditas' => $meta['daftar_komoditas']->map->only(['id', 'nama', 'satuan'])->values()->all(),
+            'periode_riwayat_hari' => LayananEstimasiStok::periodeRiwayat(),
             'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
             'gudang' => $daftarGudangPeta,
             'ringkasan_cakupan' => [

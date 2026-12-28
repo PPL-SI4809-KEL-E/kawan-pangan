@@ -240,7 +240,7 @@
                 </li>
                 <li>
                     <h3>Status dihitung dari ketahanan stok</h3>
-                    <p>Stok tersedia dibagi rata-rata penyaluran harian 30 hari terakhir, lalu diberi status Aman, Waspada, atau Kritis.</p>
+                    <p>Stok tersedia dibagi rata-rata penyaluran selama {{ $petaAwal['periode_riwayat_hari'] ?? 30 }} hari kalender terakhir, lalu diberi status Aman, Waspada, atau Kritis.</p>
                 </li>
                 <li>
                     <h3>Penerima mengonfirmasi bantuan</h3>

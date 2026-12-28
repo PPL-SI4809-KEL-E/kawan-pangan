@@ -751,7 +751,7 @@ async function mulai() {
         if (w.komoditas.length) {
             badan.replaceChildren(...w.komoditas.map((k) => {
                 const hariK = k.hari === null || k.hari === undefined ? null : Number(k.hari);
-                const statusK = statusDariHari(hariK);
+                const statusK = STATUS_VALID.includes(k.status) ? k.status : statusDariHari(hariK);
                 const tr = el('tr');
                 const teksK = teksHari(hariK);
                 const tdJumlah = el('td');
@@ -946,7 +946,8 @@ async function mulai() {
         const catatanNetral = document.getElementById('sebaran-netral');
         if (catatanNetral) {
             if (jumlah.netral) {
-                catatanNetral.textContent = `${angka.format(jumlah.netral)} ${unit} berwarna abu: riwayat penyaluran belum 30 hari atau belum ada gudang terhubung.`;
+                const periode = payload?.periode_riwayat_hari ?? 30;
+                catatanNetral.textContent = `${angka.format(jumlah.netral)} ${unit} berwarna abu: riwayat penyaluran belum ${periode} hari atau belum ada gudang terhubung.`;
                 catatanNetral.hidden = false;
             } else {
                 catatanNetral.hidden = true;
