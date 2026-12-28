@@ -70,14 +70,16 @@ class PetaChoroplethController extends Controller
             'level' => ['nullable', 'integer', 'in:1,2,3'],
             'kode_induk' => ['nullable', 'string', 'max:20'],
             'komoditas_id' => ['nullable', 'integer', 'exists:komoditas,id'],
+            'indikator' => ['nullable', 'string', 'in:stok,kebutuhan,laporan'],
         ]);
 
         $level = (int) ($validated['level'] ?? 1);
         $kodeInduk = $validated['kode_induk'] ?? null;
         $komoditasId = isset($validated['komoditas_id']) ? (int) $validated['komoditas_id'] : null;
+        $indikator = $validated['indikator'] ?? 'stok';
 
         try {
-            $payload = $this->layananPeta->ambilLevel($level, $kodeInduk, $komoditasId);
+            $payload = $this->layananPeta->ambilLevel($level, $kodeInduk, $komoditasId, indikator: $indikator);
         } catch (InvalidArgumentException $e) {
             return response()->json([
                 'message' => $e->getMessage(),

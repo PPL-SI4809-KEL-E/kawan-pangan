@@ -52,9 +52,18 @@
             <div class="atlas-panel">
                 <div class="atlas-head">
                     <nav class="atlas-breadcrumb" id="peta-breadcrumb" aria-label="Hierarki wilayah peta" hidden></nav>
-                    <h1 id="peta-judul">Stok pangan <span id="peta-level-label">{{ !empty($petaAwal) ? 'per provinsi' : 'per kecamatan' }}</span></h1>
+                    <h1 id="peta-judul"><span id="peta-judul-indikator">Stok pangan</span> <span id="peta-level-label">{{ !empty($petaAwal) ? 'per provinsi' : 'per kecamatan' }}</span></h1>
                     <p class="atlas-lead" id="peta-cakupan">Berapa hari stok gudang cukup untuk penyaluran warga.</p>
                     <p class="atlas-sumber" id="peta-sumber"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Angka contoh. Data gudang belum tersambung.</p>
+                </div>
+
+                <div class="atlas-indikator" id="peta-indikator-bar" role="group" aria-label="Pilih indikator peta">
+                    <span class="atlas-indikator-judul">Indikator peta</span>
+                    <div class="atlas-indikator-opsi">
+                        <button type="button" class="atlas-indikator-btn" data-indikator="stok" aria-pressed="true">Stok</button>
+                        <button type="button" class="atlas-indikator-btn" data-indikator="kebutuhan" aria-pressed="false">Kebutuhan</button>
+                        <button type="button" class="atlas-indikator-btn" data-indikator="laporan" aria-pressed="false">Laporan</button>
+                    </div>
                 </div>
 
                 <div class="sebaran" role="group" aria-labelledby="sebaran-judul">
@@ -74,21 +83,21 @@
                         </button>
                         <button type="button" class="sebaran-opt" data-filter="kritis" aria-pressed="false">
                             <span class="swatch swatch-kritis" aria-hidden="true"></span>
-                            <span class="sebaran-opt-label">Kritis</span>
+                            <span class="sebaran-opt-label" data-legend-label="kritis">Kritis</span>
                             <span class="sebaran-opt-count" data-count="kritis">0</span>
-                            <span class="sebaran-opt-hint">Kurang dari {{ $ambang['kritis'] }} hari</span>
+                            <span class="sebaran-opt-hint" data-legend-hint="kritis">Kurang dari {{ $ambang['kritis'] }} hari</span>
                         </button>
                         <button type="button" class="sebaran-opt" data-filter="waspada" aria-pressed="false">
                             <span class="swatch swatch-waspada" aria-hidden="true"></span>
-                            <span class="sebaran-opt-label">Waspada</span>
+                            <span class="sebaran-opt-label" data-legend-label="waspada">Waspada</span>
                             <span class="sebaran-opt-count" data-count="waspada">0</span>
-                            <span class="sebaran-opt-hint">{{ $ambang['kritis'] }} sampai {{ $ambang['aman'] }} hari</span>
+                            <span class="sebaran-opt-hint" data-legend-hint="waspada">{{ $ambang['kritis'] }} sampai {{ $ambang['aman'] }} hari</span>
                         </button>
                         <button type="button" class="sebaran-opt" data-filter="aman" aria-pressed="false">
                             <span class="swatch swatch-aman" aria-hidden="true"></span>
-                            <span class="sebaran-opt-label">Aman</span>
+                            <span class="sebaran-opt-label" data-legend-label="aman">Aman</span>
                             <span class="sebaran-opt-count" data-count="aman">0</span>
-                            <span class="sebaran-opt-hint">Lebih dari {{ $ambang['aman'] }} hari</span>
+                            <span class="sebaran-opt-hint" data-legend-hint="aman">Lebih dari {{ $ambang['aman'] }} hari</span>
                         </button>
                     </div>
                     <p class="sebaran-catatan" id="sebaran-netral" hidden></p>
