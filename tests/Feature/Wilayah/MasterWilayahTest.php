@@ -182,7 +182,7 @@ class MasterWilayahTest extends TestCase
         $this->actingAs($this->admin());
         $this->post('/admin/wilayah/impor')->assertSessionHasErrors('berkas');
         $this->post('/admin/wilayah/impor', ['berkas' => $this->csv('kode,nama,kode_induk', 'wilayah.txt')])->assertSessionHasErrors('berkas');
-        $this->post('/admin/wilayah/impor', ['berkas' => UploadedFile::fake()->create('wilayah.csv', 20481, 'text/csv')])->assertSessionHasErrors('berkas');
+        $this->post('/admin/wilayah/impor', ['berkas' => UploadedFile::fake()->create('wilayah.csv', 102401, 'text/csv')])->assertSessionHasErrors('berkas');
         $this->get('/admin/wilayah/template')->assertOk()->assertDownload('template-wilayah.csv')->assertStreamedContent("kode,nama,kode_induk,jumlah_penduduk\r\n");
     }
 

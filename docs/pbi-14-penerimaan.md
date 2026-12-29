@@ -20,7 +20,7 @@ Pengguna: Kepala Wilayah tujuan pengiriman. Layar dirancang untuk HP mulai 360px
    - `badge-waspada` "Selisih ±n satuan" bila selisih bukan 0
    - `badge-netral` "Belum diisi" bila jumlah kosong
 4. Bila ada selisih, **alasan wajib dipilih**: Rusak saat pengiriman, Kurang dari surat jalan, Lebih dari surat jalan, atau Lainnya. Catatan opsional, maksimal 500 karakter.
-5. **Bukti foto wajib**: minimal 1, maksimal 3 foto JPG/PNG, masing-masing maksimal 5 MB. Di HP tombolnya membuka kamera (`capture="environment"`).
+5. **Bukti foto wajib**: minimal 1, maksimal 3 foto JPG/PNG, masing-masing maksimal 100 MB. Di HP tombolnya membuka kamera (`capture="environment"`).
 6. Ringkasan menampilkan jumlah item dan jumlah item dengan selisih.
 7. **Kirim konfirmasi** bersifat final. Stok wilayah tujuan bertambah sesuai jumlah diterima, bukan jumlah dikirim. **Simpan sebagai draf** belum mengubah stok.
 

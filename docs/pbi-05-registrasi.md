@@ -10,7 +10,7 @@ Calon Kepala Wilayah dan staf Badan Resmi mendaftar sendiri lewat `/registrasi`,
 | Subtask | Kriteria | Diwujudkan oleh | Test |
 | --- | --- | --- | --- |
 | PSKE-4 | Form registrasi tanpa pilihan role Superadmin | `Role::bolehDaftar()` hanya berisi Kepala Wilayah dan Badan Resmi; `RegistrasiRequest` menolak role lain, termasuk `SUPERADMIN` yang dikirim langsung | `FormRegistrasiTest` |
-| PSKE-5 | Unggah surat tugas PDF/JPG maksimal 2 MB | Aturan `mimes:pdf,jpg,jpeg`, `mimetypes`, `max:2048`; tipe dicek dari isi berkas, jadi berkas .exe berganti nama .pdf ditolak; berkas disimpan di disk `local` (storage/app/private) dan dicatat di `dokumen_pendukung` | `UnggahSuratTugasTest` |
+| PSKE-5 | Unggah surat tugas PDF/JPG maksimal 100 MB | Aturan `mimes:pdf,jpg,jpeg`, `mimetypes`, `max:102400`; tipe dicek dari isi berkas, jadi berkas .exe berganti nama .pdf ditolak; berkas disimpan di disk `local` (storage/app/private) dan dicatat di `dokumen_pendukung` | `UnggahSuratTugasTest` |
 | PSKE-6 | Akun baru berstatus Menunggu dan belum bisa login | Kolom `status` default `MENUNGGU`, tidak fillable, ditetapkan controller; halaman `/registrasi/terkirim`; `User::bolehLogin()` dan `User::pesanLoginDitolak()` untuk login | `StatusMenungguTest` |
 
 ## Berkas
@@ -88,7 +88,7 @@ Seeder Superadmin perlu mengisi `role = SUPERADMIN` dan `status = AKTIF` dengan 
 - [ ] Pilihan jenis akun hanya Kepala Wilayah dan Badan Resmi
 - [ ] Kirim `role=SUPERADMIN` lewat Postman atau DevTools → galat "Jenis akun tidak diizinkan", tidak ada akun baru
 - [ ] Unggah PDF 500 KB dan JPG 1,5 MB → diterima
-- [ ] Unggah PNG, DOCX, atau PDF 3 MB → ditolak dengan pesan jelas
+- [ ] Unggah PNG, DOCX, atau PDF di atas 100 MB → ditolak dengan pesan jelas
 - [ ] Ganti nama berkas .exe menjadi .pdf lalu unggah → ditolak
 - [ ] Registrasi berhasil → halaman "Pendaftaran Terkirim" dengan badge Menunggu verifikasi; `users.status = MENUNGGU`; berkas ada di `storage/app/private/surat-tugas/`
 - [ ] Daftar ulang dengan email yang sama → "Email sudah terdaftar."

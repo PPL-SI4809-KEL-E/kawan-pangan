@@ -73,7 +73,7 @@ class DrafPenerimaanTest extends TestCase
         $this->put($this->url, ['item' => [99999 => ['jumlah' => '0']]])->assertSessionHasErrors('item');
         $data = ['item' => [$id => ['jumlah' => null]]];
         $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->create('a.pdf')]])->assertSessionHasErrors('foto.0');
-        $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->image('a.png')->size(5121)]])->assertSessionHasErrors('foto.0');
+        $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->image('a.png')->size(102401)]])->assertSessionHasErrors('foto.0');
         $this->put($this->url, $data + ['foto' => array_fill(0, 4, UploadedFile::fake()->image('a.jpg'))])->assertSessionHasErrors('foto');
         $this->assertNull($this->kiriman->fresh()->draf_penerimaan);
     }

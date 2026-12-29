@@ -136,7 +136,7 @@ Sebelum tampil, jalankan `php artisan kawan:data-demo --force` supaya stok Lemba
 
 Ulangi skenario bertanda Siap di HP dengan lebar 360–414px, lalu centang:
 
-- [ ] Tidak ada halaman yang bisa digeser ke samping, kecuali tabel lebar di dalam kotaknya sendiri.
+- [ ] Tidak ada halaman yang bisa digeser ke samping, termasuk tabel.
 - [ ] Menu samping terbuka dari tombol garis tiga dan tertutup setelah memilih menu.
 - [ ] Mengetuk kolom isian tidak membuat halaman membesar sendiri (iOS Safari).
 - [ ] Tombol utama mudah diketuk dengan jempol.
@@ -191,7 +191,7 @@ Prioritas:
 - **Sedang**: alur bisa selesai tapi membingungkan atau lambat. Diperbaiki di Sprint 4.
 - **Rendah**: kosmetik. Masuk backlog.
 
-Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT dengan responden) sudah dicatat di bawah. T-13 sampai T-15 berasal dari uji coba internal alur demo tanggal 28 Desember 2026, juga bukan hasil responden.
+Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT dengan responden) sudah dicatat di bawah. T-13 sampai T-15 berasal dari uji coba internal alur demo tanggal 28 Desember 2026, dan T-16 sampai T-18 dari audit tampilan tanggal 29 Desember 2026. Semuanya bukan hasil responden.
 
 | ID | Sumber | Halaman | Temuan | Prioritas | PIC | Tiket | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -204,12 +204,15 @@ Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT
 | T-07 | Audit HP | Beranda | Pilihan komoditas di atlas teksnya 14px, iOS Safari memperbesar halaman saat diketuk. | Sedang | Hadid | PSKE-147 | Diperbaiki: 16px di layar < 768px |
 | T-08 | Audit HP | Daftar pengiriman | Filter status terpotong; "Dalam perjalanan" dan "Tiba di tujuan" di luar layar. | Sedang | Hadid | PSKE-147 | Diperbaiki (PR #56): filter dilipat ke baris kedua, tinggi 44px |
 | T-09 | Audit HP | Pengiriman, rincian akun | Tanggal tampil dalam bahasa Inggris ("09 Dec 2026"). | Rendah | Hadid | PSKE-147 | Diperbaiki (PR #56): "09 Des 2026" |
-| T-10 | Audit HP | Akun, master gudang, wilayah, laporan, gudang instansi, cakupan, instansi, komoditas | Tabel lebar (450–894px) masih harus digeser ke samping. Di akun dan master gudang kolom Aksi di luar layar. | Sedang | Hadid | PSKE-147 | Sebagian: akun, master gudang, instansi, komoditas, wilayah, cakupan, dan panel instansi sudah jadi kartu. Tabel laporan masih terbuka |
+| T-10 | Audit HP | Akun, master gudang, wilayah, laporan, gudang instansi, cakupan, instansi, komoditas | Tabel lebar (450–894px) masih harus digeser ke samping. Di akun dan master gudang kolom Aksi di luar layar. | Sedang | Hadid | PSKE-147 | Sebagian: akun, master gudang, instansi, komoditas, wilayah, cakupan, dan panel instansi sudah jadi kartu. Tabel laporan, artikel, kontak, dan pengiriman menyusul lewat T-16 |
 | T-11 | Audit HP | Tautan kembali, filter laporan | Tombol kecil (`btn-sm`) tingginya 32px, di bawah anjuran 44px. | Rendah | | | Terbuka |
 | T-12 | Audit HP | Login, atur cakupan | Area ketuk "Ingat saya" 22px. Kode gudang di atur cakupan teksnya di bawah 12px. | Rendah | | | Terbuka |
 | T-13 | Uji coba internal | Buat dan ubah laporan | Jumlah yang ditulis `1.000` tersimpan sebagai 1 tanpa peringatan. | Tinggi | Hadid | PSKE-167 | Diperbaiki: titik dibaca sebagai pemisah ribuan |
 | T-14 | Uji coba internal | Catat mutasi, rencana pengiriman, penerimaan | Kolom angka juga membaca `1.000` sebagai 1. Di penerimaan selisihnya langsung terlihat. | Sedang | Hadid | PSKE-167 | Diperbaiki: titik dibaca sebagai pemisah ribuan di ketiga formulir |
 | T-15 | Uji coba internal | Buat rencana pengiriman | Jumlah otomatis tampil `1000.000`, terbaca seperti satu juta. | Sedang | Hadid | PSKE-167 | Diperbaiki: tampil `1000` |
+| T-16 | Audit tampilan | Semua halaman | Teks dan tombol keluar layar di HP, tablet, dan laptop 1280px: header beranda, detail pengiriman, detail akun, tabel stok, laporan, artikel, dan kontak. Nama akun di menu samping terpotong. | Tinggi | Hadid | PSKE-167 | Diperbaiki: tidak ada halaman yang melebar di 360–1536px, tabel jadi kartu di bawah 1280px |
+| T-17 | Audit tampilan | Beranda | Tombol perbesar peta menutupi angka di panel detail. | Sedang | Hadid | PSKE-167 | Diperbaiki: tombol bergeser saat panel terbuka |
+| T-18 | Uji coba internal | Semua unggahan | Foto dari kamera HP ditolak karena batas 2 sampai 5 MB. | Sedang | Hadid | PSKE-167 | Diperbaiki: batas semua unggahan 100 MB |
 | | UAT | | | | | | |
 
 ## 6. Bukti

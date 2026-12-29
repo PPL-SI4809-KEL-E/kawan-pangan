@@ -159,7 +159,7 @@
 <style>
     .mutasi-jenis { margin: 0; border: 0; border-top: 1px solid var(--color-border); min-width: 0; }
     .mutasi-legend { float: left; width: 100%; margin-bottom: var(--space-3); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); }
-    .mutasi-pilihan { clear: both; display: grid; gap: var(--space-2); }
+    .mutasi-pilihan { clear: both; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
     .mutasi-opsi { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); cursor: pointer; transition: border-color var(--duration) ease, box-shadow var(--duration) ease; }
     .mutasi-opsi input { margin-top: 3px; flex: none; }
     .mutasi-opsi span { display: grid; gap: 2px; font-size: var(--font-size-sm); }

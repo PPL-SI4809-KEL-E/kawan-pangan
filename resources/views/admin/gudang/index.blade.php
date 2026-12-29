@@ -10,7 +10,7 @@
     </div>
     <div class="page-actions"><button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-secondary" href="{{ route('admin.gudang.index') }}">Reset</a></div>
 </form>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar gudang, geser untuk melihat semua kolom">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar gudang">
     <table class="table table-kartu"><thead><tr><th scope="col">Nama gudang</th><th scope="col">Instansi</th><th scope="col">Wilayah</th><th scope="col">Alamat</th><th scope="col">Latitude, longitude</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>
     @forelse ($gudang as $item)
         <tr><td data-label="Nama gudang">{{ $item->nama }}</td><td data-label="Instansi">{{ $item->instansi->nama }}</td><td data-label="Wilayah">{{ $item->kode_wilayah }} · {{ $item->wilayah->nama }}</td><td data-label="Alamat">{{ $item->alamat }}</td><td data-label="Latitude, longitude">{{ $item->latitude }}, {{ $item->longitude }}</td><td data-label="Status"><span class="badge {{ $item->aktif ? 'badge-aman' : 'badge-netral' }}">{{ $item->aktif ? 'Aktif' : 'Nonaktif' }}</span></td><td data-label="Aksi"><div class="page-actions">

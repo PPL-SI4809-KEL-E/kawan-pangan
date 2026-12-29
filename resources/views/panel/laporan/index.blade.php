@@ -63,8 +63,8 @@
         </div>
     </div>
 @else
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar laporan kebutuhan, geser untuk melihat semua kolom">
-        <table class="table">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar laporan kebutuhan">
+        <table class="table table-kartu">
             <thead>
                 <tr>
                     <th scope="col">Kode laporan</th>
@@ -80,14 +80,14 @@
             <tbody>
                 @foreach ($laporan as $baris)
                     <tr data-laporan-id="{{ $baris->id }}">
-                        <td><strong>{{ $baris->kode_laporan }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
-                        <td>{{ $baris->wilayah?->nama ?? $baris->kode_wilayah }}</td>
-                        <td>{{ $baris->labelJenis() }}</td>
-                        <td>{{ $baris->labelUrgensi() }}</td>
-                        <td class="num">{{ $baris->detail_count }}</td>
-                        <td class="text-muted">{{ ($baris->dibuat_pada ?? $baris->created_at)?->translatedFormat('d M Y H:i') ?? '–' }}</td>
-                        <td><span class="badge {{ $baris->badgeStatus() }}">{{ $baris->labelStatus() }}</span></td>
-                        <td>
+                        <td data-label="Kode laporan"><strong>{{ $baris->kode_laporan }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
+                        <td data-label="Wilayah">{{ $baris->wilayah?->nama ?? $baris->kode_wilayah }}</td>
+                        <td data-label="Jenis">{{ $baris->labelJenis() }}</td>
+                        <td data-label="Urgensi">{{ $baris->labelUrgensi() }}</td>
+                        <td class="num" data-label="Item">{{ $baris->detail_count }}</td>
+                        <td class="text-muted" data-label="Dibuat">{{ ($baris->dibuat_pada ?? $baris->created_at)?->translatedFormat('d M Y H:i') ?? '–' }}</td>
+                        <td data-label="Status"><span class="badge {{ $baris->badgeStatus() }}">{{ $baris->labelStatus() }}</span></td>
+                        <td data-label="Aksi">
                             <div class="cluster">
                                 <a class="btn btn-ghost btn-sm" href="{{ route('panel.wilayah.laporan.show', $baris) }}">Lihat</a>
                                 @can('update', $baris)
