@@ -16,6 +16,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * PSKE-29 · Seeder deterministik data simulasi 60 hari.
@@ -123,7 +124,7 @@ class DataSimulasiSeeder extends Seeder
             $petugasSimulasi->forceFill([
                 'name' => 'Petugas Gudang Simulasi',
                 'email' => 'petugas.simulasi@kawanpangan.id',
-                'password' => Hash::make('SimulasiPangan123'),
+                'password' => Hash::make(Str::random(48)),
                 'role' => Role::BadanResmi,
                 'no_hp' => '081200001111',
                 'kode_wilayah' => null,
@@ -493,4 +494,3 @@ class DataSimulasiSeeder extends Seeder
         });
     }
 }
-

@@ -66,8 +66,14 @@ class NotifikasiTest extends TestCase
         $stok = $this->layananStok->ambilAtauBuatStok($gudang, $komoditas);
 
         $tigaPuluhHariLalu = Carbon::today()->subDays(29)->setTime(9, 0);
-        $this->layananStok->catatPenerimaan($stok, '500', $pengelola, 'REF-AWAL-1', waktu: $tigaPuluhHariLalu);
-        $this->layananStok->catatPenyaluran($stok, '300', $pengelola, 'REF-SALUR-1', waktu: $tigaPuluhHariLalu->copy()->addHour());
+        $this->layananStok->catatPenerimaan($stok, '500', $pengelola, [
+            'ref_operasi' => 'REF-AWAL-1',
+            'waktu' => $tigaPuluhHariLalu,
+        ]);
+        $this->layananStok->catatPenyaluran($stok, '300', $pengelola, [
+            'ref_operasi' => 'REF-SALUR-1',
+            'waktu' => $tigaPuluhHariLalu->copy()->addHour(),
+        ]);
 
         return compact('instansi', 'gudang', 'komoditas', 'stok', 'pengelola');
     }
