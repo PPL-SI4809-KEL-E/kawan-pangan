@@ -181,6 +181,9 @@ class LayananPengiriman
                 if ($jenis === Checkpoint::JENIS_TIBA) {
                     $terkunci->status = Pengiriman::STATUS_TIBA;
                     $terkunci->save();
+                } else {
+                    // Checkpoint dihitung sebagai perubahan terakhir di daftar pengiriman.
+                    $terkunci->touch();
                 }
 
                 return $checkpoint;

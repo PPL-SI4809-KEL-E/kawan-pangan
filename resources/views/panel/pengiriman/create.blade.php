@@ -9,7 +9,7 @@
         foreach ($kebutuhanAwal as $komoditasId => $jumlah) {
             $detailAwal[] = [
                 'komoditas_id' => $komoditasId,
-                'jumlah_dikirim' => $jumlah,
+                'jumlah_dikirim' => \App\Support\AngkaIndonesia::isian($jumlah),
             ];
         }
         if ($detailAwal === []) {
@@ -112,6 +112,14 @@
     </div>
 
     <div class="sheet-section">
+        <h2>Stok gudang</h2>
+        <p class="text-muted">Stok tersedia, sudah dikurangi yang dicadangkan untuk pengiriman lain.</p>
+        <div class="table-wrap mt-2" tabindex="0" role="region" aria-label="Stok tersedia per gudang">
+            <table class="table" id="tabel-stok-gudang"><thead></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <div class="sheet-section">
         <div class="grid grid-2">
             <div class="field @error('gudang_asal_id') has-error @enderror">
                 <label for="gudang_asal_id">Gudang asal <span class="required">*</span></label>
@@ -185,7 +193,7 @@
         <div class="page-header">
             <div>
                 <h2>Rincian komoditas dikirim</h2>
-                <p class="text-muted">Tambahkan minimal satu komoditas dengan jumlah lebih besar dari nol.</p>
+                <p class="text-muted">Tambahkan minimal satu komoditas. Seribu boleh ditulis 1000 atau 1.000, desimal pakai koma.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-tambah-item">+ Tambah komoditas</button>
         </div>
@@ -213,10 +221,10 @@
                         <div class="cluster">
                             <input
                                 class="input"
-                                type="number"
+                                type="text"
                                 inputmode="decimal"
-                                min="0.001"
-                                step="0.001"
+                                autocomplete="off"
+                                data-jumlah
                                 name="detail[{{ $indeks }}][jumlah_dikirim]"
                                 value="{{ $baris['jumlah_dikirim'] ?? '' }}"
                                 required
@@ -253,7 +261,7 @@
         <div class="field">
             <label>Jumlah dikirim <span class="required">*</span></label>
             <div class="cluster">
-                <input class="input" type="number" inputmode="decimal" min="0.001" step="0.001" name="detail[__INDEX__][jumlah_dikirim]" required>
+                <input class="input" type="text" inputmode="decimal" autocomplete="off" data-jumlah name="detail[__INDEX__][jumlah_dikirim]" required>
                 <button type="button" class="btn btn-ghost btn-sm btn-hapus-item">Hapus</button>
             </div>
             <span class="field-help info-stok-tersedia" aria-live="polite"></span>
@@ -274,6 +282,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const wadahDetail = document.getElementById('daftar-detail-item');
     const templateBaris = document.getElementById('template-detail-baris');
     const tombolTambah = document.getElementById('btn-tambah-item');
+    const tabelStok = document.getElementById('tabel-stok-gudang');
+    const daftarKomoditas = @json($daftarKomoditas);
+    const daftarGudang = @json($daftarGudang->map(fn ($g) => ['id' => $g->id, 'nama' => $g->nama])->values());
     const formatAngka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
 
     let indeksBerikutnya = wadahDetail ? wadahDetail.querySelectorAll('.detail-baris').length : 1;
@@ -281,7 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function perbaruiInfoStokBaris(baris) {
         if (!baris || !selectGudang) return;
         const selectKomoditas = baris.querySelector('select');
-        const inputJumlah = baris.querySelector('input[type="number"]');
+        const inputJumlah = baris.querySelector('[data-jumlah]');
         const infoEl = baris.querySelector('.info-stok-tersedia');
         if (!selectKomoditas || !inputJumlah || !infoEl) return;
 
@@ -293,22 +304,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!gudangId || !komoditasId) {
             infoEl.textContent = '';
             infoEl.classList.remove('field-error');
-            inputJumlah.removeAttribute('max');
             return;
         }
 
         const stokGudang = petaStokTersedia[gudangId] || {};
         const stokTersedia = parseFloat(stokGudang[komoditasId] ?? '0');
-        const nilaiInput = parseFloat(inputJumlah.value);
+        const nilaiInput = bacaAngka(inputJumlah.value);
         const teksStok = `${formatAngka.format(stokTersedia)}${satuan}`;
 
-        if (stokTersedia > 0) {
-            inputJumlah.setAttribute('max', String(stokTersedia));
-        } else {
-            inputJumlah.removeAttribute('max');
-        }
-
-        if (!Number.isNaN(nilaiInput) && nilaiInput > stokTersedia) {
+        if (stokTersedia <= 0) {
+            infoEl.textContent = 'Stok kosong di gudang ini. Hapus baris ini atau pilih gudang lain.';
+            infoEl.classList.add('field-error');
+        } else if (!Number.isNaN(nilaiInput) && nilaiInput > stokTersedia) {
             infoEl.textContent = `Melebihi stok tersedia di gudang asal (${teksStok}).`;
             infoEl.classList.add('field-error');
         } else {
@@ -320,6 +327,55 @@ document.addEventListener('DOMContentLoaded', () => {
     function perbaruiInfoStokSemuaBaris() {
         if (!wadahDetail) return;
         wadahDetail.querySelectorAll('.detail-baris').forEach(perbaruiInfoStokBaris);
+        perbaruiTabelStok();
+    }
+
+    // Stok semua gudang untuk komoditas di formulir; sebelum ada yang dipilih, semua komoditas ditampilkan.
+    function perbaruiTabelStok() {
+        if (!tabelStok || !wadahDetail) return;
+        const perlu = new Map();
+        wadahDetail.querySelectorAll('.detail-baris').forEach((baris) => {
+            const id = baris.querySelector('select')?.value;
+            if (id) perlu.set(Number(id), bacaAngka(baris.querySelector('[data-jumlah]')?.value ?? ''));
+        });
+        const kolom = perlu.size > 0 ? daftarKomoditas.filter((k) => perlu.has(k.id)) : daftarKomoditas;
+
+        const kepala = document.createElement('tr');
+        ['Gudang', ...kolom.map((k) => k.nama)].forEach((teks, i) => {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            if (i > 0) th.className = 'num';
+            th.textContent = teks;
+            kepala.append(th);
+        });
+        tabelStok.tHead.replaceChildren(kepala);
+
+        tabelStok.tBodies[0].replaceChildren(...daftarGudang.map((gudang) => {
+            const tr = document.createElement('tr');
+            const dipilih = String(gudang.id) === selectGudang?.value;
+            const nama = tr.insertCell();
+            const tebal = document.createElement('strong');
+            tebal.textContent = gudang.nama;
+            nama.append(tebal);
+            if (dipilih) nama.append(' ', buatBadge('Dipilih', 'badge-info'));
+            kolom.forEach((k) => {
+                const stok = parseFloat((petaStokTersedia[gudang.id] || {})[k.id] ?? '0');
+                const sel = tr.insertCell();
+                sel.className = 'num';
+                sel.append(`${formatAngka.format(stok)} ${k.satuan} `);
+                const butuh = perlu.get(k.id);
+                if (stok <= 0) sel.append(buatBadge('Kosong', 'badge-kritis'));
+                else if (butuh > 0) sel.append(stok >= butuh ? buatBadge('Cukup', 'badge-aman') : buatBadge('Kurang', 'badge-waspada'));
+            });
+            return tr;
+        }));
+    }
+
+    function buatBadge(teks, kelas) {
+        const badge = document.createElement('span');
+        badge.className = `badge ${kelas}`;
+        badge.textContent = teks;
+        return badge;
     }
 
     function saringPetugas() {
@@ -357,9 +413,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const baris = wadahDetail.lastElementChild;
             if (!baris) return;
             const selectKomoditas = baris.querySelector('select');
-            const inputJumlah = baris.querySelector('input[type="number"]');
+            const inputJumlah = baris.querySelector('[data-jumlah]');
             if (selectKomoditas) selectKomoditas.value = String(item.komoditas_id);
-            if (inputJumlah) inputJumlah.value = String(item.jumlah_dikirim);
+            if (inputJumlah) inputJumlah.value = String(Number(item.jumlah_dikirim)).replace('.', ',');
             perbaruiInfoStokBaris(baris);
         });
     }
@@ -421,17 +477,17 @@ document.addEventListener('DOMContentLoaded', () => {
         tombolTambah.addEventListener('click', () => {
             const html = templateBaris.innerHTML.replaceAll('__INDEX__', String(indeksBerikutnya++));
             wadahDetail.insertAdjacentHTML('beforeend', html);
-            perbaruiInfoStokBaris(wadahDetail.lastElementChild);
+            perbaruiInfoStokSemuaBaris();
         });
 
         wadahDetail.addEventListener('change', (e) => {
             const baris = e.target.closest('.detail-baris');
-            if (baris) perbaruiInfoStokBaris(baris);
+            if (baris) perbaruiInfoStokSemuaBaris();
         });
 
         wadahDetail.addEventListener('input', (e) => {
             const baris = e.target.closest('.detail-baris');
-            if (baris) perbaruiInfoStokBaris(baris);
+            if (baris) perbaruiInfoStokSemuaBaris();
         });
 
         wadahDetail.addEventListener('click', (e) => {
@@ -439,6 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!tombolHapus) return;
             if (wadahDetail.querySelectorAll('.detail-baris').length <= 1) return;
             tombolHapus.closest('.detail-baris')?.remove();
+            perbaruiInfoStokSemuaBaris();
         });
     }
 });

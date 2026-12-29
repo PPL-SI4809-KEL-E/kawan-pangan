@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Pengiriman;
+use App\Support\AngkaIndonesia;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RencanaPengirimanRequest extends FormRequest
@@ -10,6 +11,21 @@ class RencanaPengirimanRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->can('create', Pengiriman::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $detail = $this->input('detail');
+        if (! is_array($detail)) {
+            return;
+        }
+
+        $this->merge(['detail' => array_map(
+            fn ($baris) => is_array($baris) && array_key_exists('jumlah_dikirim', $baris)
+                ? ['jumlah_dikirim' => AngkaIndonesia::baca($baris['jumlah_dikirim'])] + $baris
+                : $baris,
+            $detail,
+        )]);
     }
 
     /**

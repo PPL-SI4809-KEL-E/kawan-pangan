@@ -1,3 +1,4 @@
+import './angka';
 import './konfirmasi';
 
 const app = document.getElementById('app');

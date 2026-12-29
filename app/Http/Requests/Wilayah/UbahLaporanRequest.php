@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Wilayah;
 
 use App\Models\Laporan;
+use App\Support\AngkaIndonesia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,8 +35,8 @@ class UbahLaporanRequest extends FormRequest
             ->reject(fn ($baris) => blank($baris['komoditas_id'] ?? null) && blank($baris['jumlah_dibutuhkan'] ?? null))
             ->map(fn ($baris) => [
                 'komoditas_id' => $baris['komoditas_id'] ?? null,
-                'jumlah_dibutuhkan' => $this->angka($baris['jumlah_dibutuhkan'] ?? null),
-                'stok_dilaporkan' => $this->angka($baris['stok_dilaporkan'] ?? null),
+                'jumlah_dibutuhkan' => AngkaIndonesia::baca($baris['jumlah_dibutuhkan'] ?? null),
+                'stok_dilaporkan' => AngkaIndonesia::baca($baris['stok_dilaporkan'] ?? null),
             ])
             ->values()
             ->all();
@@ -91,19 +92,5 @@ class UbahLaporanRequest extends FormRequest
             'detail.*.jumlah_dibutuhkan' => 'jumlah dibutuhkan',
             'detail.*.stok_dilaporkan' => 'stok dilaporkan',
         ];
-    }
-
-    /**
-     * Terima koma sebagai pemisah desimal (12,5 menjadi 12.5).
-     */
-    private function angka(mixed $nilai): mixed
-    {
-        if (! is_string($nilai)) {
-            return $nilai;
-        }
-
-        $nilai = trim($nilai);
-
-        return $nilai === '' ? null : str_replace(',', '.', $nilai);
     }
 }
