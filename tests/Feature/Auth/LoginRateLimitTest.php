@@ -19,13 +19,13 @@ class LoginRateLimitTest extends TestCase
         RateLimiter::clear('login:127.0.0.1');
     }
 
-    public function test_login_dibatasi_maksimal_20_kali_per_menit_dari_satu_ip(): void
+    public function test_login_dibatasi_maksimal_10_kali_per_menit_dari_satu_ip(): void
     {
         $ip = '192.168.1.100';
         RateLimiter::clear("login:{$ip}");
 
-        // Lakukan 20 percobaan login dengan email berbeda dari IP yang sama
-        for ($i = 1; $i <= 20; $i++) {
+        // Lakukan 10 percobaan login dengan email berbeda dari IP yang sama
+        for ($i = 1; $i <= 10; $i++) {
             $response = $this->withServerVariables(['REMOTE_ADDR' => $ip])
                 ->post('/login', [
                     'email' => "user{$i}@kawanpangan.go.id",
@@ -35,14 +35,14 @@ class LoginRateLimitTest extends TestCase
             $this->assertNotSame(429, $response->getStatusCode());
         }
 
-        // Percobaan ke-21 dari IP yang sama harus ditolak dengan status 429 Too Many Requests
-        $responseKe21 = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+        // Percobaan ke-11 dari IP yang sama harus ditolak dengan status 429 Too Many Requests
+        $responseKe11 = $this->withServerVariables(['REMOTE_ADDR' => $ip])
             ->post('/login', [
-                'email' => 'user21@kawanpangan.go.id',
+                'email' => 'user11@kawanpangan.go.id',
                 'password' => 'passwordSalah123',
             ]);
 
-        $responseKe21->assertStatus(429);
+        $responseKe11->assertStatus(429);
     }
 
     public function test_ip_berbeda_tidak_terdampak_oleh_limit_ip_lain(): void
@@ -53,7 +53,7 @@ class LoginRateLimitTest extends TestCase
         RateLimiter::clear("login:{$ipPenyerang}");
         RateLimiter::clear("login:{$ipPenggunaBaik}");
 
-        for ($i = 1; $i <= 20; $i++) {
+        for ($i = 1; $i <= 10; $i++) {
             $this->withServerVariables(['REMOTE_ADDR' => $ipPenyerang])
                 ->post('/login', [
                     'email' => "target{$i}@kawanpangan.go.id",

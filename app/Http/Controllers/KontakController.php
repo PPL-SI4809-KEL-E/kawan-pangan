@@ -131,10 +131,10 @@ class KontakController extends Controller
     {
         $rules = [
             'kode_wilayah' => ['required', 'string', 'exists:wilayah,kode'],
-            'nama' => ['required', 'string', 'max:150'],
-            'jabatan' => ['nullable', 'string', 'max:150'],
-            'telepon' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:150'],
+            'nama' => ['required', 'string', 'max:60'],
+            'jabatan' => ['nullable', 'string', 'max:50'],
+            'telepon' => ['nullable', 'string', 'max:14'],
+            'email' => ['nullable', 'email', 'max:50'],
         ];
 
         if ($isSuperadmin) {

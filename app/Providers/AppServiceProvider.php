@@ -57,18 +57,18 @@ class AppServiceProvider extends ServiceProvider
 
         /**
          * PSKE-98 · Pembatasan percobaan login per IP untuk mencegah password spraying.
-         * Maksimal 20 percobaan per menit per alamat IP.
+         * Maksimal 10 percobaan per menit per alamat IP.
          */
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(20)->by($request->ip());
+            return Limit::perMinute(10)->by($request->ip());
         });
 
         /**
          * PSKE-100 · Pembatasan pendaftaran akun per IP untuk mencegah flooding registrasi.
-         * Maksimal 10 pendaftaran per menit per alamat IP.
+         * Maksimal 5 pendaftaran per menit per alamat IP.
          */
         RateLimiter::for('registrasi', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
+            return Limit::perMinute(5)->by($request->ip());
         });
     }
 }
