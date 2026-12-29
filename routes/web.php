@@ -186,6 +186,7 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
         Route::post('/{user}/aktivasi', [AkunController::class, 'aktivasi'])->name('aktivasi');
         Route::post('/{user}/tolak', [AkunController::class, 'tolak'])->name('tolak');
         Route::post('/{user}/nonaktifkan', [AkunController::class, 'nonaktifkan'])->name('nonaktifkan');
+        Route::post('/{user}/aktifkan-lagi', [AkunController::class, 'aktifkanLagi'])->name('aktifkan-lagi');
     });
 
     Route::get('ambang-status', [AmbangStatusController::class, 'edit'])->name('ambang-status.edit');
