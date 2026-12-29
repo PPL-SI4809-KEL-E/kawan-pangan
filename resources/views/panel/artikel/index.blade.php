@@ -71,6 +71,8 @@
             </table>
         </div>
 
-        {{ $artikel->links() }}
+        @if ($artikel->hasPages())
+            @include('admin.partials.pagination', ['paginator' => $artikel, 'label' => 'artikel'])
+        @endif
     </div>
 @endsection

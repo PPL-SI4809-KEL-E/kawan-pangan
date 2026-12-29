@@ -71,6 +71,14 @@ class LayananPengiriman
                 ->get()
                 ->keyBy('komoditas_id');
 
+            // Cadangan ditutup sebelum stok fisik dikurangi supaya jumlah kiriman tidak terpotong dua kali saat status stok dihitung.
+            Cadangan::where('pengiriman_id', $terkunci->id)
+                ->where('status', Cadangan::STATUS_AKTIF)
+                ->update([
+                    'status' => Cadangan::STATUS_SELESAI,
+                    'selesai_pada' => $waktu,
+                ]);
+
             foreach ($terkunci->detail as $item) {
                 /** @var Stok|null $stok */
                 $stok = $stokTerkunci->get((int) $item->komoditas_id);
@@ -92,13 +100,6 @@ class LayananPengiriman
                     waktu: $waktu,
                 );
             }
-
-            Cadangan::where('pengiriman_id', $terkunci->id)
-                ->where('status', Cadangan::STATUS_AKTIF)
-                ->update([
-                    'status' => Cadangan::STATUS_SELESAI,
-                    'selesai_pada' => $waktu,
-                ]);
 
             $terkunci->status = Pengiriman::STATUS_DIKIRIM;
             $terkunci->berangkat_pada = $waktu;

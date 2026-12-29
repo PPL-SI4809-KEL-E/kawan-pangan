@@ -77,10 +77,9 @@ class LoginRequest extends FormRequest
         }
 
         // Kredensial benar tapi akun belum/tidak diizinkan masuk (Menunggu, Ditolak, Nonaktif).
-        // Jangan buat sesi dan tampilkan pesan penolakan yang sesuai.
+        // Jangan buat sesi dan tampilkan pesan penolakan yang sesuai. Kata sandinya benar, jadi tidak dihitung
+        // gagal; kalau dihitung, akun yang baru diaktifkan bisa ikut terkunci 15 menit.
         if (! $user->bolehLogin()) {
-            RateLimiter::hit($this->throttleKey(), 900);
-
             throw ValidationException::withMessages([
                 'email' => $user->pesanLoginDitolak() ?? 'Status akun tidak valid.',
             ]);

@@ -189,7 +189,7 @@ class IsiDataDemo extends Command
             }
 
             foreach (self::LAPORAN_DEMO as $kode => $data) {
-                $dibuat = now()->subDays($data['hari_lalu'])->setTime(9, 0);
+                $dibuat = now()->subDays($data['hari_lalu'])->setTime(9, 0)->min(now());
                 $sudahDiajukan = $data['status'] !== Laporan::STATUS_DRAF;
                 $sudahDiperiksa = $data['status'] === Laporan::STATUS_DITOLAK;
 

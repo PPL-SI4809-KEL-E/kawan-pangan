@@ -124,6 +124,7 @@ class LayananMarkerDesaPeta
         );
 
         $perKapitaKomoditas = $this->ambilPerKapitaKomoditas($komoditasId);
+        $satuanKomoditas = Komoditas::query()->whereKey(array_keys($perKapitaKomoditas))->pluck('satuan', 'id')->all();
         $ringkasanLaporanDesa = $this->hitungRingkasanLaporanPerDesa(
             $daftarWilayahDesa->pluck('kode')->all(),
             $komoditasId,
@@ -135,6 +136,7 @@ class LayananMarkerDesaPeta
             $stokPerKecamatan,
             $pendudukPerGudang,
             $perKapitaKomoditas,
+            $satuanKomoditas,
             $ringkasanLaporanDesa,
             $ambang,
         ): array {
@@ -143,6 +145,7 @@ class LayananMarkerDesaPeta
                 'status' => 'netral',
                 'hari' => null,
                 'stok_kg' => 0.0,
+                'rekap_satuan' => [],
                 'jumlah_gudang' => 0,
             ];
 
@@ -158,8 +161,9 @@ class LayananMarkerDesaPeta
             $indikatorKebutuhan = $this->susunIndikatorKebutuhan(
                 $penduduk,
                 $perKapitaKomoditas,
+                $satuanKomoditas,
                 $this->hitungBagianStokDesa($stokPerKecamatan[$kodeKec] ?? collect(), (int) $penduduk, $pendudukPerGudang),
-                (float) $stokKec['stok_kg'],
+                (float) array_sum(array_column($stokKec['rekap_satuan'], 'stok_tersedia')),
                 (float) $laporanDesa['kebutuhan_laporan'],
                 $ambang,
             );
@@ -249,7 +253,7 @@ class LayananMarkerDesaPeta
      *
      * @param  list<string>  $kodeKecamatanList
      * @return array{
-     *     0: array<string, array{status: string, hari: ?float, stok_kg: float, jumlah_gudang: int}>,
+     *     0: array<string, array{status: string, hari: ?float, stok_kg: float, rekap_satuan: list<array{satuan: string, stok_tersedia: float}>, jumlah_gudang: int}>,
      *     1: array<string, Collection<int, Stok>>,
      *     2: array<int, int>,
      * }
@@ -296,7 +300,7 @@ class LayananMarkerDesaPeta
             $statusTerburuk = 'netral';
             $skorTerburuk = self::PRIORITAS_STATUS['netral'];
             $hariMinimum = null;
-            $stokTersediaTotal = 0.0;
+            $rekapSatuan = [];
 
             foreach ($stokWilayah->groupBy('komoditas_id') as $group) {
                 $ringkas = $this->layananEstimasi->ringkas($group, $acuan, $ambang);
@@ -314,13 +318,20 @@ class LayananMarkerDesaPeta
                         : min($hariMinimum, (float) $ringkas['hari']);
                 }
 
-                $stokTersediaTotal += (float) $ringkas['stok_tersedia'];
+                $satuan = $group->first()->komoditas->satuan;
+                $kunciSatuan = mb_strtolower(trim($satuan), 'UTF-8');
+                $rekapSatuan[$kunciSatuan] ??= ['satuan' => $satuan, 'stok_tersedia' => 0.0];
+                $rekapSatuan[$kunciSatuan]['stok_tersedia'] += (float) $ringkas['stok_tersedia'];
             }
 
             $hasil[$kodeKec] = [
                 'status' => $statusTerburuk,
                 'hari' => $hariMinimum !== null ? round($hariMinimum, 1) : null,
-                'stok_kg' => round($stokTersediaTotal, 2),
+                'stok_kg' => round($rekapSatuan['kg']['stok_tersedia'] ?? 0.0, 2),
+                'rekap_satuan' => array_map(fn (array $r): array => [
+                    'satuan' => $r['satuan'],
+                    'stok_tersedia' => round($r['stok_tersedia'], 2),
+                ], array_values($rekapSatuan)),
                 'jumlah_gudang' => count($gudangIds),
             ];
         }
@@ -441,24 +452,29 @@ class LayananMarkerDesaPeta
      * Statusnya mengikuti komoditas dengan ketahanan terpendek, sama seperti indikator kecamatan.
      *
      * @param  array<int, float>  $perKapitaKomoditas
+     * @param  array<int, string>  $satuanKomoditas
      * @param  array<int, ?float>  $bagianStok
-     * @return array{status: string, kebutuhan_harian: ?float, kebutuhan_laporan: float, hari_teoretis: ?float}
+     * @return array{status: string, kebutuhan_harian: ?float, rekap_kebutuhan: list<array{satuan: string, kebutuhan_harian: float}>, kebutuhan_laporan: float, hari_teoretis: ?float}
      */
     private function susunIndikatorKebutuhan(
         ?int $penduduk,
         array $perKapitaKomoditas,
+        array $satuanKomoditas,
         array $bagianStok,
         float $stokTersediaKecamatan,
         float $kebutuhanLaporan,
         AmbangStatus $ambang,
     ): array {
-        $kebutuhanHarian = null;
+        $rekapKebutuhan = [];
         $hariTeoretis = null;
 
         if ($penduduk !== null && $penduduk > 0) {
             foreach ($perKapitaKomoditas as $komoditasId => $perKapita) {
                 $kebutuhan = $penduduk * $perKapita;
-                $kebutuhanHarian = ($kebutuhanHarian ?? 0.0) + $kebutuhan;
+                $satuan = $satuanKomoditas[$komoditasId] ?? 'kg';
+                $kunciSatuan = mb_strtolower(trim($satuan), 'UTF-8');
+                $rekapKebutuhan[$kunciSatuan] ??= ['satuan' => $satuan, 'kebutuhan_harian' => 0.0];
+                $rekapKebutuhan[$kunciSatuan]['kebutuhan_harian'] += $kebutuhan;
 
                 if (isset($bagianStok[$komoditasId])) {
                     $hari = $this->layananEstimasi->hitungKetahanan($bagianStok[$komoditasId], $kebutuhan);
@@ -476,7 +492,11 @@ class LayananMarkerDesaPeta
 
         return [
             'status' => $status,
-            'kebutuhan_harian' => $kebutuhanHarian === null ? null : round($kebutuhanHarian, 2),
+            'kebutuhan_harian' => isset($rekapKebutuhan['kg']) ? round($rekapKebutuhan['kg']['kebutuhan_harian'], 2) : null,
+            'rekap_kebutuhan' => array_map(fn (array $r): array => [
+                'satuan' => $r['satuan'],
+                'kebutuhan_harian' => round($r['kebutuhan_harian'], 2),
+            ], array_values($rekapKebutuhan)),
             'kebutuhan_laporan' => round($kebutuhanLaporan, 2),
             'hari_teoretis' => $hariTeoretis === null ? null : round($hariTeoretis, 1),
         ];

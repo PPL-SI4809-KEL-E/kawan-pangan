@@ -93,7 +93,7 @@ function statusDesaUntuk(d, indikator = 'stok') {
 
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 const angkaDesimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta', timeZoneName: 'short' });
 
 function buatSimulasi() {
     const dasar = [
@@ -418,10 +418,19 @@ async function mulai() {
         }).addTo(peta);
         kunciZoomMinimum();
         peta.on('resize', kunciZoomMinimum);
+        const ukurIkonGudang = () => peta.getContainer().classList.toggle('is-jauh', peta.getZoom() < 10);
+        peta.on('zoomend', ukurIkonGudang);
+        ukurIkonGudang();
         pasangMaskerIndonesia();
     } else {
         const gagal = el('p', 'atlas-gagal', 'Peta belum bisa dimuat. Daftar wilayah di samping tetap bisa dipakai.');
         document.getElementById('map').append(gagal);
+    }
+
+    // Petunjuk singkat supaya warga tahu wilayah bisa dibuka sampai kecamatan.
+    function petunjukBuka() {
+        const contoh = data.find((w) => w.bisa_drill_down);
+        return contoh ? ` Ketuk satu wilayah, lalu pilih Buka untuk melihat ${LEVEL_UNIT[(contoh.level ?? 1) + 1] ?? 'wilayah'} di dalamnya.` : '';
     }
 
     // Zoom terjauh = zoom saat seluruh Indonesia pas di layar, supaya negara tetangga tidak ikut terlihat.
@@ -548,12 +557,14 @@ async function mulai() {
         const hariStok = teksHari(stokInfo.hari);
         const teksStok = hariStok === null
             ? 'Stok kecamatan: belum dihitung'
-            : `Stok kecamatan: ${hariStok} hari (${angkaDesimal.format(Number(stokInfo.stok_kg) || 0)} kg)`;
+            : `Stok kecamatan: ${hariStok} hari (${teksRekapStok(stokInfo)})`;
         box.append(el('span', '', teksStok));
 
         const kebutuhanInfo = d.indikator_kebutuhan ?? {};
-        if (kebutuhanInfo.kebutuhan_harian !== null && kebutuhanInfo.kebutuhan_harian !== undefined) {
-            box.append(el('span', '', `Kebutuhan harian: ${angkaDesimal.format(Number(kebutuhanInfo.kebutuhan_harian) || 0)} kg/hari`));
+        const rekapKebutuhan = kebutuhanInfo.rekap_kebutuhan ?? [];
+        if (rekapKebutuhan.length) {
+            const teks = rekapKebutuhan.map((r) => `${angkaDesimal.format(Number(r.kebutuhan_harian) || 0)} ${r.satuan}/hari`).join(' · ');
+            box.append(el('span', '', `Kebutuhan harian: ${teks}`));
         }
 
         const laporanInfo = d.indikator_laporan ?? {};
@@ -972,7 +983,7 @@ async function mulai() {
                 cakupanEl.textContent = `${angka.format(data.length)} kecamatan${kota.length === 1 ? ` di ${kota[0]}` : ''}. ${cfg.deskripsiUrut}`;
             } else {
                 const indukNama = payloadAktif?.induk?.nama;
-                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}`;
+                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}${petunjukBuka()}`;
             }
         }
 
@@ -1387,7 +1398,7 @@ async function mulai() {
                 }
             } else if (data.length) {
                 const indukNama = payload?.induk?.nama;
-                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}`;
+                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}${petunjukBuka()}`;
             } else {
                 cakupanEl.textContent = `Belum ada data ${unit} pada cakupan ini.`;
             }
@@ -1444,8 +1455,18 @@ async function mulai() {
         if (desktop.matches && urut.length) pilih(urut[0].id, { tanpaFly: true });
     }
 
+    // Hanya permintaan terakhir yang boleh mengubah peta; jawaban lama yang datang terlambat diabaikan.
+    let nomorPermintaan = 0;
+
+    function gagalMuat() {
+        komoditasAktif = payloadAktif?.komoditas_id ? String(payloadAktif.komoditas_id) : '';
+        if (komoditasSelect) komoditasSelect.value = komoditasAktif;
+        if (cakupanEl) cakupanEl.textContent = 'Data wilayah belum bisa dimuat. Tunggu sebentar, lalu coba lagi.';
+    }
+
     async function bukaLevel(level, kodeInduk = null, komoditasId = '') {
         if (simulasi) return;
+        const nomor = ++nomorPermintaan;
         const kunci = `${level}:${kodeInduk ?? ''}:${komoditasId ?? ''}`;
         if (cacheApi.has(kunci)) {
             await terapkanPayload(cacheApi.get(kunci));
@@ -1458,12 +1479,18 @@ async function mulai() {
 
         try {
             const res = await fetch(`/api/peta?${params.toString()}`, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
+            if (nomor !== nomorPermintaan) return;
+            if (!res.ok) {
+                gagalMuat();
+                return;
+            }
             const payload = await res.json();
             cacheApi.set(kunci, payload);
+            if (nomor !== nomorPermintaan) return;
             await terapkanPayload(payload);
         } catch {
-            // Biarkan tampilan level sebelumnya tetap aktif jika jaringan gagal.
+            // Tampilan level sebelumnya tetap aktif, tetapi pengguna diberi tahu.
+            if (nomor === nomorPermintaan) gagalMuat();
         }
     }
 

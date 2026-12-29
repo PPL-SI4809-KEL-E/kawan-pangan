@@ -4,7 +4,9 @@
 
 @php
     $detailAwal = old('detail');
-    if (! is_array($detailAwal) || $detailAwal === []) {
+    // Nomor baris dirapikan supaya baris baru dari tombol tambah tidak menimpa baris yang sudah ada.
+    $detailAwal = is_array($detailAwal) ? array_values($detailAwal) : [];
+    if ($detailAwal === []) {
         $detailAwal = [];
         foreach ($kebutuhanAwal as $komoditasId => $jumlah) {
             $detailAwal[] = [
@@ -38,17 +40,6 @@
         <p>Susun rencana pengiriman dari laporan terverifikasi dengan bantuan rekomendasi gudang asal.</p>
     </div>
 </div>
-
-@if ($errors->any())
-    <div class="alert alert-error" role="alert">
-        <strong>Periksa kembali isian formulir:</strong>
-        <ul>
-            @foreach ($errors->all() as $pesan)
-                <li>{{ $pesan }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
 
 @if ($daftarLaporan->isEmpty())
     <div class="sheet"><div class="sheet-section">

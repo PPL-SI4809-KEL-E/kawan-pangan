@@ -125,7 +125,7 @@
     {{-- Paginasi --}}
     @if ($akun->hasPages())
         <div class="form-actions">
-            {{ $akun->links() }}
+            @include('admin.partials.pagination', ['paginator' => $akun, 'label' => 'akun'])
         </div>
     @endif
 </div>

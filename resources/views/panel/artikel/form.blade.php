@@ -38,6 +38,7 @@
 
             <div class="field">
                 <label class="checkbox">
+                    <input type="hidden" name="terbit" value="0">
                     <input type="checkbox" name="terbit" value="1" @checked(old('terbit', $artikel->terbit))>
                     <span>Terbitkan artikel (tampil di halaman publik)</span>
                 </label>
