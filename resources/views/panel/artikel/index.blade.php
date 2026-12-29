@@ -54,7 +54,7 @@
                                 <div class="actions">
                                     <a href="{{ route('panel.instansi.artikel.show', $item) }}" class="btn btn-sm btn-ghost">Lihat</a>
                                     <a href="{{ route('panel.instansi.artikel.edit', $item) }}" class="btn btn-sm btn-ghost">Ubah</a>
-                                    <form method="post" action="{{ route('panel.instansi.artikel.destroy', $item) }}" onsubmit="return confirm('Hapus artikel ini?')">
+                                    <form method="post" action="{{ route('panel.instansi.artikel.destroy', $item) }}" data-confirm="Hapus artikel {{ $item->judul }}?" data-confirm-pesan="Artikel dihapus permanen dan tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-danger">Hapus</button>

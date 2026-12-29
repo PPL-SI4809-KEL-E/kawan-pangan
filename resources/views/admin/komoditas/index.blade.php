@@ -11,7 +11,7 @@
     @forelse ($komoditas as $item)
         <tr><td data-label="Nama komoditas">{{ $item->nama }}</td><td data-label="Satuan">{{ $item->satuan }}</td><td class="num" data-label="Kebutuhan/kapita/hari">{{ $item->kebutuhan_per_kapita_harian !== null ? rtrim(rtrim(number_format((float) $item->kebutuhan_per_kapita_harian, 3, ',', '.'), '0'), ',').' '.$item->satuan : 'Belum diatur' }}</td><td data-label="Aksi"><div class="page-actions">
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.komoditas.edit', $item) }}" aria-label="Ubah {{ $item->nama }}">Ubah</a>
-            <form method="post" action="{{ route('admin.komoditas.destroy', $item) }}" data-confirm="Hapus komoditas {{ $item->nama }}?">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
+            <form method="post" action="{{ route('admin.komoditas.destroy', $item) }}" data-confirm="Hapus komoditas {{ $item->nama }}?" data-confirm-pesan="Komoditas yang dihapus tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
         </div></td></tr>
     @empty
         <tr><td colspan="4">{{ request('q') ? 'Tidak ada komoditas yang sesuai pencarian.' : 'Belum ada komoditas. Tambahkan komoditas untuk memulai.' }}</td></tr>

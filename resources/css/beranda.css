@@ -31,6 +31,10 @@
 .pub-lebar { display: none; }
 .pub-bar .app-brand { white-space: nowrap; }
 
+/* Pesan hasil di beranda, misalnya setelah keluar. Hilang sendiri supaya tidak menutupi peta. */
+.pub-pesan { position: fixed; top: 68px; left: 50%; z-index: 1100; width: max-content; max-width: calc(100vw - 2 * var(--space-4)); transform: translateX(-50%); box-shadow: var(--shadow-md); animation: pub-pesan-hilang 200ms ease 6s forwards; }
+@keyframes pub-pesan-hilang { to { opacity: 0; visibility: hidden; } }
+
 /* Atlas: panel dan peta */
 .atlas { display: flex; flex-direction: column; }
 

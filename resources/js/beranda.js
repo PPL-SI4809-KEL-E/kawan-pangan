@@ -2,6 +2,8 @@
 // Data diambil bertahap per level (Provinsi -> Kab/Kota -> Kecamatan) dari #peta-awal atau /api/peta;
 // jika basis data belum siap, dipakai data simulasi agar pratinjau beranda tetap berjalan.
 
+import './konfirmasi';
+
 const LABEL = { aman: 'Aman', waspada: 'Waspada', kritis: 'Kritis', netral: 'Riwayat kurang' };
 const LEVEL_UNIT = { 1: 'provinsi', 2: 'kabupaten/kota', 3: 'kecamatan' };
 const STATUS_VALID = ['kritis', 'waspada', 'aman'];

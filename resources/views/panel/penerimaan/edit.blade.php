@@ -53,7 +53,7 @@
             <p>{{ count($draf['foto']) }} foto tersimpan. Pilih foto baru untuk mengganti semuanya.</p>
         @endif
         <button class="btn btn-secondary" @disabled($pengiriman->detail->isEmpty())>Simpan sebagai draf</button>
-        <button class="btn btn-primary" name="final" value="1" @disabled($pengiriman->detail->isEmpty())>Kirim konfirmasi</button>
+        <button class="btn btn-primary" name="final" value="1" data-confirm="Kirim konfirmasi penerimaan?" data-confirm-pesan="Konfirmasi bersifat final. Stok gudang tujuan bertambah sesuai jumlah yang diterima." data-confirm-tombol="Ya, kirim" @disabled($pengiriman->detail->isEmpty())>Kirim konfirmasi</button>
         <p>Konfirmasi bersifat final. Stok gudang tujuan bertambah sesuai jumlah yang diterima.</p>
     </div>
 </form>

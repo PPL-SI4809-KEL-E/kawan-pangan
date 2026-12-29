@@ -115,18 +115,18 @@
                                             @csrf
                                             @method('PATCH')
                                             @if ($cakupan->is_utama)
-                                                <button type="submit" class="btn btn-ghost btn-sm" title="Lepas status gudang utama">
+                                                <button type="submit" class="btn btn-ghost btn-sm" title="Lepas status gudang utama" data-confirm="Lepas status gudang utama di {{ $cakupan->kecamatan?->nama }}?" data-confirm-pesan="{{ $gudang->nama }} tetap melayani kecamatan ini, tetapi hanya sebagai gudang pendukung." data-confirm-tombol="Ya, lepas">
                                                     Lepas Utama
                                                 </button>
                                             @else
-                                                <button type="submit" class="btn btn-secondary btn-sm" title="Jadikan gudang utama untuk kecamatan ini">
+                                                <button type="submit" class="btn btn-secondary btn-sm" title="Jadikan gudang utama untuk kecamatan ini" data-confirm="Jadikan gudang utama di {{ $cakupan->kecamatan?->nama }}?" data-confirm-pesan="{{ $gudang->nama }} akan tercatat sebagai gudang utama kecamatan ini." data-confirm-tombol="Ya, jadikan utama">
                                                     Jadikan Utama
                                                 </button>
                                             @endif
                                         </form>
 
                                         {{-- Hapus Cakupan --}}
-                                        <form method="POST" action="{{ route($routePrefix . '.destroy', [$gudang, $cakupan]) }}" data-confirm="Hapus cakupan kecamatan {{ $cakupan->kecamatan?->nama }} dari gudang ini?">
+                                        <form method="POST" action="{{ route($routePrefix . '.destroy', [$gudang, $cakupan]) }}" data-confirm="Hapus {{ $cakupan->kecamatan?->nama }} dari cakupan gudang?" data-confirm-pesan="{{ $gudang->nama }} tidak lagi melayani kecamatan ini. Kecamatan bisa ditambahkan lagi nanti." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger btn-sm" aria-label="Hapus cakupan {{ $cakupan->kecamatan?->nama }}">
@@ -246,7 +246,7 @@
                                         @csrf
                                         <input type="hidden" name="kode_kecamatan" value="{{ $kecTanpa->kode }}">
                                         <input type="hidden" name="is_utama" value="1">
-                                        <button type="submit" class="btn btn-secondary btn-sm" title="Jadikan gudang ini sebagai gudang utama untuk {{ $kecTanpa->nama }}">
+                                        <button type="submit" class="btn btn-secondary btn-sm" title="Jadikan gudang ini sebagai gudang utama untuk {{ $kecTanpa->nama }}" data-confirm="Layani {{ $kecTanpa->nama }}?" data-confirm-pesan="{{ $gudang->nama }} akan tercatat sebagai gudang utama kecamatan ini." data-confirm-tombol="Ya, layani">
                                             + Layani (Gudang Utama)
                                         </button>
                                     </form>

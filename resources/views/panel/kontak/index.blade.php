@@ -42,7 +42,7 @@
                             <td>
                                 <div class="actions">
                                     <a href="{{ route($routePrefix.'edit', $item) }}" class="btn btn-sm btn-ghost">Ubah</a>
-                                    <form method="post" action="{{ route($routePrefix.'destroy', $item) }}" onsubmit="return confirm('Hapus kontak ini?')">
+                                    <form method="post" action="{{ route($routePrefix.'destroy', $item) }}" data-confirm="Hapus kontak {{ $item->nama }}?" data-confirm-pesan="Kontak tidak lagi tampil di halaman publik dan tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-danger">Hapus</button>

@@ -27,11 +27,11 @@
         <section class="card" aria-labelledby="judul-keputusan">
             <h2 class="card-title" id="judul-keputusan">Keputusan</h2>
             <p class="card-lead">Setelah diverifikasi, laporan bisa dibuatkan rencana pengiriman. Pelapor mendapat notifikasi untuk keputusan apa pun.</p>
-            <form method="post" action="{{ route('panel.instansi.laporan.verifikasi', $laporan) }}">
+            <form method="post" action="{{ route('panel.instansi.laporan.verifikasi', $laporan) }}" data-confirm="Verifikasi laporan {{ $laporan->kode_laporan }}?" data-confirm-pesan="Laporan bisa dibuatkan rencana pengiriman, dan pelapor mendapat notifikasi." data-confirm-tombol="Ya, verifikasi">
                 @csrf
                 <button class="btn btn-primary" type="submit">Verifikasi laporan</button>
             </form>
-            <form class="stack" method="post" action="{{ route('panel.instansi.laporan.tolak', $laporan) }}" style="margin-top: var(--space-5);">
+            <form class="stack" method="post" action="{{ route('panel.instansi.laporan.tolak', $laporan) }}" data-confirm="Tolak laporan {{ $laporan->kode_laporan }}?" data-confirm-pesan="Penolakan tidak bisa diubah lagi. Pelapor mendapat notifikasi beserta alasannya." data-confirm-tombol="Ya, tolak" data-confirm-bahaya style="margin-top: var(--space-5);">
                 @csrf
                 <div class="field @error('alasan_penolakan') has-error @enderror">
                     <label for="alasan_penolakan">Alasan penolakan <span class="required">*</span></label>
@@ -45,7 +45,7 @@
         <section class="card" aria-labelledby="judul-tutup">
             <h2 class="card-title" id="judul-tutup">Tutup laporan</h2>
             <p class="card-lead">Dipakai bila kebutuhan tidak dilanjutkan, misalnya sudah dibantu pihak lain. Laporan yang ditutup tidak bisa dibuka lagi.</p>
-            <form class="stack" method="post" action="{{ route('panel.instansi.laporan.tutup', $laporan) }}">
+            <form class="stack" method="post" action="{{ route('panel.instansi.laporan.tutup', $laporan) }}" data-confirm="Tutup laporan {{ $laporan->kode_laporan }}?" data-confirm-pesan="Laporan yang ditutup tidak bisa dibuka lagi." data-confirm-tombol="Ya, tutup laporan" data-confirm-bahaya>
                 @csrf
                 <div class="field @error('alasan_penutupan') has-error @enderror">
                     <label for="alasan_penutupan">Alasan penutupan <span class="required">*</span></label>

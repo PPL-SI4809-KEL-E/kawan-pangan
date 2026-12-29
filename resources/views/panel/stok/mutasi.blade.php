@@ -43,7 +43,7 @@
     };
 @endphp
 
-<form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" novalidate>
+<form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" data-confirm="Simpan mutasi stok ini?" data-confirm-pesan="Saldo stok langsung berubah dan mutasi tidak bisa dihapus. Periksa lagi komoditas dan jumlahnya." data-confirm-tombol="Ya, simpan" novalidate>
     @csrf
     {{-- Token lama dipakai lagi hanya bila belum tercatat; kalau bentrok dengan mutasi lain, pakai token baru. --}}
     <input type="hidden" name="ref_operasi" value="{{ $errors->has('ref_operasi') ? $refOperasi : old('ref_operasi', $refOperasi) }}">

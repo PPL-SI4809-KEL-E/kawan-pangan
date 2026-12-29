@@ -38,7 +38,8 @@ class LoginController extends Controller
 
         $user = $request->user();
 
-        return $this->arahkanSesuaiRole($user->role);
+        return $this->arahkanSesuaiRole($user->role)
+            ->with('sukses', "Berhasil masuk sebagai {$user->name}.");
     }
 
     /**
