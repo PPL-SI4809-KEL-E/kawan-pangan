@@ -107,7 +107,7 @@
                 Aktivasi wajib disertai penugasan wilayah atau instansi agar akun memiliki hak akses data yang sah.
             </p>
 
-            <form method="POST" action="{{ route('admin.akun.aktivasi', $user) }}">
+            <form method="POST" action="{{ route('admin.akun.aktivasi', $user) }}" data-confirm="Aktifkan akun {{ $user->name }}?" data-confirm-pesan="Pengguna langsung bisa masuk dan membuka data sesuai penugasan yang dipilih." data-confirm-tombol="Ya, aktifkan">
                 @csrf
 
                 @if ($user->isKepalaWilayah())
@@ -208,7 +208,7 @@
             <p class="card-lead">
                 Penolakan wajib beralasan. Alasan akan ditampilkan ke pendaftar saat mencoba login.
             </p>
-            <form method="POST" action="{{ route('admin.akun.tolak', $user) }}">
+            <form method="POST" action="{{ route('admin.akun.tolak', $user) }}" data-confirm="Tolak pendaftaran {{ $user->name }}?" data-confirm-pesan="Penolakan tidak bisa diubah lagi. Alasannya ditampilkan saat pendaftar mencoba masuk." data-confirm-tombol="Ya, tolak" data-confirm-bahaya>
                 @csrf
                 <div class="field @error('alasan_penolakan') has-error @enderror">
                     <label for="alasan_penolakan">Alasan Penolakan <span class="required">*</span></label>
@@ -216,6 +216,7 @@
                         name="alasan_penolakan"
                         id="alasan_penolakan"
                         class="textarea"
+                        maxlength="255"
                         placeholder="Contoh: Surat tugas buram atau masa berlaku telah habis..."
                         required
                     >{{ old('alasan_penolakan') }}</textarea>
@@ -223,7 +224,7 @@
                         <span class="field-error">{{ $message }}</span>
                     @enderror
                 </div>
-                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Apakah Anda yakin ingin menolak pendaftaran akun ini?');">
+                <button type="submit" class="btn btn-danger btn-sm">
                     <svg class="icon icon-sm"><use href="#i-x"/></svg>
                     Tolak Pendaftaran
                 </button>
@@ -249,19 +250,38 @@
             <p class="card-lead">
                 Nonaktifkan akses login pengguna tanpa menghapus riwayat dokumen atau transaksi sebelumnya.
             </p>
-            <form method="POST" action="{{ route('admin.akun.nonaktifkan', $user) }}">
+            <form method="POST" action="{{ route('admin.akun.nonaktifkan', $user) }}" data-confirm="Nonaktifkan akun {{ $user->name }}?" data-confirm-pesan="Pengguna tidak bisa masuk sampai akunnya diaktifkan lagi. Riwayat datanya tetap tersimpan." data-confirm-tombol="Ya, nonaktifkan" data-confirm-bahaya>
                 @csrf
                 <p class="card-lead text-xs">
-                    Status akun akan berubah menjadi <strong>NONAKTIF</strong> dan pengguna tidak dapat masuk lagi.
+                    Status akun akan berubah menjadi <strong>NONAKTIF</strong> dan pengguna tidak dapat masuk sampai diaktifkan lagi.
                 </p>
-                <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Apakah Anda yakin ingin menonaktifkan akun ini?');">
+                <button type="submit" class="btn btn-secondary btn-sm">
                     Nonaktifkan Akun
                 </button>
             </form>
         </div>
     @elseif ($user->status === \App\Enums\StatusAkun::Nonaktif)
-        <div class="alert alert-info">
-            Akun ini saat ini dalam status <strong>NONAKTIF</strong>. Akses login telah ditutup dan riwayat data tetap tersimpan.
+        {{-- PSKE-176: Aktifkan lagi akun yang sudah dinonaktifkan --}}
+        <div class="card card-accent-netral">
+            <h2 class="card-title">Aktifkan Lagi Akun</h2>
+            <p class="card-lead">
+                Akun ini sedang <strong>Nonaktif</strong>, jadi pengguna tidak dapat masuk. Riwayat data dan penugasannya tetap tersimpan.
+            </p>
+            <div class="stack stack-sm text-sm">
+                @if ($user->isKepalaWilayah())
+                    <p><strong>Wilayah Penugasan:</strong> <span class="num">{{ $user->kode_wilayah }}</span> &mdash; {{ $user->wilayah?->nama ?? 'Wilayah Terdaftar' }}</p>
+                @elseif ($user->isBadanResmi())
+                    <p><strong>Instansi:</strong> {{ $user->instansi?->nama ?? '-' }}</p>
+                    <p><strong>Peran Jabatan:</strong> {{ $user->isPengelolaInstansi() ? 'Pengelola Instansi' : 'Petugas Lapangan' }}</p>
+                @endif
+            </div>
+            <form method="POST" action="{{ route('admin.akun.aktifkan-lagi', $user) }}" class="form-actions" data-confirm="Aktifkan lagi akun {{ $user->name }}?" data-confirm-pesan="Pengguna langsung bisa masuk lagi dengan penugasan yang sama seperti sebelumnya." data-confirm-tombol="Ya, aktifkan lagi">
+                @csrf
+                <button type="submit" class="btn btn-primary">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
+                    Aktifkan Lagi Akun
+                </button>
+            </form>
         </div>
     @endif
 </div>

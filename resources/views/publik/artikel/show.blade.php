@@ -23,6 +23,7 @@
                 <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Masuk</a>
             @endguest
         </div>
+        @include('layouts.partials.menu-publik', ['aktif' => 'artikel'])
     </header>
 
     <main class="lacak-main">
@@ -39,8 +40,18 @@
                 </p>
                 <h1 style="margin: 0;">{{ $artikel->judul }}</h1>
             </div>
-            <div style="white-space: pre-line;">{{ $artikel->isi }}</div>
+            {{-- Teks penulis di-escape dulu, baru penanda ## dan - diubah menjadi subjudul dan poin. --}}
+        <div class="artikel-isi">{!! \Illuminate\Support\Str::markdown(e($artikel->isi), ['allow_unsafe_links' => false, 'renderer' => ['soft_break' => "<br>\n"]]) !!}</div>
         </article>
     </main>
+
+    <footer class="pub-foot">
+        <p>Kawan Pangan, proyek PPL SI4809 Kelompok E, Telkom University. 2026.</p>
+        <p class="pub-foot-links">
+            <a href="{{ url('/') }}">Peta stok</a>
+            <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
+        </p>
+    </footer>
 </body>
 </html>

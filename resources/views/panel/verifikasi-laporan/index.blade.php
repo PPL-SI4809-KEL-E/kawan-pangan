@@ -58,8 +58,8 @@
         </div>
     </div></div>
 @else
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Laporan masuk, geser untuk melihat semua kolom">
-        <table class="table">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Laporan masuk">
+        <table class="table table-kartu">
             <thead>
                 <tr>
                     <th scope="col">Kode laporan</th>
@@ -74,13 +74,13 @@
             <tbody>
                 @foreach ($laporan as $baris)
                     <tr>
-                        <td><strong>{{ $baris->kode_laporan }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
-                        <td>{{ $baris->wilayah?->nama ?? $baris->kode_wilayah }}</td>
-                        <td>{{ $baris->labelJenis() }}</td>
-                        <td>{{ $baris->labelUrgensi() }}</td>
-                        <td class="num">{{ $baris->detail_count }}</td>
-                        <td class="text-muted">{{ $baris->diajukan_pada?->translatedFormat('d M Y H:i') ?? '–' }}</td>
-                        <td><a class="btn btn-ghost btn-sm" href="{{ route('panel.instansi.laporan.show', $baris) }}">Periksa</a></td>
+                        <td data-label="Kode laporan"><strong>{{ $baris->kode_laporan }}</strong> <x-badge-data-contoh :contoh="$baris->is_contoh" /></td>
+                        <td data-label="Wilayah">{{ $baris->wilayah?->nama ?? $baris->kode_wilayah }}</td>
+                        <td data-label="Jenis">{{ $baris->labelJenis() }}</td>
+                        <td data-label="Urgensi">{{ $baris->labelUrgensi() }}</td>
+                        <td class="num" data-label="Item">{{ $baris->detail_count }}</td>
+                        <td class="text-muted" data-label="Diajukan">{{ $baris->diajukan_pada?->translatedFormat('d M Y H:i') ?? '–' }}</td>
+                        <td data-label="Aksi"><a class="btn btn-ghost btn-sm" href="{{ route('panel.instansi.laporan.show', $baris) }}">Periksa</a></td>
                     </tr>
                 @endforeach
             </tbody>

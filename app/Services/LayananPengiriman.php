@@ -71,6 +71,14 @@ class LayananPengiriman
                 ->get()
                 ->keyBy('komoditas_id');
 
+            // Cadangan ditutup sebelum stok fisik dikurangi supaya jumlah kiriman tidak terpotong dua kali saat status stok dihitung.
+            Cadangan::where('pengiriman_id', $terkunci->id)
+                ->where('status', Cadangan::STATUS_AKTIF)
+                ->update([
+                    'status' => Cadangan::STATUS_SELESAI,
+                    'selesai_pada' => $waktu,
+                ]);
+
             foreach ($terkunci->detail as $item) {
                 /** @var Stok|null $stok */
                 $stok = $stokTerkunci->get((int) $item->komoditas_id);
@@ -85,20 +93,15 @@ class LayananPengiriman
                     stok: $stok,
                     jenis: MutasiStok::JENIS_PENYALURAN,
                     jumlah: $item->jumlah_dikirim,
-                    pencatat: $petugas,
-                    refOperasi: sprintf('KIRIM-%d-%d', $terkunci->id, $item->komoditas_id),
-                    keterangan: 'Keberangkatan pengiriman '.$terkunci->no_resi,
-                    pengirimanId: $terkunci->id,
-                    waktu: $waktu,
+                    opsi: [
+                        'pencatat' => $petugas,
+                        'ref_operasi' => sprintf('KIRIM-%d-%d', $terkunci->id, $item->komoditas_id),
+                        'keterangan' => 'Keberangkatan pengiriman '.$terkunci->no_resi,
+                        'pengiriman_id' => $terkunci->id,
+                        'waktu' => $waktu,
+                    ],
                 );
             }
-
-            Cadangan::where('pengiriman_id', $terkunci->id)
-                ->where('status', Cadangan::STATUS_AKTIF)
-                ->update([
-                    'status' => Cadangan::STATUS_SELESAI,
-                    'selesai_pada' => $waktu,
-                ]);
 
             $terkunci->status = Pengiriman::STATUS_DIKIRIM;
             $terkunci->berangkat_pada = $waktu;
@@ -181,6 +184,9 @@ class LayananPengiriman
                 if ($jenis === Checkpoint::JENIS_TIBA) {
                     $terkunci->status = Pengiriman::STATUS_TIBA;
                     $terkunci->save();
+                } else {
+                    // Checkpoint dihitung sebagai perubahan terakhir di daftar pengiriman.
+                    $terkunci->touch();
                 }
 
                 return $checkpoint;

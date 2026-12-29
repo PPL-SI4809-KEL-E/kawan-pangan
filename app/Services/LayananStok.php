@@ -8,11 +8,10 @@ use App\Models\Komoditas;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\User;
+use App\Services\Stok\ValidatorMutasiStok;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LayananStok
@@ -32,18 +31,19 @@ class LayananStok
         MutasiStok::JENIS_PENYESUAIAN,
     ];
 
+    public function __construct(
+        private readonly ValidatorMutasiStok $validator = new ValidatorMutasiStok,
+    ) {}
+
     /**
      * Ambil baris stok untuk pasangan gudang dan komoditas, atau buat baru dengan saldo 0.000.
      */
     public function ambilAtauBuatStok(Gudang|int $gudang, Komoditas|int $komoditas): Stok
     {
-        $gudangId = $gudang instanceof Gudang ? $gudang->id : $gudang;
-        $komoditasId = $komoditas instanceof Komoditas ? $komoditas->id : $komoditas;
-
         return Stok::firstOrCreate(
             [
-                'gudang_id' => $gudangId,
-                'komoditas_id' => $komoditasId,
+                'gudang_id' => $gudang instanceof Gudang ? $gudang->id : $gudang,
+                'komoditas_id' => $komoditas instanceof Komoditas ? $komoditas->id : $komoditas,
             ],
             [
                 'jumlah_fisik_layak' => '0.000',
@@ -68,7 +68,7 @@ class LayananStok
 
         $total = '0.000';
         foreach ($daftarJumlah as $jumlah) {
-            $total = bcadd($total, $this->formatKuantitas($jumlah, 'cadangan'), 3);
+            $total = bcadd($total, $this->validator->formatKuantitas($jumlah, 'cadangan'), 3);
         }
 
         return $total;
@@ -81,8 +81,8 @@ class LayananStok
     {
         // Dalam laporan, saldo dan SUM cadangan berasal dari query yang sama.
         if ($gunakanAgregat && $stok instanceof Stok && $kecualikanPengirimanId === null && array_key_exists('cadangan_aktif', $stok->getAttributes())) {
-            $cadanganAktif = $this->formatKuantitas($stok->cadangan_aktif ?? 0, 'cadangan');
-            $fisik = $this->formatKuantitas($stok->jumlah_fisik_layak, 'jumlah_fisik_layak');
+            $cadanganAktif = $this->validator->formatKuantitas($stok->cadangan_aktif ?? 0, 'cadangan');
+            $fisik = $this->validator->formatKuantitas($stok->jumlah_fisik_layak, 'jumlah_fisik_layak');
             $tersedia = bcsub($fisik, $cadanganAktif, 3);
 
             return bccomp($tersedia, '0.000', 3) < 0 ? '0.000' : $tersedia;
@@ -99,7 +99,7 @@ class LayananStok
     public function ringkasKetersediaanStok(Stok|int $stok, ?int $kecualikanPengirimanId = null): array
     {
         $modelStok = Stok::findOrFail($stok instanceof Stok ? $stok->id : $stok);
-        $fisik = $this->formatKuantitas($modelStok->jumlah_fisik_layak, 'jumlah_fisik_layak');
+        $fisik = $this->validator->formatKuantitas($modelStok->jumlah_fisik_layak, 'jumlah_fisik_layak');
         $cadanganAktif = $this->totalCadanganAktif($modelStok->id, $kecualikanPengirimanId);
         $tersedia = bcsub($fisik, $cadanganAktif, 3);
 
@@ -111,40 +111,13 @@ class LayananStok
     }
 
     /**
-     * Catat mutasi penerimaan (barang masuk menambah saldo fisik layak).
-     */
-    public function catatPenerimaan(
-        Stok|int $stok,
-        float|int|string $jumlah,
-        User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        ?int $pengirimanId = null,
-        DateTimeInterface|string|null $waktu = null,
-    ): MutasiStok {
-        return $this->catatMutasi(
-            stok: $stok,
-            jenis: MutasiStok::JENIS_PENERIMAAN,
-            jumlah: $jumlah,
-            pencatat: $pencatat,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: $pengirimanId,
-            waktu: $waktu,
-        );
-    }
-
-    /**
      * Cari mutasi stok berdasarkan ref_operasi.
      */
     public function cariBerdasarkanRef(string $refOperasi): ?MutasiStok
     {
         $ref = trim($refOperasi);
-        if ($ref === '') {
-            return null;
-        }
 
-        return MutasiStok::where('ref_operasi', $ref)->first();
+        return $ref === '' ? null : MutasiStok::where('ref_operasi', $ref)->first();
     }
 
     /**
@@ -153,193 +126,125 @@ class LayananStok
     public function refSudahAda(string $refOperasi): bool
     {
         $ref = trim($refOperasi);
-        if ($ref === '') {
-            return false;
-        }
 
-        return MutasiStok::where('ref_operasi', $ref)->exists();
+        return $ref !== '' && MutasiStok::where('ref_operasi', $ref)->exists();
     }
 
     /**
-     * Catat mutasi stok secara idempoten berdasarkan ref_operasi unik.
-     * Permintaan berulang dengan ref_operasi dan payload yang sama akan
-     * mengembalikan baris mutasi yang sudah ada tanpa menggandakan perubahan saldo.
+     * Catat mutasi penerimaan (barang masuk menambah saldo fisik layak).
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, pengiriman_id?: ?int, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
-    public function catatMutasiIdempoten(
+    public function catatPenerimaan(
         Stok|int $stok,
-        string $jenis,
         float|int|string $jumlah,
         User|int $pencatat,
-        string $refOperasi,
-        ?string $keterangan = null,
-        ?int $pengirimanId = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        [$jumlahFormatted, $jumlahTersimpan] = $this->validasiInputMutasi($jenis, $jumlah);
-        $refNormal = $this->normalisasiDanValidasiRef($refOperasi, wajibDiisi: true);
-
-        $stokId = $stok instanceof Stok ? $stok->id : $stok;
-        $pencatatId = $pencatat instanceof User ? $pencatat->id : $pencatat;
-
-        return DB::transaction(function () use (
-            $stokId,
-            $jenis,
-            $jumlahFormatted,
-            $jumlahTersimpan,
-            $pencatatId,
-            $refNormal,
-            $keterangan,
-            $pengirimanId,
-            $waktu
-        ): MutasiStok {
-            $stokTerkunci = Stok::whereKey($stokId)->lockForUpdate()->firstOrFail();
-
-            $mutasiSudahAda = $this->cariBerdasarkanRef($refNormal);
-            if ($mutasiSudahAda !== null) {
-                return $this->validasiPayloadIdempoten(
-                    $mutasiSudahAda,
-                    $stokId,
-                    $jenis,
-                    $jumlahTersimpan,
-                    $pengirimanId,
-                );
-            }
-
-            return $this->eksekusiMutasiTerkunci(
-                stokTerkunci: $stokTerkunci,
-                jenis: $jenis,
-                jumlahFormatted: $jumlahFormatted,
-                jumlahTersimpan: $jumlahTersimpan,
-                pencatatId: $pencatatId,
-                refOperasi: $refNormal,
-                keterangan: $keterangan,
-                pengirimanId: $pengirimanId,
-                waktu: $waktu,
-            );
-        });
+        return $this->catatDenganKonteks(
+            $stok,
+            MutasiStok::JENIS_PENERIMAAN,
+            $jumlah,
+            $this->validator->buatKonteks($pencatat, $opsi),
+        );
     }
 
     /**
      * Catat mutasi penyaluran (barang keluar mengurangi saldo fisik layak).
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, pengiriman_id?: ?int, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
     public function catatPenyaluran(
         Stok|int $stok,
         float|int|string $jumlah,
         User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        ?int $pengirimanId = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        return $this->catatMutasi(
-            stok: $stok,
-            jenis: MutasiStok::JENIS_PENYALURAN,
-            jumlah: $jumlah,
-            pencatat: $pencatat,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: $pengirimanId,
-            waktu: $waktu,
+        return $this->catatDenganKonteks(
+            $stok,
+            MutasiStok::JENIS_PENYALURAN,
+            $jumlah,
+            $this->validator->buatKonteks($pencatat, $opsi),
         );
     }
 
     /**
      * Catat mutasi retur (barang kembali yang layak menambah saldo fisik layak).
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, pengiriman_id?: ?int, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
     public function catatRetur(
         Stok|int $stok,
         float|int|string $jumlah,
         User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        ?int $pengirimanId = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        return $this->catatMutasi(
-            stok: $stok,
-            jenis: MutasiStok::JENIS_RETUR,
-            jumlah: $jumlah,
-            pencatat: $pencatat,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: $pengirimanId,
-            waktu: $waktu,
+        return $this->catatDenganKonteks(
+            $stok,
+            MutasiStok::JENIS_RETUR,
+            $jumlah,
+            $this->validator->buatKonteks($pencatat, $opsi),
         );
     }
 
     /**
      * Catat mutasi rusak (barang rusak dikeluarkan sehingga mengurangi saldo fisik layak).
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
     public function catatRusak(
         Stok|int $stok,
         float|int|string $jumlah,
         User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        return $this->catatMutasi(
-            stok: $stok,
-            jenis: MutasiStok::JENIS_RUSAK,
-            jumlah: $jumlah,
-            pencatat: $pencatat,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: null,
-            waktu: $waktu,
+        return $this->catatDenganKonteks(
+            $stok,
+            MutasiStok::JENIS_RUSAK,
+            $jumlah,
+            $this->validator->buatKonteks($pencatat, $opsi, izinkanPengiriman: false),
         );
     }
 
     /**
      * Catat mutasi penyesuaian berdasarkan selisih perubahan saldo (positif menambah, negatif mengurangi).
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
     public function catatPenyesuaian(
         Stok|int $stok,
         float|int|string $selisihJumlah,
         User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        return $this->catatMutasi(
-            stok: $stok,
-            jenis: MutasiStok::JENIS_PENYESUAIAN,
-            jumlah: $selisihJumlah,
-            pencatat: $pencatat,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: null,
-            waktu: $waktu,
+        return $this->catatDenganKonteks(
+            $stok,
+            MutasiStok::JENIS_PENYESUAIAN,
+            $selisihJumlah,
+            $this->validator->buatKonteks($pencatat, $opsi, izinkanPengiriman: false),
         );
     }
 
     /**
      * Sesuaikan saldo fisik layak ke angka target baru dan hasilkan tepat satu baris mutasi PENYESUAIAN.
+     *
+     * @param  array{ref_operasi?: ?string, keterangan?: ?string, waktu?: DateTimeInterface|string|null}|string|null  $opsi
      */
     public function sesuaikanSaldo(
         Stok|int $stok,
         float|int|string $saldoFisikBaru,
         User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        DateTimeInterface|string|null $waktu = null,
+        array|string|null $opsi = null,
     ): MutasiStok {
-        $targetFormatted = $this->formatKuantitas($saldoFisikBaru, 'saldo_setelah');
-        $this->pastikanSaldoTidakNegatif($targetFormatted, 'saldo_setelah');
+        $targetFormatted = $this->validator->formatKuantitas($saldoFisikBaru, 'saldo_setelah');
+        $this->validator->pastikanSaldoTidakNegatif($targetFormatted, 'saldo_setelah');
 
         $stokId = $stok instanceof Stok ? $stok->id : $stok;
-        $pencatatId = $pencatat instanceof User ? $pencatat->id : $pencatat;
+        $konteks = $this->validator->buatKonteks($pencatat, $opsi, izinkanPengiriman: false);
 
-        return DB::transaction(function () use (
-            $stokId,
-            $targetFormatted,
-            $pencatatId,
-            $refOperasi,
-            $keterangan,
-            $waktu
-        ): MutasiStok {
+        return DB::transaction(function () use ($stokId, $targetFormatted, $konteks): MutasiStok {
             $stokTerkunci = Stok::whereKey($stokId)->lockForUpdate()->firstOrFail();
-            $saldoAwal = $this->formatKuantitas($stokTerkunci->jumlah_fisik_layak, 'jumlah_fisik_layak');
+            $saldoAwal = $this->validator->formatKuantitas($stokTerkunci->jumlah_fisik_layak, 'jumlah_fisik_layak');
             $selisih = bcsub($targetFormatted, $saldoAwal, 3);
 
             if (bccomp($selisih, '0.000', 3) === 0) {
@@ -351,382 +256,197 @@ class LayananStok
             $jumlahAbsolut = str_starts_with($selisih, '-') ? substr($selisih, 1) : $selisih;
 
             if (bccomp($selisih, '0.000', 3) < 0) {
-                $this->validasiBatasPenguranganStok(
-                    stokId: $stokTerkunci->id,
-                    saldoAwal: $saldoAwal,
-                    jumlahPengurangan: $jumlahAbsolut,
-                    saldoSetelah: $targetFormatted,
-                    pengirimanId: null,
-                    namaField: 'saldo_setelah',
+                $this->validator->validasiBatasPengurangan(
+                    $saldoAwal,
+                    $jumlahAbsolut,
+                    $this->totalCadanganAktif($stokTerkunci->id),
+                    'saldo_setelah',
                 );
             }
 
             return $this->simpanPerubahanSaldo(
-                stokTerkunci: $stokTerkunci,
-                jenis: MutasiStok::JENIS_PENYESUAIAN,
-                jumlahMutasi: $jumlahAbsolut,
-                saldoSetelah: $targetFormatted,
-                pencatatId: $pencatatId,
-                refOperasi: $refOperasi,
-                keterangan: $keterangan,
-                pengirimanId: null,
-                waktu: $waktu,
+                $stokTerkunci,
+                MutasiStok::JENIS_PENYESUAIAN,
+                ['jumlah' => $jumlahAbsolut, 'saldo_setelah' => $targetFormatted],
+                $konteks,
             );
         });
     }
 
     /**
      * Catat perubahan saldo stok dan hasilkan tepat satu baris mutasi dengan waktu presisi milidetik.
+     *
+     * @param  array{pencatat: User|int, ref_operasi?: ?string, keterangan?: ?string, pengiriman_id?: ?int, waktu?: DateTimeInterface|string|null}  $opsi
      */
     public function catatMutasi(
         Stok|int $stok,
         string $jenis,
         float|int|string $jumlah,
-        User|int $pencatat,
-        ?string $refOperasi = null,
-        ?string $keterangan = null,
-        ?int $pengirimanId = null,
-        DateTimeInterface|string|null $waktu = null,
+        array $opsi,
     ): MutasiStok {
-        [$jumlahFormatted, $jumlahTersimpan] = $this->validasiInputMutasi($jenis, $jumlah);
-
-        $stokId = $stok instanceof Stok ? $stok->id : $stok;
-        $pencatatId = $pencatat instanceof User ? $pencatat->id : $pencatat;
-
-        return DB::transaction(function () use (
-            $stokId,
+        return $this->catatDenganKonteks(
+            $stok,
             $jenis,
-            $jumlahFormatted,
-            $jumlahTersimpan,
-            $pencatatId,
-            $refOperasi,
-            $keterangan,
-            $pengirimanId,
-            $waktu
-        ): MutasiStok {
+            $jumlah,
+            $this->validator->buatKonteks(null, $opsi),
+        );
+    }
+
+    /**
+     * Catat mutasi stok secara idempoten berdasarkan ref_operasi unik.
+     * Permintaan berulang dengan ref_operasi dan payload yang sama akan
+     * mengembalikan baris mutasi yang sudah ada tanpa menggandakan perubahan saldo.
+     *
+     * @param  array{pencatat: User|int, ref_operasi: string, keterangan?: ?string, pengiriman_id?: ?int, waktu?: DateTimeInterface|string|null}  $opsi
+     */
+    public function catatMutasiIdempoten(
+        Stok|int $stok,
+        string $jenis,
+        float|int|string $jumlah,
+        array $opsi,
+    ): MutasiStok {
+        $jumlahValid = $this->validator->validasiInputMutasi($jenis, $jumlah);
+        $konteks = $this->validator->buatKonteks(null, $opsi);
+        $refNormal = $this->validator->normalisasiDanValidasiRef($konteks['ref_operasi'], wajibDiisi: true);
+        $konteks['ref_operasi'] = $refNormal;
+        $stokId = $stok instanceof Stok ? $stok->id : $stok;
+
+        return DB::transaction(function () use ($stokId, $jenis, $jumlahValid, $refNormal, $konteks): MutasiStok {
             $stokTerkunci = Stok::whereKey($stokId)->lockForUpdate()->firstOrFail();
 
-            return $this->eksekusiMutasiTerkunci(
-                stokTerkunci: $stokTerkunci,
-                jenis: $jenis,
-                jumlahFormatted: $jumlahFormatted,
-                jumlahTersimpan: $jumlahTersimpan,
-                pencatatId: $pencatatId,
-                refOperasi: $refOperasi,
-                keterangan: $keterangan,
-                pengirimanId: $pengirimanId,
-                waktu: $waktu,
-            );
+            $mutasiSudahAda = $this->cariBerdasarkanRef($refNormal);
+            if ($mutasiSudahAda !== null) {
+                return $this->validator->validasiPayloadIdempoten($mutasiSudahAda, [
+                    'stok_id' => $stokId,
+                    'jenis' => $jenis,
+                    'jumlah' => $jumlahValid[1],
+                    'pengiriman_id' => $konteks['pengiriman_id'],
+                ]);
+            }
+
+            return $this->eksekusiMutasiTerkunci($stokTerkunci, $jenis, $jumlahValid, $konteks);
         });
     }
 
     /**
-     * Validasi jenis serta kuantitas mutasi dan kembalikan nilai terformat serta nilai absolutnya.
+     * Jalankan transaksi pencatatan mutasi dengan konteks yang sudah dinormalisasi.
      *
-     * @return array{0: string, 1: string}
+     * @param  array{pencatat_id: int, ref_operasi: ?string, keterangan: ?string, pengiriman_id: ?int, waktu: DateTimeInterface|string|null}  $konteks
      */
-    private function validasiInputMutasi(string $jenis, float|int|string $jumlah): array
-    {
-        if (! in_array($jenis, self::JENIS_MUTASI_VALID, true)) {
-            throw ValidationException::withMessages([
-                'jenis' => ['Jenis mutasi stok tidak valid.'],
-            ]);
-        }
-
-        $jumlahFormatted = $this->formatKuantitas($jumlah, 'jumlah');
-        if (bccomp($jumlahFormatted, '0.000', 3) === 0) {
-            throw ValidationException::withMessages([
-                'jumlah' => ['Jumlah mutasi tidak boleh nol.'],
-            ]);
-        }
-
-        if ($jenis !== MutasiStok::JENIS_PENYESUAIAN && bccomp($jumlahFormatted, '0.000', 3) < 0) {
-            throw ValidationException::withMessages([
-                'jumlah' => ['Jumlah mutasi harus lebih besar dari nol.'],
-            ]);
-        }
-
-        $jumlahTersimpan = str_starts_with($jumlahFormatted, '-')
-            ? substr($jumlahFormatted, 1)
-            : $jumlahFormatted;
-
-        return [$jumlahFormatted, $jumlahTersimpan];
-    }
-
-    /**
-     * Pastikan permintaan ulang dengan ref_operasi yang sudah tercatat memiliki payload mutasi yang sama.
-     */
-    private function validasiPayloadIdempoten(
-        MutasiStok $mutasiSudahAda,
-        int $stokId,
+    private function catatDenganKonteks(
+        Stok|int $stok,
         string $jenis,
-        string $jumlahTersimpan,
-        ?int $pengirimanId,
+        float|int|string $jumlah,
+        array $konteks,
     ): MutasiStok {
-        $pengirimanTercatat = $mutasiSudahAda->pengiriman_id !== null
-            ? (int) $mutasiSudahAda->pengiriman_id
-            : null;
+        $jumlahValid = $this->validator->validasiInputMutasi($jenis, $jumlah);
+        $stokId = $stok instanceof Stok ? $stok->id : $stok;
 
-        $payloadCocok = (int) $mutasiSudahAda->stok_id === $stokId
-            && $mutasiSudahAda->jenis === $jenis
-            && bccomp((string) $mutasiSudahAda->jumlah, $jumlahTersimpan, 3) === 0
-            && $pengirimanTercatat === $pengirimanId;
+        return DB::transaction(function () use ($stokId, $jenis, $jumlahValid, $konteks): MutasiStok {
+            $stokTerkunci = Stok::whereKey($stokId)->lockForUpdate()->firstOrFail();
 
-        if (! $payloadCocok) {
-            throw ValidationException::withMessages([
-                'ref_operasi' => ['Referensi operasi sudah digunakan oleh transaksi mutasi lain.'],
-            ]);
-        }
-
-        return $mutasiSudahAda;
+            return $this->eksekusiMutasiTerkunci($stokTerkunci, $jenis, $jumlahValid, $konteks);
+        });
     }
 
     /**
      * Hitung saldo akhir pada stok yang sudah dikunci dan simpan mutasi stoknya.
+     *
+     * @param  array{0: string, 1: string}  $jumlahValid
+     * @param  array{pencatat_id: int, ref_operasi: ?string, keterangan: ?string, pengiriman_id: ?int, waktu: DateTimeInterface|string|null}  $konteks
      */
     private function eksekusiMutasiTerkunci(
         Stok $stokTerkunci,
         string $jenis,
-        string $jumlahFormatted,
-        string $jumlahTersimpan,
-        int $pencatatId,
-        ?string $refOperasi,
-        ?string $keterangan,
-        ?int $pengirimanId,
-        DateTimeInterface|string|null $waktu,
+        array $jumlahValid,
+        array $konteks,
     ): MutasiStok {
-        $saldoAwal = $this->formatKuantitas($stokTerkunci->jumlah_fisik_layak, 'jumlah_fisik_layak');
+        [$jumlahFormatted, $jumlahTersimpan] = $jumlahValid;
+        $saldoAwal = $this->validator->formatKuantitas($stokTerkunci->jumlah_fisik_layak, 'jumlah_fisik_layak');
 
         $saldoSetelah = match ($jenis) {
-            MutasiStok::JENIS_PENERIMAAN,
-            MutasiStok::JENIS_RETUR => bcadd($saldoAwal, $jumlahFormatted, 3),
             MutasiStok::JENIS_PENYALURAN,
             MutasiStok::JENIS_RUSAK => bcsub($saldoAwal, $jumlahFormatted, 3),
-            MutasiStok::JENIS_PENYESUAIAN => bcadd($saldoAwal, $jumlahFormatted, 3),
+            default => bcadd($saldoAwal, $jumlahFormatted, 3),
         };
 
         $adalahPengurangan = in_array($jenis, [MutasiStok::JENIS_PENYALURAN, MutasiStok::JENIS_RUSAK], true)
             || ($jenis === MutasiStok::JENIS_PENYESUAIAN && bccomp($jumlahFormatted, '0.000', 3) < 0);
 
         if ($adalahPengurangan) {
-            $kecualikanPengirimanId = $jenis === MutasiStok::JENIS_PENYALURAN ? $pengirimanId : null;
-            $this->validasiBatasPenguranganStok(
-                stokId: $stokTerkunci->id,
-                saldoAwal: $saldoAwal,
-                jumlahPengurangan: $jumlahTersimpan,
-                saldoSetelah: $saldoSetelah,
-                pengirimanId: $kecualikanPengirimanId,
-                namaField: 'jumlah',
+            $kecualikan = $jenis === MutasiStok::JENIS_PENYALURAN ? $konteks['pengiriman_id'] : null;
+            $this->validator->validasiBatasPengurangan(
+                $saldoAwal,
+                $jumlahTersimpan,
+                $this->totalCadanganAktif($stokTerkunci->id, $kecualikan),
+                'jumlah',
             );
         } else {
-            $this->pastikanSaldoTidakNegatif($saldoSetelah);
+            $this->validator->pastikanSaldoTidakNegatif($saldoSetelah);
         }
 
         return $this->simpanPerubahanSaldo(
-            stokTerkunci: $stokTerkunci,
-            jenis: $jenis,
-            jumlahMutasi: $jumlahTersimpan,
-            saldoSetelah: $saldoSetelah,
-            pencatatId: $pencatatId,
-            refOperasi: $refOperasi,
-            keterangan: $keterangan,
-            pengirimanId: $pengirimanId,
-            waktu: $waktu,
+            $stokTerkunci,
+            $jenis,
+            ['jumlah' => $jumlahTersimpan, 'saldo_setelah' => $saldoSetelah],
+            $konteks,
         );
     }
 
     /**
-     * Pastikan pengurangan saldo tidak menghasilkan saldo negatif dan tidak melebihi stok tersedia.
-     */
-    private function validasiBatasPenguranganStok(
-        int $stokId,
-        string $saldoAwal,
-        string $jumlahPengurangan,
-        string $saldoSetelah,
-        ?int $pengirimanId = null,
-        string $namaField = 'jumlah',
-    ): void {
-        $this->pastikanSaldoTidakNegatif($saldoSetelah, $namaField);
-
-        $cadanganAktif = $this->totalCadanganAktif($stokId, $pengirimanId);
-        $stokTersedia = bcsub($saldoAwal, $cadanganAktif, 3);
-        if (bccomp($stokTersedia, '0.000', 3) < 0) {
-            $stokTersedia = '0.000';
-        }
-
-        if (bccomp($jumlahPengurangan, $stokTersedia, 3) > 0) {
-            $pesan = bccomp($cadanganAktif, '0.000', 3) > 0
-                ? sprintf(
-                    'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s) karena %s sedang dicadangkan untuk pengiriman aktif.',
-                    $jumlahPengurangan,
-                    $stokTersedia,
-                    $cadanganAktif,
-                )
-                : sprintf(
-                    'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s).',
-                    $jumlahPengurangan,
-                    $stokTersedia,
-                );
-
-            throw ValidationException::withMessages([
-                $namaField => [$pesan],
-            ]);
-        }
-    }
-
-    /**
-     * Pastikan saldo akhir hasil mutasi tidak pernah bernilai negatif.
-     */
-    private function pastikanSaldoTidakNegatif(string $saldoSetelah, string $namaField = 'jumlah'): void
-    {
-        if (bccomp($saldoSetelah, '0.000', 3) < 0) {
-            throw ValidationException::withMessages([
-                $namaField => ['Saldo stok tidak mencukupi dan tidak boleh menjadi negatif.'],
-            ]);
-        }
-    }
-
-    /**
      * Simpan perubahan saldo pada baris stok yang telah dikunci dan buat tepat satu baris mutasi.
+     *
+     * @param  array{jumlah: string, saldo_setelah: string}  $mutasiData
+     * @param  array{pencatat_id: int, ref_operasi: ?string, keterangan: ?string, pengiriman_id: ?int, waktu: DateTimeInterface|string|null}  $konteks
      */
     private function simpanPerubahanSaldo(
         Stok $stokTerkunci,
         string $jenis,
-        string $jumlahMutasi,
-        string $saldoSetelah,
-        int $pencatatId,
-        ?string $refOperasi,
-        ?string $keterangan,
-        ?int $pengirimanId,
-        DateTimeInterface|string|null $waktu,
+        array $mutasiData,
+        array $konteks,
     ): MutasiStok {
-        $waktuMutasi = $this->tentukanWaktuMilidetik($stokTerkunci->id, $waktu);
-        $refFinal = $this->siapkanRefOperasi($refOperasi, $waktuMutasi);
+        $atributStok = $stokTerkunci->getAttributes();
+        $stokId = (int) $atributStok['id'];
+        $isContoh = (bool) ($atributStok['is_contoh'] ?? false);
 
-        $stokTerkunci->jumlah_fisik_layak = $saldoSetelah;
-        $stokTerkunci->diperbarui_pada = $waktuMutasi;
-        if ($stokTerkunci->mulai_pencatatan_lengkap === null) {
-            $stokTerkunci->mulai_pencatatan_lengkap = $waktuMutasi->toDateString();
+        $notifikasiStok = new LayananNotifikasiStok;
+        $estimasi = new LayananEstimasiStok($this);
+        $statusSebelum = $notifikasiStok->statusStok($stokId, $estimasi);
+
+        $waktuMutasi = $this->validator->tentukanWaktuMilidetik($stokId, $konteks['waktu']);
+        $refFinal = $this->validator->siapkanRefOperasi($konteks['ref_operasi'], $waktuMutasi);
+
+        $pembaruan = [
+            'jumlah_fisik_layak' => $mutasiData['saldo_setelah'],
+            'diperbarui_pada' => $waktuMutasi,
+        ];
+        if (($atributStok['mulai_pencatatan_lengkap'] ?? null) === null) {
+            $pembaruan['mulai_pencatatan_lengkap'] = $waktuMutasi->toDateString();
         }
-        $stokTerkunci->save();
+        $stokTerkunci->forceFill($pembaruan)->save();
 
         try {
-            return MutasiStok::create([
-                'stok_id' => $stokTerkunci->id,
+            $mutasi = MutasiStok::create([
+                'stok_id' => $stokId,
                 'jenis' => $jenis,
-                'jumlah' => $jumlahMutasi,
-                'saldo_setelah' => $saldoSetelah,
+                'jumlah' => $mutasiData['jumlah'],
+                'saldo_setelah' => $mutasiData['saldo_setelah'],
                 'waktu' => $waktuMutasi->format(self::FORMAT_WAKTU_MILIDETIK),
                 'ref_operasi' => $refFinal,
-                'pengiriman_id' => $pengirimanId,
-                'pencatat_id' => $pencatatId,
-                'keterangan' => $keterangan,
-                'is_contoh' => (bool) $stokTerkunci->is_contoh,
+                'pengiriman_id' => $konteks['pengiriman_id'],
+                'pencatat_id' => $konteks['pencatat_id'],
+                'keterangan' => $konteks['keterangan'],
+                'is_contoh' => $isContoh,
             ]);
-        } catch (UniqueConstraintViolationException $e) {
-            throw ValidationException::withMessages([
-                'ref_operasi' => ['Referensi operasi sudah pernah dicatat.'],
-            ]);
-        }
-    }
-
-    /**
-     * Tentukan waktu mutasi dengan presisi sampai milidetik (Y-m-d H:i:s.v).
-     */
-    private function tentukanWaktuMilidetik(int $stokId, DateTimeInterface|string|null $waktu): Carbon
-    {
-        if ($waktu instanceof DateTimeInterface) {
-            return Carbon::instance($waktu);
-        }
-
-        if (is_string($waktu) && trim($waktu) !== '') {
-            return Carbon::parse($waktu);
-        }
-
-        $sekarang = Carbon::now();
-
-        if (! Carbon::hasTestNow()) {
-            $waktuTerakhirRaw = DB::table('mutasi_stok')
-                ->where('stok_id', $stokId)
-                ->orderByDesc('waktu')
-                ->orderByDesc('id')
-                ->value('waktu');
-
-            if (is_string($waktuTerakhirRaw) && $waktuTerakhirRaw !== '') {
-                $waktuTerakhir = Carbon::parse($waktuTerakhirRaw);
-                if ($sekarang->format(self::FORMAT_WAKTU_MILIDETIK) <= $waktuTerakhir->format(self::FORMAT_WAKTU_MILIDETIK)) {
-                    $sekarang = $waktuTerakhir->copy()->addMillisecond();
-                }
-            }
-        }
-
-        return $sekarang;
-    }
-
-    /**
-     * Normalisasi whitespace dan validasi panjang serta keterisian ref_operasi.
-     */
-    private function normalisasiDanValidasiRef(?string $refOperasi, bool $wajibDiisi = false): string
-    {
-        $ref = $refOperasi !== null ? trim($refOperasi) : '';
-
-        if ($wajibDiisi && $ref === '') {
-            throw ValidationException::withMessages([
-                'ref_operasi' => ['Referensi operasi wajib diisi.'],
-            ]);
-        }
-
-        if ($ref !== '' && mb_strlen($ref) > 191) {
-            throw ValidationException::withMessages([
-                'ref_operasi' => ['Referensi operasi maksimal 191 karakter.'],
-            ]);
-        }
-
-        return $ref;
-    }
-
-    /**
-     * Validasi format dan keunikan ref_operasi sebelum disimpan.
-     */
-    private function siapkanRefOperasi(?string $refOperasi, Carbon $waktuMutasi): string
-    {
-        $ref = $this->normalisasiDanValidasiRef($refOperasi);
-
-        if ($ref === '') {
-            return sprintf(
-                'MUT-%s-%s',
-                $waktuMutasi->format('YmdHisv'),
-                Str::upper(Str::random(8))
-            );
-        }
-
-        if ($this->refSudahAda($ref)) {
+        } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
                 'ref_operasi' => ['Referensi operasi sudah pernah dicatat.'],
             ]);
         }
 
-        return $ref;
-    }
+        $statusSesudah = $notifikasiStok->statusStok($stokId, $estimasi);
+        $notifikasiStok->beritahuJikaJadiKritis($stokTerkunci, $statusSebelum, $statusSesudah);
 
-    /**
-     * Normalisasi input numerik menjadi string desimal 3 angka di belakang koma.
-     */
-    private function formatKuantitas(float|int|string $nilai, string $namaField): string
-    {
-        if (is_float($nilai) && (is_nan($nilai) || is_infinite($nilai))) {
-            throw ValidationException::withMessages([
-                $namaField => ['Nilai kuantitas tidak valid.'],
-            ]);
-        }
-
-        $str = is_string($nilai) ? trim($nilai) : (string) $nilai;
-        if ($str === '' || ! is_numeric($str)) {
-            throw ValidationException::withMessages([
-                $namaField => ['Nilai kuantitas harus berupa angka.'],
-            ]);
-        }
-
-        return number_format((float) $str, 3, '.', '');
+        return $mutasi;
     }
 }

@@ -390,7 +390,7 @@ class RencanaPengirimanWebTest extends TestCase
             'petugas_id' => $this->petugas->id,
             'jadwal_berangkat' => '2026-12-25T08:00',
             'detail' => [
-                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200.001'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200,001'],
             ],
         ]);
 
@@ -403,7 +403,7 @@ class RencanaPengirimanWebTest extends TestCase
             'petugas_id' => $this->petugas->id,
             'jadwal_berangkat' => '2026-12-25T08:00',
             'detail' => [
-                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200.000'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '200'],
             ],
         ]);
 
@@ -429,7 +429,7 @@ class RencanaPengirimanWebTest extends TestCase
             'petugas_id' => $this->petugas->id,
             'jadwal_berangkat' => '2026-12-25T08:00',
             'detail' => [
-                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '150.000'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '150'],
             ],
         ])->assertRedirect(route('panel.instansi.pengiriman.index'));
 
@@ -439,7 +439,7 @@ class RencanaPengirimanWebTest extends TestCase
             'petugas_id' => $this->petugas->id,
             'jadwal_berangkat' => '2026-12-26T08:00',
             'detail' => [
-                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100.001'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100,001'],
             ],
         ])->assertSessionHasErrors('detail');
 
@@ -449,7 +449,7 @@ class RencanaPengirimanWebTest extends TestCase
             'petugas_id' => $this->petugas->id,
             'jadwal_berangkat' => '2026-12-26T08:00',
             'detail' => [
-                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100.000'],
+                ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '100'],
             ],
         ])->assertRedirect(route('panel.instansi.pengiriman.index'));
 
@@ -663,6 +663,52 @@ class RencanaPengirimanWebTest extends TestCase
             ->assertViewHas('stokTersediaPerGudang', function (array $peta): bool {
                 return ($peta[$this->gudang->id][$this->beras->id] ?? null) === '224.500';
             });
+    }
+
+    public function test_jumlah_tampil_tanpa_titik_dan_titik_ribuan_dibaca_seribu(): void
+    {
+        $this->laporanTerverifikasi->detail()->create(['komoditas_id' => $this->beras->id, 'jumlah_dibutuhkan' => '1432.000']);
+        Stok::where('gudang_id', $this->gudang->id)->update(['jumlah_fisik_layak' => '2000.000']);
+
+        $this->actingAs($this->pengelola)
+            ->get(route('panel.instansi.pengiriman.create', ['laporan' => $this->laporanTerverifikasi->id]))
+            ->assertOk()
+            ->assertSee('value="1432"', false)
+            ->assertDontSee('1432.000')
+            ->assertSee('id="tabel-stok-gudang"', false);
+
+        $this->post(route('panel.instansi.pengiriman.store'), [
+            'laporan_id' => $this->laporanTerverifikasi->id,
+            'gudang_asal_id' => $this->gudang->id,
+            'petugas_id' => $this->petugas->id,
+            'jadwal_berangkat' => '2026-12-25T08:00',
+            'detail' => [['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '1.000']],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('detail_pengiriman', ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => 1000]);
+    }
+
+    public function test_daftar_pengiriman_terbaru_di_atas_dan_urutannya_bisa_dibalik(): void
+    {
+        foreach (['KP-URUT-LAMA' => [3, Pengiriman::STATUS_DISETUJUI], 'KP-URUT-BARU' => [0, Pengiriman::STATUS_DIRENCANAKAN]] as $resi => [$hari, $status]) {
+            $kiriman = Pengiriman::create([
+                'no_resi' => $resi,
+                'gudang_asal_id' => $this->gudang->id,
+                'kode_wilayah_tujuan' => $this->desa->kode,
+                'pembuat_id' => $this->pengelola->id,
+                'petugas_id' => $this->petugas->id,
+                'status' => $status,
+                'is_contoh' => false,
+            ]);
+            Pengiriman::whereKey($kiriman->id)->toBase()->update(['updated_at' => now()->subDays($hari)]);
+        }
+
+        $url = fn (array $q = []) => route('panel.instansi.pengiriman.index', $q);
+        $this->actingAs($this->pengelola);
+        $this->get($url())->assertOk()->assertSee('Terakhir diubah')->assertSeeInOrder(['KP-URUT-BARU', 'KP-URUT-LAMA']);
+        $this->get($url(['urut' => 'terlama']))->assertSeeInOrder(['KP-URUT-LAMA', 'KP-URUT-BARU'])->assertSee('urut=terlama', false);
+        $this->get($url(['urut' => 'status']))->assertSeeInOrder(['KP-URUT-LAMA', 'KP-URUT-BARU']);
+        $this->get($url(['urut' => 'ngawur']))->assertSeeInOrder(['KP-URUT-BARU', 'KP-URUT-LAMA']);
     }
 
     public function test_endpoint_rekomendasi_superadmin_melihat_lintas_instansi_dan_menolak_pengelola(): void

@@ -55,7 +55,7 @@
 <section class="card" aria-labelledby="judul-item">
     <h2 class="card-title" id="judul-item">Item komoditas</h2>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Item komoditas laporan">
-        <table class="table">
+        <table class="table table-kartu">
             <thead>
                 <tr>
                     <th scope="col">Komoditas</th>
@@ -68,11 +68,11 @@
             <tbody>
                 @forelse ($laporan->detail as $item)
                     <tr>
-                        <td><strong>{{ $item->komoditas?->nama ?? '–' }}</strong> <span class="text-muted">({{ $item->komoditas?->satuan ?? '–' }})</span></td>
-                        <td class="num">{{ $angka($item->jumlah_dibutuhkan) }}</td>
-                        <td class="num">{{ $item->stok_dilaporkan === null ? '–' : $angka($item->stok_dilaporkan) }}</td>
-                        <td class="num">{{ $angka($kebutuhan[$item->komoditas_id]['diterima'] ?? 0) }}</td>
-                        <td class="num">{{ $angka($kebutuhan[$item->komoditas_id]['sisa'] ?? 0) }}</td>
+                        <td data-label="Komoditas"><strong>{{ $item->komoditas?->nama ?? '–' }}</strong> <span class="text-muted">({{ $item->komoditas?->satuan ?? '–' }})</span></td>
+                        <td class="num" data-label="Dibutuhkan">{{ $angka($item->jumlah_dibutuhkan) }}</td>
+                        <td class="num" data-label="Stok dilaporkan">{{ $item->stok_dilaporkan === null ? '–' : $angka($item->stok_dilaporkan) }}</td>
+                        <td class="num" data-label="Diterima">{{ $angka($kebutuhan[$item->komoditas_id]['diterima'] ?? 0) }}</td>
+                        <td class="num" data-label="Sisa">{{ $angka($kebutuhan[$item->komoditas_id]['sisa'] ?? 0) }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="5">Laporan ini belum memiliki item komoditas.</td></tr>
@@ -81,6 +81,10 @@
         </table>
     </div>
 </section>
+
+@if (($gudangStok ?? collect())->isNotEmpty() && $laporan->detail->isNotEmpty())
+    @include('panel.laporan.stok-gudang')
+@endif
 
 @if (! $laporan->masihDraf())
     <section class="card" aria-labelledby="judul-pengiriman">
@@ -112,7 +116,7 @@
             @foreach ($laporan->lampiran as $lampiran)
                 <li class="cluster">
                     <svg class="icon icon-sm" aria-hidden="true"><use href="#i-file"/></svg>
-                    <a href="{{ route($ruteLampiran, [$laporan, $lampiran]) }}">{{ $lampiran->namaBerkas() }}</a>
+                    <a style="min-width: 0; overflow-wrap: anywhere;" href="{{ route($ruteLampiran, [$laporan, $lampiran]) }}">{{ $lampiran->namaBerkas() }}</a>
                     @if ($lampiran->diunggah_pada)
                         <span class="text-muted text-xs">{{ $lampiran->diunggah_pada->translatedFormat('d M Y H:i') }}</span>
                     @endif

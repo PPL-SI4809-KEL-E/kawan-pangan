@@ -16,7 +16,7 @@
         <span class="badge {{ $laporan->badgeStatus() }}">{{ $laporan->labelStatus() }}</span>
         @can('update', $laporan)
             <a class="btn btn-secondary" href="{{ route('panel.wilayah.laporan.edit', $laporan) }}">Ubah laporan</a>
-            <form method="post" action="{{ route('panel.wilayah.laporan.ajukan', $laporan) }}">
+            <form method="post" action="{{ route('panel.wilayah.laporan.ajukan', $laporan) }}" data-confirm="Ajukan laporan ini?" data-confirm-pesan="Setelah diajukan, laporan tidak bisa diubah atau dihapus lagi." data-confirm-tombol="Ya, ajukan">
                 @csrf
                 <button class="btn btn-primary" type="submit">Ajukan laporan</button>
             </form>
@@ -36,15 +36,11 @@
     <section class="card" aria-labelledby="judul-hapus">
         <h2 class="card-title" id="judul-hapus">Hapus laporan</h2>
         <p class="card-lead">Laporan Draf beserta item dan lampirannya akan dihapus permanen dan tidak bisa dikembalikan.</p>
-        <details>
-            <summary class="btn btn-secondary">Hapus laporan ini</summary>
-            <form method="post" action="{{ route('panel.wilayah.laporan.destroy', $laporan) }}" class="cluster">
-                @csrf
-                @method('DELETE')
-                <span>Yakin hapus laporan {{ $laporan->kode_laporan }}?</span>
-                <button class="btn btn-danger" type="submit">Ya, hapus permanen</button>
-            </form>
-        </details>
+        <form method="post" action="{{ route('panel.wilayah.laporan.destroy', $laporan) }}" data-confirm="Hapus laporan {{ $laporan->kode_laporan }}?" data-confirm-pesan="Laporan beserta item dan lampirannya dihapus permanen dan tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus permanen" data-confirm-bahaya>
+            @csrf
+            @method('DELETE')
+            <button class="btn btn-danger" type="submit">Hapus laporan ini</button>
+        </form>
     </section>
 @endcan
 @endsection

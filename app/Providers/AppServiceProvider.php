@@ -40,10 +40,11 @@ class AppServiceProvider extends ServiceProvider
 
         /*
          * Pembatasan laju permintaan API peta choropleth per IP (PSKE-69)
-         * agar endpoint publik aman dari scraping/banjir request namun tetap lega untuk drill-down.
+         * agar endpoint publik aman dari scraping/banjir request namun tetap lega untuk drill-down,
+         * termasuk saat satu kelas atau kantor memakai alamat IP yang sama.
          */
         RateLimiter::for('peta', function (Request $request) {
-            return Limit::perMinute(60)->by($request->ip());
+            return Limit::perMinute(300)->by($request->ip());
         });
 
         /*

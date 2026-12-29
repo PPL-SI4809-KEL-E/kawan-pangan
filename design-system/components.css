@@ -76,7 +76,7 @@ code { padding: 1px 6px; border-radius: var(--radius-sm); background: var(--colo
 .btn-danger:hover { background: #8E2715; }
 .btn-ghost { background: transparent; color: var(--color-text); }
 .btn-ghost:hover { background: var(--color-bg); }
-.btn-back { padding-left: 0; }
+.btn-back { padding-left: 0; margin-bottom: var(--space-3); }
 .btn-sm { min-height: 32px; padding: var(--space-1) var(--space-3); font-size: var(--font-size-xs); border-radius: var(--radius-sm); }
 .btn-block { width: 100%; }
 .btn-icon { width: 40px; padding: 0; }
@@ -176,8 +176,9 @@ input[type="file"]::file-selector-button {
 .meta-value-lg { font-size: var(--font-size-xl); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .meta-sub { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 
-.kv-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.kv-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--font-size-sm); }
 .kv-table th, .kv-table td { padding: var(--space-2) 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-border); }
+.kv-table td { overflow-wrap: anywhere; }
 .kv-table tr:last-child th, .kv-table tr:last-child td { border-bottom: 0; }
 .kv-table th { width: 40%; padding-right: var(--space-3); font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
 
@@ -187,6 +188,7 @@ input[type="file"]::file-selector-button {
 
 /* Angka ringkas */
 .stat-card { display: flex; flex-direction: column; gap: var(--space-1); }
+.stat-card > .badge { align-self: flex-start; }
 .stat-label { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .stat-value { font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; line-height: 1.1; }
 
@@ -239,19 +241,26 @@ input[type="file"]::file-selector-button {
 .col-kode { width: 120px; white-space: nowrap; }
 .col-status { width: 140px; white-space: nowrap; }
 .col-aksi { width: 180px; }
+.table .nowrap { white-space: nowrap; }
 
-/* .table-kartu: di HP tiap baris jadi kartu label–nilai, bukan tabel lebar yang digeser.
+/* .table-kartu: di HP dan tablet tiap baris jadi kartu label–nilai, bukan tabel lebar yang digeser.
    Setiap <td> wajib punya data-label (teks kolomnya); sel pertama jadi judul kartu. */
-@media (max-width: 767px) {
+.table-wrap .table-kartu thead th { white-space: normal; }
+.table-wrap .table-padat th, .table-wrap .table-padat td { padding-left: var(--space-2); padding-right: var(--space-2); }
+.table-kartu td .text-xs { overflow-wrap: anywhere; }
+@media (max-width: 1279px) {
   .table-wrap:has(> .table-kartu) { overflow: visible; background: none; border: 0; border-radius: 0; }
+  .table-wrap .table-kartu thead th { white-space: nowrap; }
   .table-kartu thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .table-kartu, .table-kartu tbody, .table-kartu tr, .table-kartu td { display: block; width: 100%; }
-  .table-kartu tbody { display: grid; gap: var(--space-3); }
+  .table-kartu tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); }
   .table-kartu tr {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-2) var(--space-4);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .table-kartu tbody tr:hover { background: var(--color-surface); }
   .table-kartu td[data-label] {
@@ -266,10 +275,33 @@ input[type="file"]::file-selector-button {
   }
   .table-kartu td .num { text-align: left; }
   .table-kartu td .table-actions { justify-content: flex-start; }
+  .table-kartu td .actions { flex-wrap: wrap; }
+  .table-kartu td .field { width: 100%; margin: 0; }
   .table-kartu td[data-label]::before { content: attr(data-label); color: var(--color-text-muted); font-size: var(--font-size-xs); }
   .table-kartu tr > td:last-child { border-bottom: 0; }
   .table-kartu tr > td:first-child { display: block; font-size: var(--font-size-md); padding-top: var(--space-3); }
   .table-kartu tr > td:first-child::before { content: none; }
+}
+
+/* Pop-up konfirmasi, dibuat oleh resources/js/konfirmasi.js */
+.dialog {
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
+}
+.dialog::backdrop { background: rgb(23 32 28 / 0.45); }
+.dialog-isi { display: grid; gap: var(--space-3); padding: var(--space-6); }
+.dialog-judul { margin: 0; font-size: var(--font-size-lg); line-height: 1.3; overflow-wrap: anywhere; }
+.dialog-pesan { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.dialog-aksi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+.dialog-aksi .btn { min-height: 44px; }
+@media (max-width: 479px) {
+  .dialog-aksi .btn { flex: 1 1 auto; }
 }
 
 /* Pesan: .alert + .alert-error / -success / -warning / -info */
@@ -426,7 +458,7 @@ a.tile:hover { border-color: var(--color-border-strong); box-shadow: var(--shado
 .sheet-head h2, .sheet-head h3 { margin: 0; font-size: var(--font-size-md); }
 
 /* Rute asal ke tujuan (pengiriman) */
-.route { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.route { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .route li { position: relative; display: grid; padding-left: var(--space-6); }
 .route li::before { content: ""; position: absolute; left: 3px; top: 5px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--color-primary); background: var(--color-surface); }
 .route li:last-child::before { background: var(--color-primary); }
@@ -574,3 +606,6 @@ a.tile:hover { border-color: var(--color-border-strong); box-shadow: var(--shado
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; scroll-behavior: auto !important; }
 }
+
+/* Navigasi halaman (dipakai panel dan halaman publik) */
+.wilayah-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }

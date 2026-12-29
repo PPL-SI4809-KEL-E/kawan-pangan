@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Wilayah;
 
 use App\Models\Laporan;
+use App\Support\AngkaIndonesia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,10 +35,10 @@ class UbahLaporanRequest extends FormRequest
             ->reject(fn ($baris) => blank($baris['komoditas_id'] ?? null) && blank($baris['jumlah_dibutuhkan'] ?? null))
             ->map(fn ($baris) => [
                 'komoditas_id' => $baris['komoditas_id'] ?? null,
-                'jumlah_dibutuhkan' => $this->angka($baris['jumlah_dibutuhkan'] ?? null),
-                'stok_dilaporkan' => $this->angka($baris['stok_dilaporkan'] ?? null),
+                'jumlah_dibutuhkan' => AngkaIndonesia::baca($baris['jumlah_dibutuhkan'] ?? null),
+                'stok_dilaporkan' => AngkaIndonesia::baca($baris['stok_dilaporkan'] ?? null),
             ])
-            ->values()
+            // Nomor baris asli dipertahankan supaya pesan salah isi muncul di baris yang benar.
             ->all();
 
         $this->merge(['detail' => $detail]);
@@ -54,8 +55,8 @@ class UbahLaporanRequest extends FormRequest
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'detail' => ['required', 'array', 'min:1', 'max:'.self::MAKS_ITEM],
             'detail.*.komoditas_id' => ['required', 'integer', 'distinct', Rule::exists('komoditas', 'id')],
-            'detail.*.jumlah_dibutuhkan' => ['required', 'numeric', 'gt:0', 'max:99999999999', 'decimal:0,3'],
-            'detail.*.stok_dilaporkan' => ['nullable', 'numeric', 'min:0', 'max:99999999999', 'decimal:0,3'],
+            'detail.*.jumlah_dibutuhkan' => ['bail', 'required', 'numeric', 'gt:0', 'max:99999999999', 'decimal:0,3'],
+            'detail.*.stok_dilaporkan' => ['bail', 'nullable', 'numeric', 'min:0', 'max:99999999999', 'decimal:0,3'],
         ];
     }
 
@@ -74,8 +75,12 @@ class UbahLaporanRequest extends FormRequest
             'detail.*.komoditas_id.distinct' => 'Komoditas yang sama tidak boleh dipilih dua kali.',
             'detail.*.komoditas_id.exists' => 'Komoditas tidak ditemukan.',
             'detail.*.jumlah_dibutuhkan.required' => 'Isi jumlah dibutuhkan untuk setiap item.',
+            'detail.*.jumlah_dibutuhkan.numeric' => 'Jumlah dibutuhkan harus berupa angka, misalnya 1000 atau 12,5.',
+            'detail.*.jumlah_dibutuhkan.max' => 'Jumlah dibutuhkan terlalu besar.',
             'detail.*.jumlah_dibutuhkan.gt' => 'Jumlah dibutuhkan harus lebih dari 0.',
             'detail.*.jumlah_dibutuhkan.decimal' => 'Jumlah dibutuhkan maksimal 3 angka desimal.',
+            'detail.*.stok_dilaporkan.numeric' => 'Stok dilaporkan harus berupa angka, misalnya 1000 atau 12,5.',
+            'detail.*.stok_dilaporkan.max' => 'Stok dilaporkan terlalu besar.',
             'detail.*.stok_dilaporkan.min' => 'Stok dilaporkan tidak boleh negatif.',
             'detail.*.stok_dilaporkan.decimal' => 'Stok dilaporkan maksimal 3 angka desimal.',
         ];
@@ -91,19 +96,5 @@ class UbahLaporanRequest extends FormRequest
             'detail.*.jumlah_dibutuhkan' => 'jumlah dibutuhkan',
             'detail.*.stok_dilaporkan' => 'stok dilaporkan',
         ];
-    }
-
-    /**
-     * Terima koma sebagai pemisah desimal (12,5 menjadi 12.5).
-     */
-    private function angka(mixed $nilai): mixed
-    {
-        if (! is_string($nilai)) {
-            return $nilai;
-        }
-
-        $nilai = trim($nilai);
-
-        return $nilai === '' ? null : str_replace(',', '.', $nilai);
     }
 }

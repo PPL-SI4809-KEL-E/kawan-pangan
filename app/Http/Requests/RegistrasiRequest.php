@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Role;
-use App\Models\DokumenPendukung;
+use App\Support\BatasUnggahan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -55,14 +55,14 @@ class RegistrasiRequest extends FormRequest
                 'nullable', 'required_if:role,'.Role::BadanResmi->value, 'integer',
                 Rule::when($this->input('role') === Role::BadanResmi->value, ['exists:instansi,id']),
             ],
-            // PSKE-5: PDF/JPG maks 2 MB. "mimes" menebak tipe dari isi berkas, bukan dari namanya,
+            // PSKE-5: PDF/JPG, ukuran maksimal di BatasUnggahan. "mimes" menebak tipe dari isi berkas, bukan dari namanya,
             // sehingga berkas .exe yang diganti nama menjadi .pdf tetap ditolak.
             'surat_tugas' => [
                 'required',
                 'file',
                 'mimes:pdf,jpg,jpeg',
                 'mimetypes:application/pdf,image/jpeg',
-                'max:'.DokumenPendukung::MAKS_KB,
+                'max:'.BatasUnggahan::KB,
             ],
             'setuju' => ['accepted'],
         ];
@@ -96,10 +96,10 @@ class RegistrasiRequest extends FormRequest
             'instansi_id.exists' => 'Instansi tidak ditemukan. Pilih instansi yang tersedia.',
             'surat_tugas.required' => 'Surat tugas wajib diunggah.',
             'surat_tugas.file' => 'Surat tugas gagal diunggah. Silakan pilih ulang berkasnya.',
-            'surat_tugas.uploaded' => 'Surat tugas gagal diunggah. Ukuran maksimal 2 MB.',
+            'surat_tugas.uploaded' => 'Surat tugas gagal diunggah. Ukuran maksimal '.BatasUnggahan::LABEL.'.',
             'surat_tugas.mimes' => 'Format surat tugas harus PDF atau JPG.',
             'surat_tugas.mimetypes' => 'Format surat tugas harus PDF atau JPG.',
-            'surat_tugas.max' => 'Ukuran surat tugas maksimal 2 MB.',
+            'surat_tugas.max' => 'Ukuran surat tugas maksimal '.BatasUnggahan::LABEL.'.',
             'setuju.accepted' => 'Anda harus menyatakan data yang diisi benar.',
         ];
     }

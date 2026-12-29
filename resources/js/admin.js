@@ -1,3 +1,6 @@
+import './angka';
+import './konfirmasi';
+
 const app = document.getElementById('app');
 const toggle = document.getElementById('menu-toggle');
 const sidebar = document.getElementById('sidebar');
@@ -84,12 +87,6 @@ if (cariMenu) {
     });
 }
 
-document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-    });
-});
-
 const kodeWilayah = document.querySelector('[data-opsi-wilayah]');
 if (kodeWilayah) {
     let timer;
@@ -127,6 +124,20 @@ if (kodeWilayah) {
         }, 250);
     });
 }
+
+// Klik ganda pada tombol simpan tidak boleh mengirim form dua kali.
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method !== 'post') return;
+    if (form.dataset.terkirim) {
+        event.preventDefault();
+        return;
+    }
+    form.dataset.terkirim = '1';
+});
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-terkirim]').forEach((form) => delete form.dataset.terkirim);
+});
 
 document.querySelector('[data-impor]')?.addEventListener('submit', (event) => {
     event.currentTarget.querySelector('button[type="submit"]').disabled = true;

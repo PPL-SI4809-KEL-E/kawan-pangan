@@ -7,6 +7,7 @@ use App\Models\Komoditas;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Services\LayananStok;
+use App\Support\AngkaIndonesia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,7 @@ class MutasiStokController extends Controller
     public function store(Request $request, LayananStok $layanan): RedirectResponse
     {
         $this->pastikanPengelola($request);
+        $request->merge(['jumlah' => AngkaIndonesia::baca($request->input('jumlah'))]);
 
         $data = $request->validate([
             'gudang_id' => ['required', 'integer', Rule::exists('gudang', 'id')->where('instansi_id', $request->user()->instansi_id)],
@@ -132,8 +134,15 @@ class MutasiStokController extends Controller
                 $stok ??= $layanan->ambilAtauBuatStok($gudang, $komoditas);
 
                 return $jenis === MutasiStok::JENIS_PENYESUAIAN
-                    ? $layanan->sesuaikanSaldo($stok, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null)
-                    : $layanan->catatMutasiIdempoten($stok, $jenis, $data['jumlah'], $request->user(), $ref, $data['keterangan'] ?? null);
+                    ? $layanan->sesuaikanSaldo($stok, $data['jumlah'], $request->user(), [
+                        'ref_operasi' => $ref,
+                        'keterangan' => $data['keterangan'] ?? null,
+                    ])
+                    : $layanan->catatMutasiIdempoten($stok, $jenis, $data['jumlah'], [
+                        'pencatat' => $request->user(),
+                        'ref_operasi' => $ref,
+                        'keterangan' => $data['keterangan'] ?? null,
+                    ]);
             });
         } catch (ValidationException $e) {
             // Pesan dari LayananStok memakai nama field internal (saldo_setelah); tampilkan di isian jumlah,

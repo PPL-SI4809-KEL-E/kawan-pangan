@@ -9,6 +9,7 @@ use App\Models\LampiranLaporan;
 use App\Models\Laporan;
 use App\Models\Notifikasi;
 use App\Services\LayananKebutuhanLaporan;
+use App\Support\AngkaIndonesia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -124,13 +125,14 @@ class LaporanSayaController extends Controller
 
         $laporan->load(['wilayah:kode,nama', 'detail' => fn ($q) => $q->orderBy('id')]);
 
-        // Baris item: isi lama (atau input lama setelah gagal validasi) + 2 baris kosong cadangan.
-        $baris = old('detail', $laporan->detail->map(fn ($item) => [
+        // Baris item: isi tersimpan + 2 baris kosong cadangan. Input lama setelah gagal validasi
+        // sudah membawa baris cadangannya, jadi tidak ditambah lagi.
+        $baris = old('detail') ?? $laporan->detail->map(fn ($item) => [
             'komoditas_id' => $item->komoditas_id,
-            'jumlah_dibutuhkan' => $this->angkaForm($item->jumlah_dibutuhkan),
-            'stok_dilaporkan' => $this->angkaForm($item->stok_dilaporkan),
-        ])->all());
-        $baris = array_slice(array_merge(array_values($baris), array_fill(0, 2, [])), 0, UbahLaporanRequest::MAKS_ITEM);
+            'jumlah_dibutuhkan' => AngkaIndonesia::isian($item->jumlah_dibutuhkan),
+            'stok_dilaporkan' => AngkaIndonesia::isian($item->stok_dilaporkan),
+        ])->concat([[], []])->all();
+        $baris = array_slice(array_values($baris), 0, UbahLaporanRequest::MAKS_ITEM);
 
         return view('panel.laporan.edit', [
             'laporan' => $laporan,
@@ -249,19 +251,5 @@ class LaporanSayaController extends Controller
         return redirect()
             ->route('panel.wilayah.laporan.show', $laporan)
             ->withErrors(['laporan' => "Laporan berstatus {$status} tidak bisa {$aksi}. Hanya laporan Draf yang bisa {$aksi}."]);
-    }
-
-    /**
-     * Tampilkan angka desimal tanpa nol berlebih di input form (250.500 menjadi 250.5).
-     */
-    private function angkaForm(mixed $nilai): ?string
-    {
-        if ($nilai === null) {
-            return null;
-        }
-
-        $teks = number_format((float) $nilai, 3, '.', '');
-
-        return rtrim(rtrim($teks, '0'), '.');
     }
 }

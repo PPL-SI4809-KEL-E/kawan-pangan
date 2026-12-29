@@ -23,6 +23,7 @@
                 <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Masuk</a>
             @endguest
         </div>
+        @include('layouts.partials.menu-publik', ['aktif' => 'artikel'])
     </header>
 
     <main class="lacak-main">
@@ -58,7 +59,7 @@
                         </div>
                         <a href="{{ route('artikel.show', $item) }}" class="btn btn-sm btn-ghost">Baca</a>
                     </div>
-                    <p style="margin: 0;">{{ \Illuminate\Support\Str::limit($item->isi, 200) }}</p>
+                    <p style="margin: 0;">{{ $item->cuplikan(200) }}</p>
                 </article>
             @empty
                 <div class="card">
@@ -68,8 +69,19 @@
         </div>
 
         <div style="margin-top: 1.5rem;">
-            {{ $artikel->links() }}
+            @if ($artikel->hasPages())
+            @include('admin.partials.pagination', ['paginator' => $artikel, 'label' => 'artikel'])
+        @endif
         </div>
     </main>
+
+    <footer class="pub-foot">
+        <p>Kawan Pangan, proyek PPL SI4809 Kelompok E, Telkom University. 2026.</p>
+        <p class="pub-foot-links">
+            <a href="{{ url('/') }}">Peta stok</a>
+            <a href="{{ route('lacak.index') }}">Lacak pengiriman</a>
+            <a href="{{ route('kontak.index') }}">Kontak</a>
+        </p>
+    </footer>
 </body>
 </html>

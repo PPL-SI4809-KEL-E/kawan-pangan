@@ -153,7 +153,7 @@ class DaftarStokTest extends TestCase
 
         $this->actingAs($this->pengelola())->get(route('panel.instansi.stok.index'))
             ->assertOk()
-            ->assertSee('class="table table-kartu"', false)
+            ->assertSee('class="table table-kartu', false)
             ->assertSeeInOrder([
                 'data-label="Komoditas"', 'data-label="Gudang"', 'data-label="Satuan"',
                 'data-label="Stok fisik"', 'data-label="Cadangan"', 'data-label="Tersedia"',
@@ -197,7 +197,7 @@ class DaftarStokTest extends TestCase
         }
 
         $respons = $this->actingAs($user)->get(route('panel.instansi.stok.index'))->assertOk()
-            ->assertSeeInOrder(['300', '60', '240', '15', '16', '2026-12-11', 'Waspada']);
+            ->assertSeeInOrder(['300', '60', '240', '15', '16', '11 Des 2026', 'Waspada']);
         $hasil = $respons->viewData('estimasi')[$stok->id];
         $this->assertSame(240.0, $hasil['stok_tersedia']);
         $this->assertSame(15.0, $hasil['pemakaian_harian']);

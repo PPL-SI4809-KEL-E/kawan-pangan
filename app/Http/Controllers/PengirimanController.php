@@ -8,8 +8,10 @@ use App\Models\Pengiriman;
 use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
+use App\Support\BatasUnggahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -21,6 +23,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PengirimanController extends Controller
 {
+    /** Urutan daftar pengiriman; terakhir diubah termasuk saat checkpoint baru dicatat. */
+    private const PILIHAN_URUT = [
+        'terbaru' => 'Terakhir diubah: terbaru',
+        'terlama' => 'Terakhir diubah: terlama',
+        'status' => 'Siap berangkat dulu',
+    ];
+
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Pengiriman::class);
@@ -39,6 +48,11 @@ class PengirimanController extends Controller
             $statusFilter = 'SEMUA';
         }
 
+        $urut = (string) $request->query('urut');
+        if (! array_key_exists($urut, self::PILIHAN_URUT)) {
+            $urut = 'terbaru';
+        }
+
         $baseQuery = Pengiriman::untukPengguna($user);
         $ringkasan = [
             'semua' => (clone $baseQuery)->count(),
@@ -53,14 +67,17 @@ class PengirimanController extends Controller
         $daftarPengiriman = (clone $baseQuery)
             ->when($statusFilter !== 'SEMUA', fn ($q) => $q->where('status', $statusFilter))
             ->with(['gudangAsal', 'wilayahTujuan', 'petugas', 'detail.komoditas'])
-            ->orderByRaw("CASE status WHEN 'DISETUJUI' THEN 1 WHEN 'DIKIRIM' THEN 2 WHEN 'TIBA' THEN 3 WHEN 'DIRENCANAKAN' THEN 4 ELSE 5 END")
-            ->orderByDesc('updated_at')
+            ->when($urut === 'status', fn ($q) => $q->orderByRaw("CASE status WHEN 'DISETUJUI' THEN 1 WHEN 'DIKIRIM' THEN 2 WHEN 'TIBA' THEN 3 WHEN 'DIRENCANAKAN' THEN 4 ELSE 5 END"))
+            ->orderBy('updated_at', $urut === 'terlama' ? 'asc' : 'desc')
+            ->orderBy('id', $urut === 'terlama' ? 'asc' : 'desc')
             ->paginate(12)
             ->withQueryString();
 
         return view('panel.pengiriman.index', [
             'daftarPengiriman' => $daftarPengiriman,
             'statusFilter' => $statusFilter,
+            'urut' => $urut,
+            'pilihanUrut' => self::PILIHAN_URUT,
             'ringkasan' => $ringkasan,
             'prefixRute' => $user->prefixRutePengiriman(),
             'bolehBuatRencana' => $user->can('create', Pengiriman::class),
@@ -87,6 +104,11 @@ class PengirimanController extends Controller
 
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
+            'penerimaan' => DB::table('detail_penerimaan')
+                ->join('penerimaan', 'penerimaan.id', '=', 'detail_penerimaan.penerimaan_id')
+                ->where('penerimaan.pengiriman_id', $pengiriman->id)
+                ->get(['komoditas_id', 'jumlah_diterima', 'alasan_selisih'])
+                ->keyBy('komoditas_id'),
             'prefixRute' => $user->prefixRutePengiriman(),
             'bolehSetujui' => $user->can('approve', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
@@ -194,7 +216,7 @@ class PengirimanController extends Controller
             'lat' => ['nullable', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'catatan' => ['nullable', 'string', 'max:500'],
-            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
         ], [
             'jenis.required' => 'Pilih status checkpoint.',
             'jenis.in' => 'Jenis checkpoint tidak valid.',
@@ -206,7 +228,8 @@ class PengirimanController extends Controller
             'lng.between' => 'Longitude harus antara -180 sampai 180.',
             'catatan.max' => 'Catatan maksimal 500 karakter.',
             'foto.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
-            'foto.max' => 'Ukuran foto bukti maksimal 5 MB.',
+            'foto.max' => 'Ukuran foto bukti maksimal '.BatasUnggahan::LABEL.'.',
+            'foto.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
         ]);
 
         $checkpoint = $layanan->catatCheckpoint(

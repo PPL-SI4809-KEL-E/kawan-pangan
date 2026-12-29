@@ -4,14 +4,17 @@ namespace App\Services;
 
 use App\Models\AmbangStatus;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\Wilayah;
 use App\Services\Peta\AgregasiWilayahPeta;
 use App\Services\Peta\KonteksAgregasiPeta;
+use App\Services\Peta\LayananMarkerDesaPeta;
 use App\Services\Peta\PemetaanGudangPeta;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
@@ -29,6 +32,9 @@ class LayananPetaChoropleth
         2 => 'Kabupaten/Kota',
         3 => 'Kecamatan',
     ];
+
+    /** Daftar pilihan indikator peta publik. */
+    public const INDIKATOR_VALID = ['stok', 'kebutuhan', 'laporan'];
 
     /** Radius jangkauan bawaan (km) bila gudang belum mengisi radius_km (PSKE-145). */
     public const RADIUS_BAWAAN_KM = PemetaanGudangPeta::RADIUS_BAWAAN_KM;
@@ -59,8 +65,10 @@ class LayananPetaChoropleth
         ?string $kodeInduk = null,
         ?int $komoditasId = null,
         ?Carbon $tanggalAcuan = null,
+        string $indikator = 'stok',
     ): array {
         [$kodeInduk, $indukModel] = $this->validasiDanCariInduk($level, $kodeInduk);
+        $indikator = in_array($indikator, self::INDIKATOR_VALID, true) ? $indikator : 'stok';
         $acuan = $tanggalAcuan ?? Carbon::today();
 
         $daftarWilayah = Wilayah::query()
@@ -69,7 +77,7 @@ class LayananPetaChoropleth
             ->orderBy('nama')
             ->get(['kode', 'nama', 'level', 'kode_induk', 'jumlah_penduduk', 'lat', 'lng', 'is_contoh']);
 
-        $meta = $this->siapkanMetaLevel($level, $kodeInduk, $indukModel, $komoditasId);
+        $meta = $this->siapkanMetaLevel($level, $kodeInduk, $indukModel, $komoditasId, $indikator);
         if ($daftarWilayah->isEmpty()) {
             return $this->susunPayloadLevel($meta, [], []);
         }
@@ -99,8 +107,13 @@ class LayananPetaChoropleth
     /**
      * @return array<string, mixed>
      */
-    private function siapkanMetaLevel(int $level, ?string $kodeInduk, ?Wilayah $indukModel, ?int $komoditasId): array
-    {
+    private function siapkanMetaLevel(
+        int $level,
+        ?string $kodeInduk,
+        ?Wilayah $indukModel,
+        ?int $komoditasId,
+        string $indikator = 'stok',
+    ): array {
         $daftarKomoditas = Komoditas::where('aktif', true)
             ->orderBy('nama')
             ->get(['id', 'nama', 'satuan', 'kebutuhan_per_kapita_harian']);
@@ -110,8 +123,9 @@ class LayananPetaChoropleth
             'kode_induk' => $kodeInduk,
             'induk_model' => $indukModel,
             'komoditas_id' => $komoditasId,
+            'indikator' => $indikator,
             'breadcrumbs' => $this->bangunBreadcrumbs($level, $indukModel),
-            'daftar_komoditas' => $daftarKomoditas->map->only(['id', 'nama', 'satuan'])->values()->all(),
+            'daftar_komoditas' => $daftarKomoditas,
         ];
     }
 
@@ -176,10 +190,120 @@ class LayananPetaChoropleth
             'label_induk' => $indukModel?->nama ?? 'Indonesia',
             'pemetaan_gudang' => $pemetaanGudang,
             'stok_mutasi' => $this->ambilStokDanMutasi($semuaGudangIds, $komoditasId, $acuan),
+            'komoditas_teoretis' => $meta['daftar_komoditas']->filter(
+                fn (Komoditas $komoditas): bool => $komoditas->kebutuhan_per_kapita_harian > 0
+                    && ($komoditasId === null || (int) $komoditas->id === $komoditasId),
+            ),
+            'penduduk_per_gudang' => $this->pemetaanGudang->pendudukTerlayaniPerGudang($level, $pemetaanGudang[1]),
             'jumlah_anak_map' => $jumlahAnakMap,
+            'laporan_per_wilayah' => $this->ambilRingkasanLaporanPerWilayah($level, $kodeInduk, $kodeList, $komoditasId),
             'acuan' => $acuan,
             'ambang' => AmbangStatus::aktif(),
         ]);
+    }
+
+    /**
+     * Agregasi jumlah laporan aktif, urgensi tertinggi, dan total kebutuhan laporan per wilayah pada level aktif secara batch.
+     *
+     * @param  array<int, string>  $kodeList
+     * @return array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}>
+     */
+    private function ambilRingkasanLaporanPerWilayah(int $level, ?string $kodeInduk, array $kodeList, ?int $komoditasId): array
+    {
+        if ($kodeList === [] || ! Schema::hasTable('laporan')) {
+            return [];
+        }
+
+        $kodeLookup = array_flip($kodeList);
+        $laporanList = Laporan::query()
+            ->whereIn('status', LayananMarkerDesaPeta::STATUS_LAPORAN_AKTIF)
+            ->when($kodeInduk !== null, function ($q) use ($kodeInduk): void {
+                $q->where(function ($sub) use ($kodeInduk): void {
+                    $sub->where('kode_wilayah', $kodeInduk)
+                        ->orWhere('kode_wilayah', 'like', $kodeInduk.'.%');
+                });
+            })
+            ->get(['id', 'kode_wilayah', 'urgensi']);
+
+        if ($laporanList->isEmpty()) {
+            return [];
+        }
+
+        $kebutuhanPerLaporan = Schema::hasTable('detail_laporan')
+            ? DB::table('detail_laporan')
+                ->whereIn('laporan_id', $laporanList->pluck('id')->all())
+                ->when($komoditasId !== null, fn ($q) => $q->where('komoditas_id', $komoditasId))
+                ->selectRaw('laporan_id, SUM(jumlah_dibutuhkan) as total')
+                ->groupBy('laporan_id')
+                ->pluck('total', 'laporan_id')
+                ->all()
+            : [];
+
+        $prioritasUrgensi = [
+            'DARURAT' => 4,
+            'TINGGI' => 3,
+            'SEDANG' => 2,
+            'RENDAH' => 1,
+        ];
+
+        $akumulasi = [];
+        foreach ($laporanList as $lap) {
+            $kodeTarget = $this->ekstrakKodePadaLevel((string) $lap->kode_wilayah, $level);
+            if ($kodeTarget === null || ! isset($kodeLookup[$kodeTarget])) {
+                continue;
+            }
+
+            $akumulasi[$kodeTarget] ??= [
+                'jumlah_aktif' => 0,
+                'jumlah_kritis' => 0,
+                'urgensi_tertinggi' => null,
+                'skor_urgensi' => 0,
+                'kebutuhan_laporan' => 0.0,
+            ];
+
+            $urg = strtoupper((string) $lap->urgensi);
+            $skor = $prioritasUrgensi[$urg] ?? 1;
+
+            $akumulasi[$kodeTarget]['jumlah_aktif'] += 1;
+            if (in_array($urg, ['DARURAT', 'TINGGI'], true)) {
+                $akumulasi[$kodeTarget]['jumlah_kritis'] += 1;
+            }
+            if ($skor > $akumulasi[$kodeTarget]['skor_urgensi']) {
+                $akumulasi[$kodeTarget]['skor_urgensi'] = $skor;
+                $akumulasi[$kodeTarget]['urgensi_tertinggi'] = $urg;
+            }
+            $akumulasi[$kodeTarget]['kebutuhan_laporan'] += (float) ($kebutuhanPerLaporan[$lap->id] ?? 0);
+        }
+
+        $hasil = [];
+        foreach ($akumulasi as $kode => $item) {
+            $status = match ($item['urgensi_tertinggi']) {
+                'DARURAT', 'TINGGI' => 'kritis',
+                'SEDANG' => 'waspada',
+                'RENDAH' => 'aman',
+                default => 'netral',
+            };
+
+            $hasil[$kode] = [
+                'status' => $status,
+                'jumlah_aktif' => $item['jumlah_aktif'],
+                'jumlah_kritis' => $item['jumlah_kritis'],
+                'urgensi_tertinggi' => $item['urgensi_tertinggi'],
+                'kebutuhan_laporan' => round($item['kebutuhan_laporan'], 2),
+            ];
+        }
+
+        return $hasil;
+    }
+
+    private function ekstrakKodePadaLevel(string $kodeWilayah, int $level): ?string
+    {
+        $segmen = explode('.', trim($kodeWilayah));
+        if (count($segmen) < $level) {
+            return null;
+        }
+
+        return implode('.', array_slice($segmen, 0, $level));
     }
 
     /**
@@ -243,8 +367,11 @@ class LayananPetaChoropleth
             'kode_induk' => $kodeInduk,
             'induk' => $indukModel ? ['kode' => $indukModel->kode, 'nama' => $indukModel->nama] : null,
             'breadcrumbs' => $meta['breadcrumbs'],
+            'indikator' => $meta['indikator'] ?? 'stok',
+            'daftar_indikator' => self::INDIKATOR_VALID,
             'komoditas_id' => $meta['komoditas_id'],
-            'daftar_komoditas' => $meta['daftar_komoditas'],
+            'daftar_komoditas' => $meta['daftar_komoditas']->map->only(['id', 'nama', 'satuan'])->values()->all(),
+            'periode_riwayat_hari' => LayananEstimasiStok::periodeRiwayat(),
             'geojson_url' => $this->urlGeoJson($level, $kodeInduk),
             'gudang' => $daftarGudangPeta,
             'ringkasan_cakupan' => [

@@ -12,9 +12,9 @@
 </div>
 <section class="card" id="impor" aria-labelledby="judul-impor">
     <h2 id="judul-impor">Impor wilayah Kemendagri</h2>
-    <p>Siapkan data resmi dalam CSV UTF-8 dengan pemisah koma atau titik koma. Maksimal 20 MB dan 100.000 wilayah.</p>
+    <p>Siapkan data resmi dalam CSV UTF-8 dengan pemisah koma atau titik koma. Maksimal {{ \App\Support\BatasUnggahan::LABEL }} dan 100.000 wilayah.</p>
     <p class="field-help" id="bantuan-berkas">Kolom: kode, nama, kode_induk, jumlah_penduduk (opsional). Provinsi tanpa induk; wilayah lainnya wajib memiliki induk satu level di atas. Jumlah penduduk kosong mempertahankan nilai yang sudah ada. Seluruh impor dibatalkan jika ada data tidak valid.</p>
-    <form action="{{ route('admin.wilayah.impor') }}" method="post" enctype="multipart/form-data" class="wilayah-upload" data-impor>
+    <form action="{{ route('admin.wilayah.impor') }}" method="post" enctype="multipart/form-data" class="wilayah-upload" data-impor data-confirm="Impor data wilayah?" data-confirm-pesan="Wilayah dengan kode yang sama diperbarui sesuai isi berkas." data-confirm-tombol="Ya, impor">
         @csrf
         <div class="field"><label for="berkas">Berkas wilayah CSV <span class="required">*</span></label><input class="input" id="berkas" name="berkas" type="file" accept=".csv,text/csv" required aria-describedby="bantuan-berkas" @error('berkas') aria-invalid="true" @enderror></div>
         <div class="page-actions"><button class="btn btn-primary" type="submit">Impor CSV</button><a class="btn btn-secondary" href="{{ route('admin.wilayah.template') }}">Unduh template</a></div>
@@ -32,7 +32,7 @@
         <div class="field"><label for="level">Tingkat wilayah</label><select class="select" name="level" id="level"><option value="">Semua tingkat</option>@foreach (\App\Models\Wilayah::LEVEL as $level => $label)<option value="{{ $level }}" @selected((string) request('level') === (string) $level)>{{ $label }}</option>@endforeach</select></div>
         <div class="page-actions"><button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-secondary" href="{{ route('admin.wilayah.index') }}">Reset</a></div>
     </form>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel master wilayah, geser untuk melihat semua kolom">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel master wilayah">
         <table class="table table-kartu">
             <thead><tr><th scope="col">Kode</th><th scope="col">Nama wilayah</th><th scope="col">Tingkat</th><th scope="col">Induk</th><th scope="col" class="num">Penduduk (jiwa)</th><th scope="col">Aksi</th></tr></thead>
             <tbody>

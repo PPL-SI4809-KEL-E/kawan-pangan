@@ -2,9 +2,12 @@
 // Data diambil bertahap per level (Provinsi -> Kab/Kota -> Kecamatan) dari #peta-awal atau /api/peta;
 // jika basis data belum siap, dipakai data simulasi agar pratinjau beranda tetap berjalan.
 
+import './konfirmasi';
+
 const LABEL = { aman: 'Aman', waspada: 'Waspada', kritis: 'Kritis', netral: 'Riwayat kurang' };
 const LEVEL_UNIT = { 1: 'provinsi', 2: 'kabupaten/kota', 3: 'kecamatan' };
 const STATUS_VALID = ['kritis', 'waspada', 'aman'];
+const INDIKATOR_VALID = ['stok', 'kebutuhan', 'laporan'];
 
 const gaya = getComputedStyle(document.documentElement);
 const token = (nama, cadangan) => gaya.getPropertyValue(nama).trim() || cadangan;
@@ -27,9 +30,70 @@ const AMBANG = (() => {
     return { kritis: 14, aman: 30 };
 })();
 
+const KONFIG_INDIKATOR = {
+    stok: {
+        judul: 'Stok pangan',
+        sebaranJudul: 'Saring menurut status stok',
+        label: { kritis: 'Kritis', waspada: 'Waspada', aman: 'Aman', netral: 'Riwayat kurang' },
+        hint: {
+            kritis: `Kurang dari ${AMBANG.kritis} hari`,
+            waspada: `${AMBANG.kritis} sampai ${AMBANG.aman} hari`,
+            aman: `Lebih dari ${AMBANG.aman} hari`,
+        },
+        catatanNetral: (jumlah, unit, periode = 30) => `${angka.format(jumlah)} ${unit} berwarna abu: riwayat penyaluran belum ${periode} hari atau belum ada gudang terhubung.`,
+        deskripsiUrut: 'Diurutkan dari stok yang paling cepat habis.',
+    },
+    kebutuhan: {
+        judul: 'Kebutuhan pangan',
+        sebaranJudul: 'Saring menurut tingkat kebutuhan',
+        label: { kritis: 'Tinggi', waspada: 'Sedang', aman: 'Tercukupi', netral: 'Estimasi belum tersedia' },
+        hint: {
+            kritis: `Cukup kurang dari ${AMBANG.kritis} hari teoretis`,
+            waspada: `${AMBANG.kritis} sampai ${AMBANG.aman} hari teoretis`,
+            aman: `Lebih dari ${AMBANG.aman} hari teoretis`,
+        },
+        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: estimasi ketahanan belum tersedia. Kebutuhan harian bisa dihitung dari data penduduk dan standar per kapita.`,
+        deskripsiUrut: 'Diurutkan dari tingkat kebutuhan pangan tertinggi.',
+    },
+    laporan: {
+        judul: 'Laporan kebutuhan',
+        sebaranJudul: 'Saring menurut urgensi laporan',
+        label: { kritis: 'Darurat / Tinggi', waspada: 'Sedang', aman: 'Rendah', netral: 'Belum ada laporan' },
+        hint: {
+            kritis: 'Ada laporan darurat atau tinggi',
+            waspada: 'Urgensi tertinggi sedang',
+            aman: 'Hanya laporan urgensi rendah',
+        },
+        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: belum ada laporan kebutuhan aktif.`,
+        deskripsiUrut: 'Diurutkan dari laporan aktif paling mendesak.',
+    },
+};
+
+function labelStatusUntuk(status, indikator = 'stok') {
+    const cfg = KONFIG_INDIKATOR[indikator] ?? KONFIG_INDIKATOR.stok;
+    return cfg.label[status] ?? LABEL[status] ?? status;
+}
+
+function statusWilayahUntuk(w, indikator = 'stok') {
+    if (indikator === 'kebutuhan') {
+        const s = w?.indikator_kebutuhan?.status;
+        return STATUS_VALID.includes(s) ? s : 'netral';
+    }
+    if (indikator === 'laporan') {
+        const s = w?.indikator_laporan?.status;
+        return STATUS_VALID.includes(s) ? s : 'netral';
+    }
+    const s = w?.indikator_stok?.status ?? w?.status;
+    return STATUS_VALID.includes(s) ? s : 'netral';
+}
+
+function statusDesaUntuk(d, indikator = 'stok') {
+    return statusWilayahUntuk(d, indikator);
+}
+
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 const angkaDesimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta', timeZoneName: 'short' });
 
 function buatSimulasi() {
     const dasar = [
@@ -144,6 +208,18 @@ function teksRekapStok(w) {
     return `${angkaDesimal.format(Number(w.stok_kg) || 0)} kg`;
 }
 
+function teksRekapKebutuhan(w) {
+    const rekap = new Map();
+    for (const item of w.skenario_teoretis?.komoditas ?? []) {
+        const satuan = String(item.satuan ?? '').trim().toLocaleLowerCase('id');
+        const jumlah = Number(item.kebutuhan_harian);
+        if (!item.tersedia || !satuan || item.kebutuhan_harian == null || !Number.isFinite(jumlah) || jumlah < 0) continue;
+        rekap.set(satuan, (rekap.get(satuan) ?? 0) + jumlah);
+    }
+
+    return [...rekap].map(([satuan, jumlah]) => `${angkaDesimal.format(jumlah)} ${satuan}/hari`).join(' · ');
+}
+
 // Stok per satuan; data simulasi atau payload lama tanpa rekap_satuan dianggap kg.
 function daftarStokPerSatuan(w) {
     if (Array.isArray(w.rekap_satuan) && w.rekap_satuan.length) {
@@ -223,8 +299,8 @@ function ikon(nama, kelas = 'icon icon-sm') {
     return svg;
 }
 
-function badge(status) {
-    return el('span', `badge badge-${status === 'netral' ? 'netral' : status}`, LABEL[status] ?? status);
+function badge(status, indikator = 'stok') {
+    return el('span', `badge badge-${status === 'netral' ? 'netral' : status}`, labelStatusUntuk(status, indikator));
 }
 
 function bungkusSimulasi(daftar, geojsonUrl = '/geojson/kecamatan/32.73.json') {
@@ -271,8 +347,11 @@ async function mulai() {
     const cariLabel = document.getElementById('peta-cari-label');
     const detail = document.getElementById('peta-detail');
     const breadcrumbNav = document.getElementById('peta-breadcrumb');
+    const judulIndikatorEl = document.getElementById('peta-judul-indikator');
     const levelLabel = document.getElementById('peta-level-label');
     const cakupanEl = document.getElementById('peta-cakupan');
+    const sebaranJudulEl = document.getElementById('sebaran-judul');
+    const tombolIndikator = [...document.querySelectorAll('[data-indikator]')];
     const komoditasWrap = document.getElementById('peta-komoditas-wrap');
     const komoditasSelect = document.getElementById('peta-komoditas');
     const drillWrap = document.getElementById('peta-drill-wrap');
@@ -280,21 +359,30 @@ async function mulai() {
     const drillLabel = document.getElementById('peta-drill-label');
     const lapisanWrap = document.getElementById('peta-lapisan');
     const toggleGudang = document.getElementById('toggle-gudang');
+    const toggleDesa = document.getElementById('toggle-desa');
     const toggleBelumTercakup = document.getElementById('toggle-belum-tercakup');
     const jumlahGudangPetaEl = document.getElementById('jumlah-gudang-peta');
+    const jumlahDesaPetaEl = document.getElementById('jumlah-desa-peta');
     const jumlahBelumTercakupEl = document.getElementById('jumlah-belum-tercakup');
+    const kecamatanWrap = document.getElementById('peta-kecamatan-wrap');
+    const kecamatanSelect = document.getElementById('peta-filter-kecamatan');
     const tombolFilter = [...document.querySelectorAll('[data-filter]')];
     const desktop = window.matchMedia('(min-width: 1024px)');
 
     const cacheApi = new Map();
+    const cacheDesa = new Map();
     const cacheGeo = new Map();
     if (!simulasi && awal.payload?.level === 1 && !awal.payload?.kode_induk) {
         cacheApi.set('1::', awal.payload);
     }
 
     let filter = 'semua';
+    let indikatorAktif = INDIKATOR_VALID.includes(awal.payload?.indikator) ? awal.payload.indikator : 'stok';
     let terpilih = null;
     let tampilkanGudang = toggleGudang ? toggleGudang.checked : true;
+    let tampilkanDesa = toggleDesa ? toggleDesa.checked : true;
+    let kecamatanFilterDesa = '';
+    let daftarDesaAktif = [];
     let hanyaBelumTercakup = false;
     let data = [];
     let urut = [];
@@ -319,6 +407,7 @@ async function mulai() {
     }) : null;
     const grupLapisan = peta && L ? L.featureGroup().addTo(peta) : null;
     const grupGudang = peta && L ? L.featureGroup().addTo(peta) : null;
+    const grupDesa = peta && L ? L.featureGroup().addTo(peta) : null;
     if (peta) {
         L.control.zoom({ position: 'bottomright' }).addTo(peta);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -329,10 +418,19 @@ async function mulai() {
         }).addTo(peta);
         kunciZoomMinimum();
         peta.on('resize', kunciZoomMinimum);
+        const ukurIkonGudang = () => peta.getContainer().classList.toggle('is-jauh', peta.getZoom() < 10);
+        peta.on('zoomend', ukurIkonGudang);
+        ukurIkonGudang();
         pasangMaskerIndonesia();
     } else {
         const gagal = el('p', 'atlas-gagal', 'Peta belum bisa dimuat. Daftar wilayah di samping tetap bisa dipakai.');
         document.getElementById('map').append(gagal);
+    }
+
+    // Petunjuk singkat supaya warga tahu wilayah bisa dibuka sampai kecamatan.
+    function petunjukBuka() {
+        const contoh = data.find((w) => w.bisa_drill_down);
+        return contoh ? ` Ketuk satu wilayah, lalu pilih Buka untuk melihat ${LEVEL_UNIT[(contoh.level ?? 1) + 1] ?? 'wilayah'} di dalamnya.` : '';
     }
 
     // Zoom terjauh = zoom saat seluruh Indonesia pas di layar, supaya negara tetangga tidak ikut terlihat.
@@ -380,16 +478,18 @@ async function mulai() {
     function gayaLapisan(w, aktif) {
         const poligon = penanda.get(w?.id)?.options?.className === 'peta-polygon';
         const belumTercakup = Boolean(w?.belum_tercakup);
+        const statusAktif = statusWilayahUntuk(w, indikatorAktif);
+        const warnaIsi = WARNA[statusAktif] ?? WARNA.netral;
         const warnaGaris = aktif ? TINTA : (belumTercakup ? '#B3321C' : '#FFFFFF');
         const putus = belumTercakup ? '5 4' : null;
         if (poligon) {
             return aktif
-                ? { color: warnaGaris, weight: 2.8, dashArray: putus, fillOpacity: 0.92 }
-                : { color: warnaGaris, weight: belumTercakup ? 2 : 1.6, dashArray: putus, fillOpacity: belumTercakup ? 0.58 : 0.78 };
+                ? { color: warnaGaris, weight: 2.8, dashArray: putus, fillColor: warnaIsi, fillOpacity: 0.92 }
+                : { color: warnaGaris, weight: belumTercakup ? 2 : 1.6, dashArray: putus, fillColor: warnaIsi, fillOpacity: belumTercakup ? 0.58 : 0.78 };
         }
         return aktif
-            ? { color: warnaGaris, weight: 3, dashArray: putus, fillOpacity: 1 }
-            : { color: warnaGaris, weight: 2, dashArray: putus, fillOpacity: 1 };
+            ? { color: warnaGaris, weight: 3, dashArray: putus, fillColor: warnaIsi, fillOpacity: 1 }
+            : { color: warnaGaris, weight: 2, dashArray: putus, fillColor: warnaIsi, fillOpacity: 1 };
     }
 
     // PSKE-145 (PBI-28): Gambar marker gudang aktif beserta lingkaran radius jangkauannya di peta.
@@ -444,6 +544,127 @@ async function mulai() {
         });
     }
 
+    function buatPopupDesa(d) {
+        const box = el('div', 'desa-popup');
+        box.append(el('strong', '', d.nama));
+        const subLokasi = d.nama_kecamatan ? `Kec. ${d.nama_kecamatan}` : (d.kode_kecamatan || '');
+        if (subLokasi) box.append(el('span', 'desa-popup-meta', subLokasi));
+        if (Number.isFinite(Number(d.jumlah_penduduk)) && Number(d.jumlah_penduduk) > 0) {
+            box.append(el('span', '', `Penduduk: ${angka.format(Number(d.jumlah_penduduk))} jiwa`));
+        }
+
+        const stokInfo = d.indikator_stok ?? {};
+        const hariStok = teksHari(stokInfo.hari);
+        const teksStok = hariStok === null
+            ? 'Stok kecamatan: belum dihitung'
+            : `Stok kecamatan: ${hariStok} hari (${teksRekapStok(stokInfo)})`;
+        box.append(el('span', '', teksStok));
+
+        const kebutuhanInfo = d.indikator_kebutuhan ?? {};
+        const rekapKebutuhan = kebutuhanInfo.rekap_kebutuhan ?? [];
+        if (rekapKebutuhan.length) {
+            const teks = rekapKebutuhan.map((r) => `${angkaDesimal.format(Number(r.kebutuhan_harian) || 0)} ${r.satuan}/hari`).join(' · ');
+            box.append(el('span', '', `Kebutuhan harian: ${teks}`));
+        }
+
+        const laporanInfo = d.indikator_laporan ?? {};
+        const jmlLaporan = Number(laporanInfo.jumlah_aktif) || 0;
+        const teksLaporan = jmlLaporan > 0
+            ? `Laporan aktif: ${angka.format(jmlLaporan)} (${laporanInfo.urgensi_tertinggi || 'AKTIF'})`
+            : 'Laporan aktif: 0';
+        box.append(el('span', 'desa-popup-meta', teksLaporan));
+
+        return box;
+    }
+
+    function gambarDesa(map, Leaflet, daftarDesa) {
+        if (!map || !Leaflet || !grupDesa) return;
+        grupDesa.clearLayers();
+        if (!tampilkanDesa || !Array.isArray(daftarDesa)) return;
+
+        daftarDesa.forEach((d) => {
+            if (!Number.isFinite(Number(d.lat)) || !Number.isFinite(Number(d.lng))) return;
+            const statusDesa = statusDesaUntuk(d, indikatorAktif);
+            const marker = Leaflet.circleMarker([Number(d.lat), Number(d.lng)], {
+                radius: 6.5,
+                color: '#FFFFFF',
+                weight: 2,
+                fillColor: WARNA[statusDesa],
+                fillOpacity: 0.95,
+                className: 'peta-desa-marker',
+            }).addTo(grupDesa);
+
+            const kecLabel = d.nama_kecamatan ? ` · Kec. ${d.nama_kecamatan}` : '';
+            marker.bindTooltip(`${d.nama}${kecLabel} (${labelStatusUntuk(statusDesa, indikatorAktif)})`, { direction: 'top', offset: [0, -8] });
+            marker.bindPopup(buatPopupDesa(d));
+        });
+    }
+
+    function renderFilterKecamatanDesa(daftarKecamatan) {
+        if (!kecamatanWrap || !kecamatanSelect) return;
+        const daftarK = Array.isArray(daftarKecamatan) ? daftarKecamatan : [];
+        if (simulasi || !daftarK.length) {
+            kecamatanWrap.hidden = true;
+            kecamatanSelect.replaceChildren(new Option('Semua kecamatan (marker desa)', ''));
+            return;
+        }
+
+        const opsi = [new Option('Semua kecamatan (marker desa)', '')];
+        daftarK.forEach((k) => {
+            const label = k.jumlah_desa > 0
+                ? `${k.nama} (${angka.format(k.jumlah_desa)} desa)`
+                : k.nama;
+            opsi.push(new Option(label, String(k.kode)));
+        });
+        kecamatanSelect.replaceChildren(...opsi);
+        kecamatanSelect.value = daftarK.some((k) => String(k.kode) === kecamatanFilterDesa)
+            ? kecamatanFilterDesa
+            : '';
+        kecamatanWrap.hidden = false;
+    }
+
+    async function muatMarkerDesa(tokenIni, { fokus = false } = {}) {
+        if (simulasi) return;
+        const kodeInduk = payloadAktif?.kode_induk ?? '';
+        const kodeKec = kecamatanFilterDesa || '';
+        const kunci = `${kodeKec}:${kodeInduk}:${komoditasAktif}`;
+
+        let json = cacheDesa.get(kunci);
+        if (!json) {
+            const params = new URLSearchParams();
+            if (kodeKec) params.set('kode_kecamatan', kodeKec);
+            else if (kodeInduk) params.set('kode_induk', kodeInduk);
+            if (komoditasAktif) params.set('komoditas_id', String(komoditasAktif));
+
+            try {
+                const res = await fetch(`/api/peta/desa?${params.toString()}`, { headers: { Accept: 'application/json' } });
+                if (!res.ok) return;
+                json = await res.json();
+                cacheDesa.set(kunci, json);
+            } catch {
+                return;
+            }
+        }
+
+        if (tokenIni !== renderToken) return;
+
+        daftarDesaAktif = Array.isArray(json?.desa) ? json.desa : [];
+        const teksJumlahDesa = angka.format(daftarDesaAktif.length);
+        if (jumlahDesaPetaEl) jumlahDesaPetaEl.textContent = teksJumlahDesa;
+        if (toggleDesa) toggleDesa.setAttribute('aria-label', `Marker desa ${teksJumlahDesa}`);
+        if (lapisanWrap && daftarDesaAktif.length > 0) lapisanWrap.hidden = false;
+
+        renderFilterKecamatanDesa(json?.daftar_kecamatan ?? []);
+        gambarDesa(peta, L, daftarDesaAktif);
+
+        if (fokus && peta && grupDesa && daftarDesaAktif.length > 0) {
+            const boundsDesa = grupDesa.getBounds();
+            if (boundsDesa.isValid()) {
+                peta.flyToBounds(boundsDesa, { padding: [56, 56], maxZoom: 13, duration: 0.45 });
+            }
+        }
+    }
+
     function tandai(id, aktif) {
         const lapis = penanda.get(id);
         if (!lapis) return;
@@ -478,12 +699,13 @@ async function mulai() {
                     const w = cariWilayahUntukFeature(feature, byKode, byNama);
                     if (w) {
                         const belum = Boolean(w.belum_tercakup);
+                        const statusW = statusWilayahUntuk(w, indikatorAktif);
                         return {
                             color: belum ? '#B3321C' : '#FFFFFF',
                             weight: belum ? 2 : 1.6,
                             dashArray: belum ? '5 4' : null,
                             opacity: 1,
-                            fillColor: WARNA[w.status],
+                            fillColor: WARNA[statusW],
                             fillOpacity: belum ? 0.58 : 0.78,
                             className: 'peta-polygon',
                         };
@@ -506,7 +728,8 @@ async function mulai() {
 
                         const hintBelum = w.belum_tercakup ? ' · belum tercakup gudang' : '';
                         const hintDrill = w.bisa_drill_down ? ' (klik ganda untuk buka)' : '';
-                        layer.bindTooltip(`${w.nama}, ${LABEL[w.status]}${hintBelum}${hintDrill}`, { sticky: true });
+                        const statusW = statusWilayahUntuk(w, indikatorAktif);
+                        layer.bindTooltip(`${w.nama}, ${labelStatusUntuk(statusW, indikatorAktif)}${hintBelum}${hintDrill}`, { sticky: true });
                         layer.on('click', () => pilih(w.id, { dariPeta: true }));
                         layer.on('mouseover', () => {
                             if (terpilih !== w.id) layer.setStyle({ fillOpacity: 0.9, weight: 2.4 });
@@ -539,15 +762,16 @@ async function mulai() {
         if (tanpaPolygon.length) {
             const porsiStok = buatSkalaStok(data);
             tanpaPolygon.forEach((w) => {
+                const statusW = statusWilayahUntuk(w, indikatorAktif);
                 const lapis = Leaflet.circleMarker([w.lat, w.lng], {
                     radius: 7 + Math.sqrt(porsiStok(w)) * 9,
                     color: '#FFFFFF',
                     weight: 2,
-                    fillColor: WARNA[w.status],
+                    fillColor: WARNA[statusW],
                     fillOpacity: 1,
                     className: 'peta-titik',
                 }).addTo(grupLapisan);
-                lapis.bindTooltip(`${w.nama}, ${LABEL[w.status]}`, { direction: 'top', offset: [0, -8] });
+                lapis.bindTooltip(`${w.nama}, ${labelStatusUntuk(statusW, indikatorAktif)}`, { direction: 'top', offset: [0, -8] });
                 lapis.on('click', () => pilih(w.id, { dariPeta: true }));
                 if (w.bisa_drill_down) {
                     lapis.on('dblclick', (e) => {
@@ -580,8 +804,9 @@ async function mulai() {
     function buatBaris(w) {
         const li = el('li');
         const tombol = el('button', 'wil-row');
+        const statusW = statusWilayahUntuk(w, indikatorAktif);
         tombol.type = 'button';
-        tombol.dataset.status = w.status;
+        tombol.dataset.status = statusW;
         tombol.dataset.id = w.id;
 
         const utama = el('span', 'wil-row-main');
@@ -595,18 +820,61 @@ async function mulai() {
             utama.append(el('span', 'wil-row-uncovered', 'Belum tercakup'));
         }
 
-        const angkaHari = teksHari(w.hari);
-        const stokAda = adaStok(w);
         const kanan = el('span', 'wil-row-figure');
-        const hari = el('span', 'wil-row-days');
-        if (angkaHari === null) hari.append('Belum dihitung');
-        else if (!stokAda) hari.append(el('b', '', 'Habis'));
-        else hari.append(el('b', '', angkaHari), 'hari');
-        kanan.append(hari, el('span', 'wil-row-sub', teksRekapStok(w)));
+        const utamaAngka = el('span', 'wil-row-days');
+        let subKanan = '';
+        let ringkas = '';
+
+        if (indikatorAktif === 'kebutuhan') {
+            const keb = w.indikator_kebutuhan ?? {};
+            const hariT = teksHari(keb.hari_teoretis ?? null);
+            const kebutuhanHarian = teksRekapKebutuhan(w);
+            const adaLaporan = Number(keb.kebutuhan_laporan) > 0;
+            if (hariT !== null) {
+                utamaAngka.append(el('b', '', hariT), 'hari');
+                ringkas = `kebutuhan cukup ${hariT} hari teoretis`;
+            } else if (kebutuhanHarian) {
+                utamaAngka.classList.add('wil-row-rekap-kebutuhan');
+                utamaAngka.append(el('b', '', kebutuhanHarian));
+                ringkas = adaLaporan ? 'ada kebutuhan dari laporan aktif' : 'estimasi ketahanan belum tersedia';
+            } else if (adaLaporan) {
+                utamaAngka.append(el('b', '', angkaDesimal.format(Number(keb.kebutuhan_laporan))), 'butuh');
+                ringkas = 'ada kebutuhan dari laporan aktif';
+            } else {
+                utamaAngka.append('Kebutuhan belum dihitung');
+                ringkas = 'kebutuhan harian belum dihitung';
+            }
+            subKanan = hariT === null && kebutuhanHarian
+                ? 'Kebutuhan harian teoretis'
+                : kebutuhanHarian || (adaLaporan ? `Laporan: ${angkaDesimal.format(Number(keb.kebutuhan_laporan))}` : '');
+            if (kebutuhanHarian) ringkas = `kebutuhan harian ${kebutuhanHarian}, ${ringkas}`;
+        } else if (indikatorAktif === 'laporan') {
+            const lap = w.indikator_laporan ?? {};
+            const jml = Number(lap.jumlah_aktif) || 0;
+            utamaAngka.append(el('b', '', angka.format(jml)), 'laporan');
+            subKanan = jml > 0
+                ? `Urgensi: ${lap.urgensi_tertinggi || 'AKTIF'}`
+                : 'Belum ada laporan aktif';
+            ringkas = `${angka.format(jml)} laporan aktif`;
+        } else {
+            const angkaHari = teksHari(w.hari);
+            const stokAda = adaStok(w);
+            if (angkaHari === null) utamaAngka.append('Belum dihitung');
+            else if (!stokAda) utamaAngka.append(el('b', '', 'Habis'));
+            else utamaAngka.append(el('b', '', angkaHari), 'hari');
+            subKanan = teksRekapStok(w);
+            ringkas = angkaHari === null ? 'ketahanan belum bisa dihitung' : !stokAda ? 'stok habis' : `stok cukup ${angkaHari} hari`;
+        }
+
+        kanan.append(utamaAngka);
+        if (subKanan) {
+            const sub = el('span', 'wil-row-sub', subKanan);
+            if (indikatorAktif === 'kebutuhan') sub.classList.add('wil-row-rekap-kebutuhan');
+            kanan.append(sub);
+        }
 
         tombol.append(utama, kanan);
-        const ringkas = angkaHari === null ? 'ketahanan belum bisa dihitung' : !stokAda ? 'stok habis' : `stok cukup ${angkaHari} hari`;
-        tombol.setAttribute('aria-label', `${w.nama}, ${LABEL[w.status]}, ${ringkas}`);
+        tombol.setAttribute('aria-label', `${w.nama}, ${labelStatusUntuk(statusW, indikatorAktif)}, ${ringkas}`);
         tombol.addEventListener('click', () => pilih(w.id));
         li.append(tombol);
         baris.set(w.id, li);
@@ -618,7 +886,8 @@ async function mulai() {
         const kata = cari.value.trim().toLocaleLowerCase('id');
         let tampil = 0;
         urut.forEach((w) => {
-            const cocok = (filter === 'semua' || w.status === filter)
+            const statusW = statusWilayahUntuk(w, indikatorAktif);
+            const cocok = (filter === 'semua' || statusW === filter)
                 && (!hanyaBelumTercakup || Boolean(w.belum_tercakup))
                 && (!kata || w.nama.toLocaleLowerCase('id').includes(kata));
             const li = baris.get(w.id);
@@ -640,6 +909,124 @@ async function mulai() {
         }
     }
 
+    function perbaruiLegendaIndikator() {
+        const cfg = KONFIG_INDIKATOR[indikatorAktif] ?? KONFIG_INDIKATOR.stok;
+        if (judulIndikatorEl) judulIndikatorEl.textContent = cfg.judul;
+        if (sebaranJudulEl) sebaranJudulEl.textContent = cfg.sebaranJudul;
+
+        STATUS_VALID.forEach((st) => {
+            const lbl = document.querySelector(`[data-legend-label="${st}"]`);
+            if (lbl) lbl.textContent = cfg.label[st];
+            const hnt = document.querySelector(`[data-legend-hint="${st}"]`);
+            if (hnt) hnt.textContent = cfg.hint[st];
+        });
+
+        tombolIndikator.forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.indikator === indikatorAktif));
+        });
+    }
+
+    function urutkanDaftarSesuaiIndikator(daftarData) {
+        const skorStatus = { kritis: 0, waspada: 1, aman: 2, netral: 3 };
+        if (indikatorAktif === 'kebutuhan') {
+            return [...daftarData].sort((a, b) => {
+                const ha = a.indikator_kebutuhan?.hari_teoretis ?? Infinity;
+                const hb = b.indikator_kebutuhan?.hari_teoretis ?? Infinity;
+                return (ha - hb)
+                    || ((skorStatus[statusWilayahUntuk(a, 'kebutuhan')] ?? 3) - (skorStatus[statusWilayahUntuk(b, 'kebutuhan')] ?? 3))
+                    || a.nama.localeCompare(b.nama, 'id');
+            });
+        }
+        if (indikatorAktif === 'laporan') {
+            return [...daftarData].sort((a, b) => {
+                const sa = skorStatus[statusWilayahUntuk(a, 'laporan')] ?? 3;
+                const sb = skorStatus[statusWilayahUntuk(b, 'laporan')] ?? 3;
+                const ja = Number(b.indikator_laporan?.jumlah_aktif) || 0;
+                const jb = Number(a.indikator_laporan?.jumlah_aktif) || 0;
+                return (sa - sb) || (ja - jb) || a.nama.localeCompare(b.nama, 'id');
+            });
+        }
+        return [...daftarData].sort((a, b) => (a.hari ?? Infinity) - (b.hari ?? Infinity) || a.nama.localeCompare(b.nama, 'id'));
+    }
+
+    function segarkanTampilanIndikator() {
+        const cfg = KONFIG_INDIKATOR[indikatorAktif] ?? KONFIG_INDIKATOR.stok;
+        const level = payloadAktif?.level ?? 3;
+        const unit = LEVEL_UNIT[level] ?? 'wilayah';
+
+        perbaruiLegendaIndikator();
+
+        const jumlah = { semua: data.length, kritis: 0, waspada: 0, aman: 0, netral: 0 };
+        data.forEach((w) => {
+            const st = statusWilayahUntuk(w, indikatorAktif);
+            jumlah[st] = (jumlah[st] ?? 0) + 1;
+        });
+        document.querySelectorAll('[data-count]').forEach((node) => { node.textContent = angka.format(jumlah[node.dataset.count] ?? 0); });
+        const sebaranBar = document.getElementById('sebaran-bar');
+        document.querySelectorAll('[data-bar]').forEach((seg) => {
+            seg.style.setProperty('--n', jumlah[seg.dataset.bar] ?? 0);
+            seg.hidden = !jumlah[seg.dataset.bar];
+        });
+        const catatanNetral = document.getElementById('sebaran-netral');
+        if (catatanNetral) {
+            if (jumlah.netral) {
+                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit, payloadAktif?.periode_riwayat_hari);
+                catatanNetral.hidden = false;
+            } else {
+                catatanNetral.hidden = true;
+            }
+        }
+
+        if (cakupanEl && data.length) {
+            if (simulasi) {
+                const kota = [...new Set(data.map((w) => w.kota).filter(Boolean))];
+                cakupanEl.textContent = `${angka.format(data.length)} kecamatan${kota.length === 1 ? ` di ${kota[0]}` : ''}. ${cfg.deskripsiUrut}`;
+            } else {
+                const indukNama = payloadAktif?.induk?.nama;
+                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}${petunjukBuka()}`;
+            }
+        }
+
+        baris.clear();
+        urut = urutkanDaftarSesuaiIndikator(data);
+        daftar.replaceChildren(...urut.map(buatBaris));
+        if (terpilih) {
+            baris.get(terpilih)?.querySelector('.wil-row')?.setAttribute('aria-current', 'true');
+        }
+
+        if (sebaranBar) sebaranBar.hidden = !data.length;
+
+        // Perbarui warna & tooltip poligon/titik wilayah serta marker desa sesuai indikator aktif.
+        data.forEach((w) => {
+            const lapis = penanda.get(w.id);
+            if (!lapis) return;
+            const statusW = statusWilayahUntuk(w, indikatorAktif);
+            lapis.setStyle(gayaLapisan(w, terpilih === w.id));
+            const hintBelum = w.belum_tercakup ? ' · belum tercakup gudang' : '';
+            const hintDrill = w.bisa_drill_down ? ' (klik ganda untuk buka)' : '';
+            lapis.setTooltipContent?.(`${w.nama}, ${labelStatusUntuk(statusW, indikatorAktif)}${hintBelum}${hintDrill}`);
+        });
+
+        gambarDesa(peta, L, daftarDesaAktif);
+        terapkanFilter();
+
+        if (terpilih) {
+            const wTerpilih = data.find((x) => x.id === terpilih);
+            if (wTerpilih) isiDetail(wTerpilih);
+        }
+    }
+
+    tombolIndikator.forEach((tombol) => {
+        tombol.addEventListener('click', () => {
+            const pilihanBaru = tombol.dataset.indikator;
+            if (!INDIKATOR_VALID.includes(pilihanBaru) || pilihanBaru === indikatorAktif) return;
+            indikatorAktif = pilihanBaru;
+            filter = 'semua';
+            tombolFilter.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.filter === 'semua')));
+            segarkanTampilanIndikator();
+        });
+    });
+
     tombolFilter.forEach((tombol) => {
         tombol.addEventListener('click', () => {
             filter = tombol.dataset.filter;
@@ -659,6 +1046,16 @@ async function mulai() {
     toggleGudang?.addEventListener('change', () => {
         tampilkanGudang = toggleGudang.checked;
         gambarGudang(peta, L, payloadAktif);
+    });
+
+    toggleDesa?.addEventListener('change', () => {
+        tampilkanDesa = toggleDesa.checked;
+        gambarDesa(peta, L, daftarDesaAktif);
+    });
+
+    kecamatanSelect?.addEventListener('change', () => {
+        kecamatanFilterDesa = kecamatanSelect.value;
+        muatMarkerDesa(renderToken, { fokus: kecamatanFilterDesa !== '' });
     });
 
     toggleBelumTercakup?.addEventListener('click', () => {
@@ -714,26 +1111,60 @@ async function mulai() {
     function isiDetail(w) {
         const unit = LEVEL_UNIT[w.level ?? payloadAktif?.level ?? 3] ?? 'wilayah';
         const bagian = (nama) => detail.querySelector(`[data-detail="${nama}"]`);
+        const statusAktif = statusWilayahUntuk(w, indikatorAktif);
         bagian('nama').textContent = w.nama;
         bagian('lokasi').textContent = w.kota ?? '';
-        bagian('figure').dataset.status = w.status;
-        bagian('badge').replaceChildren(badge(w.status));
+        bagian('figure').dataset.status = statusAktif;
+        bagian('badge').replaceChildren(badge(statusAktif, indikatorAktif));
 
-        const angkaHari = teksHari(w.hari);
-        const stokAda = adaStok(w);
         const nilai = bagian('hari');
-        if (angkaHari === null) {
-            bagian('hari-label').textContent = 'Ketahanan stok';
-            nilai.replaceChildren('Belum bisa dihitung');
-            nilai.style.fontSize = 'var(--font-size-xl)';
-        } else {
-            bagian('hari-label').textContent = !stokAda ? 'Stok gudang' : 'Perkiraan stok habis dalam';
+        if (indikatorAktif === 'kebutuhan') {
+            const keb = w.indikator_kebutuhan ?? {};
+            const hariT = teksHari(keb.hari_teoretis ?? null);
+            const kebutuhanHarian = teksRekapKebutuhan(w);
+            if (hariT === null) {
+                bagian('hari-label').textContent = 'Kebutuhan harian teoretis';
+                nilai.replaceChildren(kebutuhanHarian || 'Belum dihitung');
+                nilai.style.fontSize = 'var(--font-size-xl)';
+            } else {
+                bagian('hari-label').textContent = 'Ketahanan terhadap kebutuhan harian';
+                nilai.style.fontSize = '';
+                nilai.replaceChildren(hariT, el('small', '', 'hari'));
+            }
+            bagian('stok').textContent = hariT === null
+                ? 'Estimasi ketahanan belum tersedia'
+                : (kebutuhanHarian ? `Kebutuhan ${kebutuhanHarian}` : '');
+            bagian('diperbarui').textContent = Number(keb.kebutuhan_laporan) > 0
+                ? `Laporan: ${angkaDesimal.format(Number(keb.kebutuhan_laporan))}`
+                : '';
+        } else if (indikatorAktif === 'laporan') {
+            const lap = w.indikator_laporan ?? {};
+            const jml = Number(lap.jumlah_aktif) || 0;
+            bagian('hari-label').textContent = 'Laporan kebutuhan aktif';
             nilai.style.fontSize = '';
-            if (!stokAda) nilai.replaceChildren('Habis');
-            else nilai.replaceChildren(angkaHari, el('small', '', 'hari'));
+            nilai.replaceChildren(angka.format(jml), el('small', '', 'laporan'));
+            bagian('stok').textContent = jml > 0
+                ? `Urgensi tertinggi: ${lap.urgensi_tertinggi || 'AKTIF'}`
+                : 'Belum ada laporan kebutuhan aktif';
+            bagian('diperbarui').textContent = Number(lap.jumlah_kritis) > 0
+                ? `${angka.format(Number(lap.jumlah_kritis))} darurat/tinggi`
+                : '';
+        } else {
+            const angkaHari = teksHari(w.hari);
+            const stokAda = adaStok(w);
+            if (angkaHari === null) {
+                bagian('hari-label').textContent = 'Ketahanan stok';
+                nilai.replaceChildren('Belum bisa dihitung');
+                nilai.style.fontSize = 'var(--font-size-xl)';
+            } else {
+                bagian('hari-label').textContent = !stokAda ? 'Stok gudang' : 'Perkiraan stok habis dalam';
+                nilai.style.fontSize = '';
+                if (!stokAda) nilai.replaceChildren('Habis');
+                else nilai.replaceChildren(angkaHari, el('small', '', 'hari'));
+            }
+            bagian('stok').textContent = `${teksRekapStok(w)} tersedia`;
+            bagian('diperbarui').textContent = w.diperbarui ? `Diperbarui ${tanggal.format(new Date(w.diperbarui))}` : '';
         }
-        bagian('stok').textContent = `${teksRekapStok(w)} tersedia`;
-        bagian('diperbarui').textContent = w.diperbarui ? `Diperbarui ${tanggal.format(new Date(w.diperbarui))}` : '';
 
         if (drillWrap && drillBtn && drillLabel) {
             if (!simulasi && w.bisa_drill_down) {
@@ -751,7 +1182,7 @@ async function mulai() {
         if (w.komoditas.length) {
             badan.replaceChildren(...w.komoditas.map((k) => {
                 const hariK = k.hari === null || k.hari === undefined ? null : Number(k.hari);
-                const statusK = statusDariHari(hariK);
+                const statusK = STATUS_VALID.includes(k.status) ? k.status : statusDariHari(hariK);
                 const tr = el('tr');
                 const teksK = teksHari(hariK);
                 const tdJumlah = el('td');
@@ -785,7 +1216,7 @@ async function mulai() {
             if (skenario) {
                 teoretisSection.hidden = false;
                 const infoPenduduk = skenario.jumlah_penduduk
-                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian. Hitungan ini mengandaikan seluruh penduduk hanya mengandalkan stok gudang yang tercatat, jadi bukan status stok wilayah.`
+                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian. Stok gudang dibagi menurut penduduk semua wilayah yang dilayaninya. Hitungan ini mengandaikan seluruh penduduk hanya mengandalkan stok gudang yang tercatat.`
                     : (skenario.keterangan || 'Dihitung dari jumlah penduduk × kebutuhan per kapita harian.');
                 teoretisNote.textContent = infoPenduduk;
 
@@ -801,16 +1232,19 @@ async function mulai() {
                             tr.append(el('td', '', t.nama), tdInfo);
                             return tr;
                         }
-                        // Angka teoretis sengaja tanpa warna Kritis/Waspada/Aman: ini skenario, bukan status stok.
                         const hariT = t.hari === null || t.hari === undefined ? null : Number(t.hari);
                         const teksT = teksHari(hariT);
                         const tdKebutuhan = el('td');
                         tdKebutuhan.append(document.createTextNode(`${angkaDesimal.format(Number(t.kebutuhan_harian) || 0)} ${t.satuan}/hari`));
-                        const teksEstimasiT = teksT === null ? 'belum dihitung' : (Number(t.stok_tersedia) <= 0 ? 'Habis' : `${teksT} hari`);
+                        const teksEstimasiT = teksT === null ? (t.pesan || 'Belum dihitung') : `${teksT} hari`;
+                        const tdEstimasi = el('td', 'is-netral', teksEstimasiT);
+                        if (STATUS_VALID.includes(t.status)) {
+                            tdEstimasi.append(el('span', 'detail-sub-rate', `${LABEL[t.status]} (teoretis)`));
+                        }
                         tr.append(
                             el('td', '', t.nama),
                             tdKebutuhan,
-                            el('td', 'is-netral', teksEstimasiT),
+                            tdEstimasi,
                         );
                         return tr;
                     }));
@@ -930,10 +1364,16 @@ async function mulai() {
 
         renderBreadcrumbs(payload);
         renderFilterKomoditas(payload);
+        perbaruiLegendaIndikator();
+
+        const cfg = KONFIG_INDIKATOR[indikatorAktif] ?? KONFIG_INDIKATOR.stok;
 
         // Ringkasan: jumlah per status untuk filter, bar sebaran, dan kalimat cakupan.
         const jumlah = { semua: data.length, kritis: 0, waspada: 0, aman: 0, netral: 0 };
-        data.forEach((w) => { jumlah[w.status] += 1; });
+        data.forEach((w) => {
+            const st = statusWilayahUntuk(w, indikatorAktif);
+            jumlah[st] = (jumlah[st] ?? 0) + 1;
+        });
         document.querySelectorAll('[data-count]').forEach((node) => { node.textContent = angka.format(jumlah[node.dataset.count] ?? 0); });
         const sebaranBar = document.getElementById('sebaran-bar');
         document.querySelectorAll('[data-bar]').forEach((seg) => {
@@ -943,7 +1383,7 @@ async function mulai() {
         const catatanNetral = document.getElementById('sebaran-netral');
         if (catatanNetral) {
             if (jumlah.netral) {
-                catatanNetral.textContent = `${angka.format(jumlah.netral)} ${unit} berwarna abu: riwayat penyaluran belum 30 hari atau belum ada gudang terhubung.`;
+                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit, payload?.periode_riwayat_hari);
                 catatanNetral.hidden = false;
             } else {
                 catatanNetral.hidden = true;
@@ -954,17 +1394,17 @@ async function mulai() {
             if (simulasi) {
                 const kota = [...new Set(data.map((w) => w.kota).filter(Boolean))];
                 if (data.length) {
-                    cakupanEl.textContent = `${angka.format(data.length)} kecamatan${kota.length === 1 ? ` di ${kota[0]}` : ''}. Diurutkan dari stok yang paling cepat habis.`;
+                    cakupanEl.textContent = `${angka.format(data.length)} kecamatan${kota.length === 1 ? ` di ${kota[0]}` : ''}. ${cfg.deskripsiUrut}`;
                 }
             } else if (data.length) {
                 const indukNama = payload?.induk?.nama;
-                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. Diurutkan dari stok yang paling cepat habis.`;
+                cakupanEl.textContent = `${angka.format(data.length)} ${unit}${indukNama ? ` di ${indukNama}` : ''}. ${cfg.deskripsiUrut}${petunjukBuka()}`;
             } else {
                 cakupanEl.textContent = `Belum ada data ${unit} pada cakupan ini.`;
             }
         }
 
-        urut = [...data].sort((a, b) => (a.hari ?? Infinity) - (b.hari ?? Infinity) || a.nama.localeCompare(b.nama, 'id'));
+        urut = urutkanDaftarSesuaiIndikator(data);
         daftar.replaceChildren(...urut.map(buatBaris));
 
         const kosongSemua = !data.length;
@@ -989,9 +1429,15 @@ async function mulai() {
         const jmlBelumTercakup = data.filter((w) => w.belum_tercakup).length;
         if (lapisanWrap) {
             if (!simulasi && (daftarGudang.length > 0 || jmlBelumTercakup > 0)) {
-                if (jumlahGudangPetaEl) jumlahGudangPetaEl.textContent = angka.format(daftarGudang.length);
-                if (jumlahBelumTercakupEl) jumlahBelumTercakupEl.textContent = angka.format(jmlBelumTercakup);
-                if (toggleBelumTercakup) toggleBelumTercakup.disabled = jmlBelumTercakup === 0;
+                const teksJumlahGudang = angka.format(daftarGudang.length);
+                const teksBelumTercakup = angka.format(jmlBelumTercakup);
+                if (jumlahGudangPetaEl) jumlahGudangPetaEl.textContent = teksJumlahGudang;
+                if (toggleGudang) toggleGudang.setAttribute('aria-label', `Gudang & radius ${teksJumlahGudang}`);
+                if (jumlahBelumTercakupEl) jumlahBelumTercakupEl.textContent = teksBelumTercakup;
+                if (toggleBelumTercakup) {
+                    toggleBelumTercakup.disabled = jmlBelumTercakup === 0;
+                    toggleBelumTercakup.setAttribute('aria-label', `Belum tercakup ${teksBelumTercakup}`);
+                }
                 lapisanWrap.hidden = false;
             } else {
                 lapisanWrap.hidden = true;
@@ -1001,13 +1447,26 @@ async function mulai() {
         await gambarWilayah(peta, L, payload, tokenIni);
         if (tokenIni !== renderToken) return;
         gambarGudang(peta, L, payload);
+        kecamatanFilterDesa = '';
+        await muatMarkerDesa(tokenIni);
+        if (tokenIni !== renderToken) return;
 
         // Di desktop, wilayah paling kritis langsung tampil di panel detail tanpa menggeser bingkai level.
         if (desktop.matches && urut.length) pilih(urut[0].id, { tanpaFly: true });
     }
 
+    // Hanya permintaan terakhir yang boleh mengubah peta; jawaban lama yang datang terlambat diabaikan.
+    let nomorPermintaan = 0;
+
+    function gagalMuat() {
+        komoditasAktif = payloadAktif?.komoditas_id ? String(payloadAktif.komoditas_id) : '';
+        if (komoditasSelect) komoditasSelect.value = komoditasAktif;
+        if (cakupanEl) cakupanEl.textContent = 'Data wilayah belum bisa dimuat. Tunggu sebentar, lalu coba lagi.';
+    }
+
     async function bukaLevel(level, kodeInduk = null, komoditasId = '') {
         if (simulasi) return;
+        const nomor = ++nomorPermintaan;
         const kunci = `${level}:${kodeInduk ?? ''}:${komoditasId ?? ''}`;
         if (cacheApi.has(kunci)) {
             await terapkanPayload(cacheApi.get(kunci));
@@ -1020,12 +1479,18 @@ async function mulai() {
 
         try {
             const res = await fetch(`/api/peta?${params.toString()}`, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
+            if (nomor !== nomorPermintaan) return;
+            if (!res.ok) {
+                gagalMuat();
+                return;
+            }
             const payload = await res.json();
             cacheApi.set(kunci, payload);
+            if (nomor !== nomorPermintaan) return;
             await terapkanPayload(payload);
         } catch {
-            // Biarkan tampilan level sebelumnya tetap aktif jika jaringan gagal.
+            // Tampilan level sebelumnya tetap aktif, tetapi pengguna diberi tahu.
+            if (nomor === nomorPermintaan) gagalMuat();
         }
     }
 

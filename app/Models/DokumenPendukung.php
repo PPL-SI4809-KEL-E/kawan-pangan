@@ -12,9 +12,6 @@ class DokumenPendukung extends Model
 {
     public const JENIS_SURAT_TUGAS = 'SURAT_TUGAS';
 
-    /** Ukuran maksimal surat tugas dalam kilobyte (2 MB). */
-    public const MAKS_KB = 2048;
-
     protected $table = 'dokumen_pendukung';
 
     /**

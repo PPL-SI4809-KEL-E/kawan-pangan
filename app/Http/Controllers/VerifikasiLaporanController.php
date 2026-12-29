@@ -87,8 +87,16 @@ class VerifikasiLaporanController extends Controller
             && ! app(LayananRencanaPengiriman::class)->sudahDirencanakanPenuh($laporan)
             && (bool) request()->user()?->can('create', Pengiriman::class);
 
+        // Stok hanya ditampilkan selama laporan masih bisa diproses, untuk yang boleh membuat rencana.
+        $layananRencana = app(LayananRencanaPengiriman::class);
+        $gudangStok = in_array($laporan->status, [Laporan::STATUS_DIAJUKAN, ...Laporan::STATUS_SIAP_DIKIRIM], true)
+            ? $layananRencana->ambilGudangUntukPembuat(request()->user())
+            : collect();
+
         return view('panel.verifikasi-laporan.show', [
             'laporan' => $laporan,
+            'gudangStok' => $gudangStok,
+            'stokPerGudang' => $layananRencana->ambilPetaStokTersediaPerGudang($gudangStok),
             'bolehBuatRencanaPengiriman' => $bolehBuatRencana,
             'kebutuhan' => app(LayananKebutuhanLaporan::class)->ringkas($laporan),
         ]);

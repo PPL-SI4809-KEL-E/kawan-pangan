@@ -32,6 +32,7 @@
                 <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Masuk</a>
             @endguest
         </div>
+        @include('layouts.partials.menu-publik', ['aktif' => 'lacak'])
     </header>
 
     <main class="lacak-main">
@@ -45,7 +46,7 @@
                 <label for="resi">Nomor resi</label>
                 <div class="lacak-form-baris">
                     <input class="input" id="resi" name="resi" value="{{ $resi }}" required maxlength="{{ \App\Http\Controllers\LacakPengirimanController::PANJANG_MAKS_RESI }}"
-                           placeholder="Contoh: KRM-2026-0001" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                           placeholder="Contoh: KP-20261229-4ZDHJC" autocomplete="off" autocapitalize="characters" spellcheck="false"
                            aria-describedby="resi-help" @if ($tidakDitemukan || $formatSalah) aria-invalid="true" @endif>
                     <button class="btn btn-primary" type="submit">
                         <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>Lacak
@@ -58,7 +59,7 @@
         @if ($formatSalah)
             <div class="alert alert-error lacak-hasil" role="alert" data-lacak="format-salah">
                 <strong>Format nomor resi tidak valid.</strong>
-                Nomor resi hanya berisi huruf, angka, dan tanda hubung, misalnya KRM-2026-0001.
+                Nomor resi hanya berisi huruf, angka, dan tanda hubung, misalnya KP-20261229-4ZDHJC.
             </div>
         @elseif ($tidakDitemukan)
             <div class="alert alert-warning lacak-hasil" role="alert" data-lacak="tidak-ditemukan">
