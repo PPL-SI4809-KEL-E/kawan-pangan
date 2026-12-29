@@ -8,6 +8,7 @@ use App\Models\Komoditas;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\User;
+use App\Support\AngkaIndonesia;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -558,14 +559,14 @@ class LayananStok
             $pesan = bccomp($cadanganAktif, '0.000', 3) > 0
                 ? sprintf(
                     'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s) karena %s sedang dicadangkan untuk pengiriman aktif.',
-                    $jumlahPengurangan,
-                    $stokTersedia,
-                    $cadanganAktif,
+                    AngkaIndonesia::tampil($jumlahPengurangan),
+                    AngkaIndonesia::tampil($stokTersedia),
+                    AngkaIndonesia::tampil($cadanganAktif),
                 )
                 : sprintf(
                     'Jumlah mutasi keluar (%s) melebihi stok tersedia (%s).',
-                    $jumlahPengurangan,
-                    $stokTersedia,
+                    AngkaIndonesia::tampil($jumlahPengurangan),
+                    AngkaIndonesia::tampil($stokTersedia),
                 );
 
             throw ValidationException::withMessages([

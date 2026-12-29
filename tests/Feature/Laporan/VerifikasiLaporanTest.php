@@ -7,6 +7,7 @@ use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Laporan;
 use App\Models\Pengiriman;
+use App\Models\Stok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -125,5 +126,20 @@ class VerifikasiLaporanTest extends TestCase
         $this->post($url)->assertForbidden();
         $this->actingAs($this->kepala)->post($url)->assertForbidden();
         $this->assertSame(Laporan::STATUS_DIAJUKAN, $laporan->fresh()->status);
+    }
+
+    #[Test]
+    public function stok_gudang_terlihat_di_halaman_periksa_laporan(): void
+    {
+        $laporan = $this->diajukan();
+        $laporan->detail()->create(['komoditas_id' => $this->komoditas('Gula Pasir')->id, 'jumlah_dibutuhkan' => 10]);
+        Stok::create(['gudang_id' => $this->gudang->id, 'komoditas_id' => $this->komoditas()->id, 'jumlah_fisik_layak' => 4500]);
+        $url = route('panel.instansi.laporan.show', $laporan);
+
+        $this->actingAs($this->pengelola)->get($url)->assertOk()
+            ->assertSeeInOrder(['Stok gudang untuk laporan ini', 'Gudang Uji', '4.500 kg', 'Cukup', '0 kg', 'Kosong']);
+
+        $this->actingAs(User::factory()->petugas($this->gudang->instansi_id)->create())->get($url)->assertOk()
+            ->assertDontSee('Stok gudang untuk laporan ini');
     }
 }

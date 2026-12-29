@@ -30,7 +30,7 @@
 
 <section class="card" aria-labelledby="judul-item">
     <h2 class="card-title" id="judul-item">Item komoditas</h2>
-    <p class="card-lead">{{ $laporan ? 'Kosongkan komoditas dan jumlah pada sebuah baris untuk menghapus item tersebut.' : 'Isi minimal satu komoditas. Baris yang tidak dipakai boleh dikosongkan.' }} Angka boleh desimal sampai 3 angka, misalnya 12,5.</p>
+    <p class="card-lead">{{ $laporan ? 'Kosongkan komoditas dan jumlah pada sebuah baris untuk menghapus item tersebut.' : 'Isi minimal satu komoditas. Baris yang tidak dipakai boleh dikosongkan.' }} Angka boleh desimal sampai 3 angka, misalnya 12,5. Seribu boleh ditulis 1000 atau 1.000.</p>
     @error('detail')<p class="field-error">{{ $message }}</p>@enderror
 
     <div class="table-wrap" tabindex="0" role="region" aria-label="Item komoditas, geser untuk melihat semua kolom">

@@ -82,6 +82,10 @@
     </div>
 </section>
 
+@if (($gudangStok ?? collect())->isNotEmpty() && $laporan->detail->isNotEmpty())
+    @include('panel.laporan.stok-gudang')
+@endif
+
 @if (! $laporan->masihDraf())
     <section class="card" aria-labelledby="judul-pengiriman">
         <h2 class="card-title" id="judul-pengiriman">Pengiriman untuk laporan ini</h2>
@@ -112,7 +116,7 @@
             @foreach ($laporan->lampiran as $lampiran)
                 <li class="cluster">
                     <svg class="icon icon-sm" aria-hidden="true"><use href="#i-file"/></svg>
-                    <a href="{{ route($ruteLampiran, [$laporan, $lampiran]) }}">{{ $lampiran->namaBerkas() }}</a>
+                    <a style="min-width: 0; overflow-wrap: anywhere;" href="{{ route($ruteLampiran, [$laporan, $lampiran]) }}">{{ $lampiran->namaBerkas() }}</a>
                     @if ($lampiran->diunggah_pada)
                         <span class="text-muted text-xs">{{ $lampiran->diunggah_pada->translatedFormat('d M Y H:i') }}</span>
                     @endif

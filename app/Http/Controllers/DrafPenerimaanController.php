@@ -8,6 +8,7 @@ use App\Models\Pengiriman;
 use App\Models\User;
 use App\Services\LayananKebutuhanLaporan;
 use App\Services\LayananStok;
+use App\Support\AngkaIndonesia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -51,6 +52,14 @@ class DrafPenerimaanController extends Controller
     {
         Gate::authorize('view', $pengiriman);
         $final = $request->boolean('final');
+        if (is_array($request->input('item'))) {
+            $request->merge(['item' => array_map(
+                fn ($item) => is_array($item) && array_key_exists('jumlah', $item)
+                    ? ['jumlah' => AngkaIndonesia::baca($item['jumlah'])] + $item
+                    : $item,
+                $request->input('item'),
+            )]);
+        }
         $baru = [];
         try {
             $lama = DB::transaction(function () use ($pengiriman, $request, $final, $stok, &$baru) {

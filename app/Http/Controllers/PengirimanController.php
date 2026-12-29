@@ -21,6 +21,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PengirimanController extends Controller
 {
+    /** Urutan daftar pengiriman; terakhir diubah termasuk saat checkpoint baru dicatat. */
+    private const PILIHAN_URUT = [
+        'terbaru' => 'Terakhir diubah: terbaru',
+        'terlama' => 'Terakhir diubah: terlama',
+        'status' => 'Siap berangkat dulu',
+    ];
+
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Pengiriman::class);
@@ -39,6 +46,11 @@ class PengirimanController extends Controller
             $statusFilter = 'SEMUA';
         }
 
+        $urut = (string) $request->query('urut');
+        if (! array_key_exists($urut, self::PILIHAN_URUT)) {
+            $urut = 'terbaru';
+        }
+
         $baseQuery = Pengiriman::untukPengguna($user);
         $ringkasan = [
             'semua' => (clone $baseQuery)->count(),
@@ -53,14 +65,17 @@ class PengirimanController extends Controller
         $daftarPengiriman = (clone $baseQuery)
             ->when($statusFilter !== 'SEMUA', fn ($q) => $q->where('status', $statusFilter))
             ->with(['gudangAsal', 'wilayahTujuan', 'petugas', 'detail.komoditas'])
-            ->orderByRaw("CASE status WHEN 'DISETUJUI' THEN 1 WHEN 'DIKIRIM' THEN 2 WHEN 'TIBA' THEN 3 WHEN 'DIRENCANAKAN' THEN 4 ELSE 5 END")
-            ->orderByDesc('updated_at')
+            ->when($urut === 'status', fn ($q) => $q->orderByRaw("CASE status WHEN 'DISETUJUI' THEN 1 WHEN 'DIKIRIM' THEN 2 WHEN 'TIBA' THEN 3 WHEN 'DIRENCANAKAN' THEN 4 ELSE 5 END"))
+            ->orderBy('updated_at', $urut === 'terlama' ? 'asc' : 'desc')
+            ->orderBy('id', $urut === 'terlama' ? 'asc' : 'desc')
             ->paginate(12)
             ->withQueryString();
 
         return view('panel.pengiriman.index', [
             'daftarPengiriman' => $daftarPengiriman,
             'statusFilter' => $statusFilter,
+            'urut' => $urut,
+            'pilihanUrut' => self::PILIHAN_URUT,
             'ringkasan' => $ringkasan,
             'prefixRute' => $user->prefixRutePengiriman(),
             'bolehBuatRencana' => $user->can('create', Pengiriman::class),

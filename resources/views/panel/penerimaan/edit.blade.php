@@ -12,14 +12,14 @@
     @method('PUT')
     @foreach ($pengiriman->detail as $detail)
         @php $id = $detail->id; @endphp
-        <fieldset class="card stack" data-dikirim="{{ $detail->jumlah_dikirim }}" style="min-width:0">
-            <legend>{{ $detail->komoditas->nama }}</legend>
+        <section class="card stack" data-dikirim="{{ $detail->jumlah_dikirim }}" role="group" aria-labelledby="judul-item-{{ $id }}" style="min-width:0">
+            <h2 class="card-title" id="judul-item-{{ $id }}">{{ $detail->komoditas->nama }}</h2>
             <p>Dikirim {{ $angka($detail->jumlah_dikirim) }} {{ $detail->komoditas->satuan }}</p>
             <label class="field">Jumlah diterima ({{ $detail->komoditas->satuan }})
-                <input class="input" name="item[{{ $id }}][jumlah]" type="number" min="0" max="99999999999.999" step="0.001" data-jumlah
-                    value="{{ old("item.$id.jumlah", $draf['item'][$id]['jumlah'] ?? '') }}">
+                <input class="input" name="item[{{ $id }}][jumlah]" type="text" inputmode="decimal" autocomplete="off" data-jumlah
+                    value="{{ old("item.$id.jumlah") !== null ? str_replace('.', ',', (string) old("item.$id.jumlah")) : \App\Support\AngkaIndonesia::isian($draf['item'][$id]['jumlah'] ?? null) }}">
             </label>
-            <output class="badge badge-netral" aria-live="polite">Belum diisi</output>
+            <output class="badge badge-netral" aria-live="polite" style="justify-self:start;align-self:flex-start">Belum diisi</output>
             <label class="field">Alasan selisih
                 <select class="select" name="item[{{ $id }}][alasan]">
                     <option value="">Pilih alasan jika jumlah berbeda</option>
@@ -28,7 +28,7 @@
                     @endforeach
                 </select>
             </label>
-        </fieldset>
+        </section>
     @endforeach
     <div class="card stack">
         <p data-ringkasan></p>
@@ -57,14 +57,14 @@
         <p>Konfirmasi bersifat final. Stok gudang tujuan bertambah sesuai jumlah yang diterima.</p>
     </div>
 </form>
-<script>
+<script type="module">
     const baris = document.querySelectorAll('[data-dikirim]');
     function perbaruiSelisih() {
         let berbeda = 0;
         for (const item of baris) {
             const input = item.querySelector('[data-jumlah]');
             const badge = item.querySelector('output');
-            const selisih = Math.round(input.valueAsNumber * 1000) - Math.round(Number(item.dataset.dikirim) * 1000);
+            const selisih = Math.round(bacaAngka(input.value) * 1000) - Math.round(Number(item.dataset.dikirim) * 1000);
             const diisi = Number.isFinite(selisih);
             const beda = diisi && selisih !== 0;
             if (beda) berbeda++;

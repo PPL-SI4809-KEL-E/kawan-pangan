@@ -133,10 +133,10 @@
             <div class="field @error('jumlah') has-error @enderror">
                 <label for="jumlah" id="label-jumlah">Jumlah <span class="required">*</span></label>
                 <div class="qty">
-                    <input class="input" id="jumlah" name="jumlah" type="number" inputmode="decimal" min="0" step="0.001" value="{{ old('jumlah') }}" required aria-describedby="bantuan-jumlah">
+                    <input class="input" id="jumlah" name="jumlah" type="text" inputmode="decimal" autocomplete="off" value="{{ str_replace('.', ',', (string) old('jumlah')) }}" required aria-describedby="bantuan-jumlah">
                     <span class="qty-unit" id="satuan-jumlah"></span>
                 </div>
-                <span class="field-help" id="bantuan-jumlah">Boleh desimal sampai 3 angka, misalnya 12,5.</span>
+                <span class="field-help" id="bantuan-jumlah">Seribu boleh ditulis 1000 atau 1.000. Desimal pakai koma, misalnya 12,5.</span>
                 @error('jumlah')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="field @error('keterangan') has-error @enderror">
@@ -223,7 +223,7 @@
             label.firstChild.textContent = opname ? 'Jumlah fisik hasil hitung ' : 'Jumlah ';
             bantuan.textContent = opname
                 ? 'Isi total stok yang benar-benar ada di gudang sekarang, bukan selisihnya.'
-                : 'Boleh desimal sampai 3 angka, misalnya 12,5.';
+                : 'Seribu boleh ditulis 1000 atau 1.000. Desimal pakai koma, misalnya 12,5.';
         };
         gudang?.addEventListener('change', perbaruiInfoStok);
         komoditas.addEventListener('change', perbaruiSatuan);
