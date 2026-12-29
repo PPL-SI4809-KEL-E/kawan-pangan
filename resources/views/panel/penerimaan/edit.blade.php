@@ -46,7 +46,7 @@
         <label class="field">Catatan (opsional)
             <textarea class="input" name="catatan" maxlength="500">{{ old('catatan', $draf['catatan'] ?? '') }}</textarea>
         </label>
-        <label class="field">Bukti penerimaan (1–3 JPG/PNG, maksimal 5 MB per foto)
+        <label class="field">Bukti penerimaan (1–3 JPG/PNG, maksimal {{ \App\Support\BatasUnggahan::LABEL }} per foto)
             <input class="input" type="file" accept="image/jpeg,image/png" capture="environment" multiple name="foto[]">
         </label>
         @if (!empty($draf['foto']))

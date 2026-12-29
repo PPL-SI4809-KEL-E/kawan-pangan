@@ -8,6 +8,7 @@ use App\Models\Pengiriman;
 use App\Services\LayananPembatalanPengiriman;
 use App\Services\LayananPengiriman;
 use App\Services\LayananPersetujuanPengiriman;
+use App\Support\BatasUnggahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -209,7 +210,7 @@ class PengirimanController extends Controller
             'lat' => ['nullable', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'catatan' => ['nullable', 'string', 'max:500'],
-            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
         ], [
             'jenis.required' => 'Pilih status checkpoint.',
             'jenis.in' => 'Jenis checkpoint tidak valid.',
@@ -221,7 +222,8 @@ class PengirimanController extends Controller
             'lng.between' => 'Longitude harus antara -180 sampai 180.',
             'catatan.max' => 'Catatan maksimal 500 karakter.',
             'foto.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
-            'foto.max' => 'Ukuran foto bukti maksimal 5 MB.',
+            'foto.max' => 'Ukuran foto bukti maksimal '.BatasUnggahan::LABEL.'.',
+            'foto.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
         ]);
 
         $checkpoint = $layanan->catatCheckpoint(

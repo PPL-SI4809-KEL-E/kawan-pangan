@@ -146,4 +146,16 @@ class BuatAjukanLaporanTest extends TestCase
 
         $this->assertSame(Laporan::STATUS_DRAF, $laporan->fresh()->status);
     }
+
+    #[Test]
+    public function lampiran_100_mb_diterima_dan_lebih_dari_itu_ditolak(): void
+    {
+        $kirim = fn (int $kb) => $this->post(route('panel.wilayah.laporan.store'), $this->isian([
+            'lampiran' => [UploadedFile::fake()->create('surat.pdf', $kb, 'application/pdf')],
+        ]));
+
+        $this->actingAs($this->kepalaWilayah('32.04.12'));
+        $kirim(102401)->assertSessionHasErrors(['lampiran.0' => 'Ukuran setiap lampiran maksimal 100 MB.']);
+        $kirim(102400)->assertSessionHasNoErrors();
+    }
 }

@@ -70,4 +70,13 @@ class HalamanErrorTest extends TestCase
             ->assertSee('Kembali ke halaman sebelumnya')
             ->assertDontSee('Masuk ulang');
     }
+
+    #[Test]
+    public function kiriman_yang_melebihi_batas_server_menampilkan_halaman_413(): void
+    {
+        $this->call('POST', '/login', server: ['CONTENT_LENGTH' => 10 ** 12])
+            ->assertStatus(413)
+            ->assertSee('Unggahan terlalu besar')
+            ->assertSee('100 MB');
+    }
 }

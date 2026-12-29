@@ -112,7 +112,7 @@
             <label for="surat_tugas">Surat tugas <span class="required">*</span></label>
             <label class="dropzone" id="dropzone">
                 <input id="surat_tugas" name="surat_tugas" type="file"
-                       accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" data-maks-kb="{{ \App\Models\DokumenPendukung::MAKS_KB }}">
+                       accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" data-maks-kb="{{ \App\Support\BatasUnggahan::KB }}">
                 <span class="dropzone-empty" id="dz-empty">
                     <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
                     <span class="dropzone-title">Pilih surat tugas</span>
@@ -125,7 +125,7 @@
                 </span>
             </label>
             <span class="field-help">
-                PDF atau JPG, maksimal 2 MB.
+                PDF atau JPG, maksimal {{ \App\Support\BatasUnggahan::LABEL }}.
                 @if ($errors->any()) Pilih ulang berkasnya karena unggahan sebelumnya tidak disimpan. @endif
             </span>
             <span class="field-error" data-error="surat_tugas">@error('surat_tugas'){{ $message }}@enderror</span>
