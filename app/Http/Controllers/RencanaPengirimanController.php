@@ -83,9 +83,11 @@ class RencanaPengirimanController extends Controller
             gudangAsal: (int) $data['gudang_asal_id'],
             pembuat: $request->user(),
             petugas: (int) $data['petugas_id'],
-            jadwalBerangkat: (string) $data['jadwal_berangkat'],
+            jadwalBerangkat: [
+                'berangkat' => (string) $data['jadwal_berangkat'],
+                'estimasi_tiba' => $data['estimasi_tiba'] ?? null,
+            ],
             daftarDetail: $data['detail'],
-            estimasiTiba: $data['estimasi_tiba'] ?? null,
         );
 
         return redirect()
