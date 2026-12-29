@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ValidatesOnSave;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Validator;
 
 class MutasiStok extends Model
 {
+    use ValidatesOnSave;
+
     public const JENIS_PENERIMAAN = 'PENERIMAAN';
 
     public const JENIS_PENYALURAN = 'PENYALURAN';
@@ -45,18 +47,16 @@ class MutasiStok extends Model
         ];
     }
 
-    protected static function booted(): void
+    protected function aturanSimpan(): array
     {
-        static::saving(function (self $mutasi) {
-            Validator::make($mutasi->getAttributes(), [
-                'stok_id' => ['required', 'integer'],
-                'jenis' => ['required', 'string'],
-                'jumlah' => ['required', 'numeric'],
-                'saldo_setelah' => ['required', 'numeric', 'min:0'],
-                'ref_operasi' => ['required', 'string', 'max:191'],
-                'pencatat_id' => ['required', 'integer'],
-            ])->validate();
-        });
+        return [
+            'stok_id' => ['required', 'integer'],
+            'jenis' => ['required', 'string'],
+            'jumlah' => ['required', 'numeric'],
+            'saldo_setelah' => ['required', 'numeric', 'min:0'],
+            'ref_operasi' => ['required', 'string', 'max:191'],
+            'pencatat_id' => ['required', 'integer'],
+        ];
     }
 
     public function stok(): BelongsTo

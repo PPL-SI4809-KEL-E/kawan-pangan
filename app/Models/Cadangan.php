@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ValidatesOnSave;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Validator;
 
 class Cadangan extends Model
 {
+    use ValidatesOnSave;
+
     public const STATUS_AKTIF = 'AKTIF';
 
     public const STATUS_SELESAI = 'SELESAI';
@@ -37,16 +39,14 @@ class Cadangan extends Model
         ];
     }
 
-    protected static function booted(): void
+    protected function aturanSimpan(): array
     {
-        static::saving(function (self $cadangan) {
-            Validator::make($cadangan->getAttributes(), [
-                'stok_id' => ['required', 'integer'],
-                'pengiriman_id' => ['required', 'integer'],
-                'jumlah' => ['required', 'numeric', 'min:0'],
-                'status' => ['required', 'string'],
-            ])->validate();
-        });
+        return [
+            'stok_id' => ['required', 'integer'],
+            'pengiriman_id' => ['required', 'integer'],
+            'jumlah' => ['required', 'numeric', 'min:0'],
+            'status' => ['required', 'string'],
+        ];
     }
 
     public function stok(): BelongsTo

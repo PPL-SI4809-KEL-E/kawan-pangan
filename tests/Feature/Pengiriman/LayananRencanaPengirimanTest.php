@@ -151,12 +151,14 @@ class LayananRencanaPengirimanTest extends TestCase
             gudangAsal: $this->gudangUtama,
             pembuat: $this->pengelola,
             petugas: $this->petugas,
-            jadwalBerangkat: $berangkat,
+            jadwalBerangkat: [
+                'berangkat' => $berangkat,
+                'estimasi_tiba' => $estimasi,
+            ],
             daftarDetail: [
                 ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => '150.5'],
                 ['komoditas_id' => $this->minyak->id, 'jumlah_dikirim' => 40],
             ],
-            estimasiTiba: $estimasi,
         );
 
         $this->assertSame(Pengiriman::STATUS_DIRENCANAKAN, $pengiriman->status);
@@ -256,11 +258,13 @@ class LayananRencanaPengirimanTest extends TestCase
                 gudangAsal: $this->gudangUtama,
                 pembuat: $this->pengelola,
                 petugas: $this->petugas,
-                jadwalBerangkat: '2026-12-20 12:00:00',
+                jadwalBerangkat: [
+                    'berangkat' => '2026-12-20 12:00:00',
+                    'estimasi_tiba' => '2026-12-20 09:00:00',
+                ],
                 daftarDetail: [
                     ['komoditas_id' => $this->beras->id, 'jumlah_dikirim' => 50],
                 ],
-                estimasiTiba: '2026-12-20 09:00:00',
             );
             $this->fail('Seharusnya menolak estimasi tiba lebih awal dari jadwal berangkat.');
         } catch (ValidationException $e) {

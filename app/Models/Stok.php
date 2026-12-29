@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ValidatesOnSave;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Validator;
 
 class Stok extends Model
 {
+    use ValidatesOnSave;
+
     protected $table = 'stok';
 
     protected $fillable = [
@@ -30,15 +32,13 @@ class Stok extends Model
         ];
     }
 
-    protected static function booted(): void
+    protected function aturanSimpan(): array
     {
-        static::saving(function (self $stok) {
-            Validator::make($stok->getAttributes(), [
-                'gudang_id' => ['required', 'integer'],
-                'komoditas_id' => ['required', 'integer'],
-                'jumlah_fisik_layak' => ['required', 'numeric', 'min:0'],
-            ])->validate();
-        });
+        return [
+            'gudang_id' => ['required', 'integer'],
+            'komoditas_id' => ['required', 'integer'],
+            'jumlah_fisik_layak' => ['required', 'numeric', 'min:0'],
+        ];
     }
 
     public function gudang(): BelongsTo

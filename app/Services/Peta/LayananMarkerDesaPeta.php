@@ -59,26 +59,73 @@ class LayananMarkerDesaPeta
         $kodeKecamatan = $this->normalisasiKode($kodeKecamatan);
         $kodeInduk = $this->normalisasiKode($kodeInduk);
 
-        if ($kodeKecamatan !== null) {
-            $kecamatanValid = Wilayah::where('kode', $kodeKecamatan)->where('level', 3)->exists();
-            if (! $kecamatanValid) {
-                throw new InvalidArgumentException("Kecamatan {$kodeKecamatan} tidak ditemukan.");
-            }
-        }
+        $daftarWilayahDesa = $this->ambilWilayahDesaBerkoordinat($kodeKecamatan, $kodeInduk);
+        $daftarKecamatan = $this->ambilDaftarKecamatan($kodeInduk, $kodeKecamatan);
 
-        if ($kodeInduk !== null) {
-            $indukValid = Wilayah::where('kode', $kodeInduk)->whereIn('level', [1, 2, 3])->exists();
-            if (! $indukValid) {
-                throw new InvalidArgumentException("Wilayah induk {$kodeInduk} tidak ditemukan.");
-            }
+        if ($daftarWilayahDesa->isEmpty()) {
+            return [
+                'kode_kecamatan' => $kodeKecamatan,
+                'kode_induk' => $kodeInduk,
+                'komoditas_id' => $komoditasId,
+                'total_desa' => 0,
+                'daftar_kecamatan' => $daftarKecamatan,
+                'desa' => [],
+            ];
         }
 
         $acuan = $tanggalAcuan ?? Carbon::today();
         $ambang = AmbangStatus::aktif();
+        $kodeKecamatanUnik = $daftarWilayahDesa->pluck('kode_induk')->filter()->unique()->values()->all();
+        [$ringkasanStokKecamatan, $stokPerKecamatan, $pendudukPerGudang] = $this->hitungRingkasanStokPerKecamatan(
+            $kodeKecamatanUnik,
+            $komoditasId,
+            $acuan,
+            $ambang,
+        );
 
-        $daftarKecamatan = $this->ambilDaftarKecamatan($kodeInduk, $kodeKecamatan);
+        $perKapitaKomoditas = $this->ambilPerKapitaKomoditas($komoditasId);
+        $konteks = [
+            'nama_kecamatan' => Wilayah::query()->whereIn('kode', $kodeKecamatanUnik)->pluck('nama', 'kode')->all(),
+            'stok_kecamatan' => $ringkasanStokKecamatan,
+            'baris_stok' => $stokPerKecamatan,
+            'penduduk_gudang' => $pendudukPerGudang,
+            'per_kapita' => $perKapitaKomoditas,
+            'satuan' => Komoditas::query()->whereKey(array_keys($perKapitaKomoditas))->pluck('satuan', 'id')->all(),
+            'laporan_desa' => $this->hitungRingkasanLaporanPerDesa($daftarWilayahDesa->pluck('kode')->all(), $komoditasId),
+            'ambang' => $ambang,
+        ];
 
-        $daftarWilayahDesa = Wilayah::query()
+        $daftarDesa = $daftarWilayahDesa
+            ->map(fn (Wilayah $desa): array => $this->susunItemDesa($desa, $konteks))
+            ->values()
+            ->all();
+
+        return [
+            'kode_kecamatan' => $kodeKecamatan,
+            'kode_induk' => $kodeInduk,
+            'komoditas_id' => $komoditasId,
+            'total_desa' => count($daftarDesa),
+            'daftar_kecamatan' => $daftarKecamatan,
+            'desa' => $daftarDesa,
+        ];
+    }
+
+    /**
+     * Validasi filter kecamatan/induk lalu ambil daftar wilayah desa (level 4) yang berkoordinat.
+     *
+     * @return Collection<int, Wilayah>
+     */
+    private function ambilWilayahDesaBerkoordinat(?string $kodeKecamatan, ?string $kodeInduk): Collection
+    {
+        if ($kodeKecamatan !== null && ! Wilayah::where('kode', $kodeKecamatan)->where('level', 3)->exists()) {
+            throw new InvalidArgumentException("Kecamatan {$kodeKecamatan} tidak ditemukan.");
+        }
+
+        if ($kodeInduk !== null && ! Wilayah::where('kode', $kodeInduk)->whereIn('level', [1, 2, 3])->exists()) {
+            throw new InvalidArgumentException("Wilayah induk {$kodeInduk} tidak ditemukan.");
+        }
+
+        return Wilayah::query()
             ->where('level', 4)
             ->whereNotNull('lat')
             ->whereNotNull('lng')
@@ -92,111 +139,67 @@ class LayananMarkerDesaPeta
             })
             ->orderBy('nama')
             ->get(['kode', 'nama', 'kode_induk', 'jumlah_penduduk', 'lat', 'lng', 'is_contoh']);
+    }
 
-        if ($daftarWilayahDesa->isEmpty()) {
-            return [
-                'kode_kecamatan' => $kodeKecamatan,
-                'kode_induk' => $kodeInduk,
-                'komoditas_id' => $komoditasId,
-                'total_desa' => 0,
-                'daftar_kecamatan' => $daftarKecamatan,
-                'desa' => [],
-            ];
-        }
+    /**
+     * Susun payload satu titik marker desa beserta ketiga indikatornya.
+     *
+     * @param  array<string, mixed>  $konteks
+     * @return array<string, mixed>
+     */
+    private function susunItemDesa(Wilayah $desa, array $konteks): array
+    {
+        $kodeKec = (string) $desa->kode_induk;
+        $stokKec = $konteks['stok_kecamatan'][$kodeKec] ?? [
+            'status' => 'netral',
+            'hari' => null,
+            'stok_kg' => 0.0,
+            'rekap_satuan' => [],
+            'jumlah_gudang' => 0,
+        ];
 
-        $kodeKecamatanUnik = $daftarWilayahDesa
-            ->pluck('kode_induk')
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $penduduk = $desa->jumlah_penduduk !== null ? (int) $desa->jumlah_penduduk : null;
+        $laporanDesa = $konteks['laporan_desa'][$desa->kode] ?? [
+            'status' => 'netral',
+            'jumlah_aktif' => 0,
+            'jumlah_kritis' => 0,
+            'urgensi_tertinggi' => null,
+            'kebutuhan_laporan' => 0.0,
+        ];
 
-        $namaKecamatanMap = Wilayah::query()
-            ->whereIn('kode', $kodeKecamatanUnik)
-            ->pluck('nama', 'kode')
-            ->all();
-
-        [$ringkasanStokKecamatan, $stokPerKecamatan, $pendudukPerGudang] = $this->hitungRingkasanStokPerKecamatan(
-            $kodeKecamatanUnik,
-            $komoditasId,
-            $acuan,
-            $ambang,
+        $bagianStok = $this->hitungBagianStokDesa(
+            $konteks['baris_stok'][$kodeKec] ?? collect(),
+            (int) $penduduk,
+            $konteks['penduduk_gudang'],
         );
 
-        $perKapitaKomoditas = $this->ambilPerKapitaKomoditas($komoditasId);
-        $satuanKomoditas = Komoditas::query()->whereKey(array_keys($perKapitaKomoditas))->pluck('satuan', 'id')->all();
-        $ringkasanLaporanDesa = $this->hitungRingkasanLaporanPerDesa(
-            $daftarWilayahDesa->pluck('kode')->all(),
-            $komoditasId,
+        $indikatorKebutuhan = $this->susunIndikatorKebutuhan(
+            $penduduk,
+            $bagianStok,
+            (float) array_sum(array_column($stokKec['rekap_satuan'], 'stok_tersedia')),
+            (float) $laporanDesa['kebutuhan_laporan'],
+            $konteks,
         );
-
-        $daftarDesa = $daftarWilayahDesa->map(function (Wilayah $desa) use (
-            $namaKecamatanMap,
-            $ringkasanStokKecamatan,
-            $stokPerKecamatan,
-            $pendudukPerGudang,
-            $perKapitaKomoditas,
-            $satuanKomoditas,
-            $ringkasanLaporanDesa,
-            $ambang,
-        ): array {
-            $kodeKec = (string) $desa->kode_induk;
-            $stokKec = $ringkasanStokKecamatan[$kodeKec] ?? [
-                'status' => 'netral',
-                'hari' => null,
-                'stok_kg' => 0.0,
-                'rekap_satuan' => [],
-                'jumlah_gudang' => 0,
-            ];
-
-            $penduduk = $desa->jumlah_penduduk !== null ? (int) $desa->jumlah_penduduk : null;
-            $laporanDesa = $ringkasanLaporanDesa[$desa->kode] ?? [
-                'status' => 'netral',
-                'jumlah_aktif' => 0,
-                'jumlah_kritis' => 0,
-                'urgensi_tertinggi' => null,
-                'kebutuhan_laporan' => 0.0,
-            ];
-
-            $indikatorKebutuhan = $this->susunIndikatorKebutuhan(
-                $penduduk,
-                $perKapitaKomoditas,
-                $satuanKomoditas,
-                $this->hitungBagianStokDesa($stokPerKecamatan[$kodeKec] ?? collect(), (int) $penduduk, $pendudukPerGudang),
-                (float) array_sum(array_column($stokKec['rekap_satuan'], 'stok_tersedia')),
-                (float) $laporanDesa['kebutuhan_laporan'],
-                $ambang,
-            );
-
-            return [
-                'id' => $desa->kode,
-                'kode_wilayah' => $desa->kode,
-                'nama' => $desa->nama,
-                'kode_kecamatan' => $kodeKec,
-                'nama_kecamatan' => $namaKecamatanMap[$kodeKec] ?? $kodeKec,
-                'lat' => (float) $desa->lat,
-                'lng' => (float) $desa->lng,
-                'jumlah_penduduk' => $penduduk,
-                'is_contoh' => (bool) $desa->is_contoh,
-                'status' => $stokKec['status'],
-                'indikator_stok' => $stokKec,
-                'indikator_kebutuhan' => $indikatorKebutuhan,
-                'indikator_laporan' => [
-                    'status' => $laporanDesa['status'],
-                    'jumlah_aktif' => $laporanDesa['jumlah_aktif'],
-                    'jumlah_kritis' => $laporanDesa['jumlah_kritis'],
-                    'urgensi_tertinggi' => $laporanDesa['urgensi_tertinggi'],
-                ],
-            ];
-        })->values()->all();
 
         return [
-            'kode_kecamatan' => $kodeKecamatan,
-            'kode_induk' => $kodeInduk,
-            'komoditas_id' => $komoditasId,
-            'total_desa' => count($daftarDesa),
-            'daftar_kecamatan' => $daftarKecamatan,
-            'desa' => $daftarDesa,
+            'id' => $desa->kode,
+            'kode_wilayah' => $desa->kode,
+            'nama' => $desa->nama,
+            'kode_kecamatan' => $kodeKec,
+            'nama_kecamatan' => $konteks['nama_kecamatan'][$kodeKec] ?? $kodeKec,
+            'lat' => (float) $desa->lat,
+            'lng' => (float) $desa->lng,
+            'jumlah_penduduk' => $penduduk,
+            'is_contoh' => (bool) $desa->is_contoh,
+            'status' => $stokKec['status'],
+            'indikator_stok' => $stokKec,
+            'indikator_kebutuhan' => $indikatorKebutuhan,
+            'indikator_laporan' => [
+                'status' => $laporanDesa['status'],
+                'jumlah_aktif' => $laporanDesa['jumlah_aktif'],
+                'jumlah_kritis' => $laporanDesa['jumlah_kritis'],
+                'urgensi_tertinggi' => $laporanDesa['urgensi_tertinggi'],
+            ],
         ];
     }
 
@@ -451,20 +454,21 @@ class LayananMarkerDesaPeta
      * Susun ringkasan indikator kebutuhan pangan desa dari kebutuhan harian penduduk & laporan aktif.
      * Statusnya mengikuti komoditas dengan ketahanan terpendek, sama seperti indikator kecamatan.
      *
-     * @param  array<int, float>  $perKapitaKomoditas
-     * @param  array<int, string>  $satuanKomoditas
      * @param  array<int, ?float>  $bagianStok
+     * @param  array<string, mixed>  $konteks
      * @return array{status: string, kebutuhan_harian: ?float, rekap_kebutuhan: list<array{satuan: string, kebutuhan_harian: float}>, kebutuhan_laporan: float, hari_teoretis: ?float}
      */
     private function susunIndikatorKebutuhan(
         ?int $penduduk,
-        array $perKapitaKomoditas,
-        array $satuanKomoditas,
         array $bagianStok,
         float $stokTersediaKecamatan,
         float $kebutuhanLaporan,
-        AmbangStatus $ambang,
+        array $konteks,
     ): array {
+        $perKapitaKomoditas = $konteks['per_kapita'];
+        $satuanKomoditas = $konteks['satuan'];
+        /** @var AmbangStatus $ambang */
+        $ambang = $konteks['ambang'];
         $rekapKebutuhan = [];
         $hariTeoretis = null;
 

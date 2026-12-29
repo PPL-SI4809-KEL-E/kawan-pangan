@@ -93,11 +93,13 @@ class LayananPengiriman
                     stok: $stok,
                     jenis: MutasiStok::JENIS_PENYALURAN,
                     jumlah: $item->jumlah_dikirim,
-                    pencatat: $petugas,
-                    refOperasi: sprintf('KIRIM-%d-%d', $terkunci->id, $item->komoditas_id),
-                    keterangan: 'Keberangkatan pengiriman '.$terkunci->no_resi,
-                    pengirimanId: $terkunci->id,
-                    waktu: $waktu,
+                    opsi: [
+                        'pencatat' => $petugas,
+                        'ref_operasi' => sprintf('KIRIM-%d-%d', $terkunci->id, $item->komoditas_id),
+                        'keterangan' => 'Keberangkatan pengiriman '.$terkunci->no_resi,
+                        'pengiriman_id' => $terkunci->id,
+                        'waktu' => $waktu,
+                    ],
                 );
             }
 
