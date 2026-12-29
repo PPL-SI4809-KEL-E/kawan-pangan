@@ -6,7 +6,7 @@
     <div class="field"><label for="q">Cari nama instansi</label><input class="input" id="q" name="q" maxlength="150" value="{{ request('q') }}"></div>
     <div class="page-actions"><button class="btn btn-primary" type="submit">Cari</button><a class="btn btn-secondary" href="{{ route('admin.instansi.index') }}">Reset</a></div>
 </form>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar instansi, geser untuk melihat semua kolom">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar instansi">
     <table class="table table-kartu"><thead><tr><th scope="col">Nama instansi</th><th scope="col">Alamat</th><th scope="col">Latitude, longitude</th><th scope="col">Gudang</th><th scope="col">Aksi</th></tr></thead><tbody>
     @forelse ($instansi as $item)
         <tr><td data-label="Nama instansi">{{ $item->nama }}</td><td data-label="Alamat">{{ $item->alamat }}</td><td data-label="Latitude, longitude">{{ $item->latitude }}, {{ $item->longitude }}</td><td data-label="Gudang"><a href="{{ route('admin.gudang.index', ['instansi_id' => $item->id]) }}">{{ $item->gudang_count }} gudang</a></td><td data-label="Aksi"><div class="page-actions">

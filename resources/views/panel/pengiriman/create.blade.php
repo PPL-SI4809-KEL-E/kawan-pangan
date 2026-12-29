@@ -115,7 +115,7 @@
         <h2>Stok gudang</h2>
         <p class="text-muted">Stok tersedia, sudah dikurangi yang dicadangkan untuk pengiriman lain.</p>
         <div class="table-wrap mt-2" tabindex="0" role="region" aria-label="Stok tersedia per gudang">
-            <table class="table" id="tabel-stok-gudang"><thead></thead><tbody></tbody></table>
+            <table class="table table-kartu" id="tabel-stok-gudang"><thead></thead><tbody></tbody></table>
         </div>
     </div>
 
@@ -354,14 +354,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const tr = document.createElement('tr');
             const dipilih = String(gudang.id) === selectGudang?.value;
             const nama = tr.insertCell();
+            nama.dataset.label = 'Gudang';
             const tebal = document.createElement('strong');
             tebal.textContent = gudang.nama;
             nama.append(tebal);
             if (dipilih) nama.append(' ', buatBadge('Dipilih', 'badge-info'));
             kolom.forEach((k) => {
                 const stok = parseFloat((petaStokTersedia[gudang.id] || {})[k.id] ?? '0');
-                const sel = tr.insertCell();
-                sel.className = 'num';
+                const td = tr.insertCell();
+                td.className = 'num';
+                td.dataset.label = k.nama;
+                const sel = td.appendChild(document.createElement('div'));
                 sel.append(`${formatAngka.format(stok)} ${k.satuan} `);
                 const butuh = perlu.get(k.id);
                 if (stok <= 0) sel.append(buatBadge('Kosong', 'badge-kritis'));

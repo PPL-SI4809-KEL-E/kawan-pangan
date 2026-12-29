@@ -5,19 +5,18 @@
 
 @push('head')
 <style>
-  .kirim-filter { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-1); -webkit-overflow-scrolling: touch; }
+  .kirim-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-1); }
   .kirim-filter .btn { flex: none; }
   .kirim-urut { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); }
   .kirim-urut .select { width: auto; max-width: 100%; }
-  .kirim-grid { display: grid; gap: var(--space-3); }
-  .kirim-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-decoration: none; color: inherit; }
+  .kirim-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .kirim-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-decoration: none; color: inherit; }
   .kirim-card:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
   .kirim-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
   .kirim-resi { font-family: var(--font-mono); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text); }
   .kirim-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--font-size-xs); color: var(--color-text-muted); }
-  /* Di HP filter dilipat ke baris berikutnya supaya semua status terlihat (temuan UAT T-08). */
+  /* Filter dilipat ke baris berikutnya supaya semua status terlihat (temuan UAT T-08). */
   @media (max-width: 767px) {
-    .kirim-filter { flex-wrap: wrap; overflow-x: visible; }
     .kirim-filter .btn { min-height: 44px; }
   }
   @media (min-width: 768px) {
