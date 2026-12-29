@@ -12,6 +12,7 @@
     @vite(['resources/css/design-system.css', 'resources/css/beranda.css'])
 </head>
 <body class="beranda">
+    @include('layouts.partials.pembuka')
     @include('layouts.partials.ikon')
     <a class="skip-link" href="#peta-list">Lewati ke daftar kecamatan</a>
 

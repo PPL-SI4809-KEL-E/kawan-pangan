@@ -14,6 +14,30 @@
 .skip-link { position: absolute; left: var(--space-3); top: -60px; z-index: 2000; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-surface); font-size: var(--font-size-sm); text-decoration: none; }
 .skip-link:focus { top: var(--space-2); }
 
+/* Animasi logo saat beranda dibuka: tunas tumbuh, nama muncul, lalu layar memudar. Selesai di detik ke-2. */
+.pembuka { display: none; }
+.pakai-pembuka .pembuka {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  animation: pembuka-tutup 300ms ease-in 1700ms forwards;
+}
+.pembuka-logo { display: flex; align-items: center; gap: clamp(12px, 3vw, 22px); }
+.pembuka-tunas { flex: none; width: clamp(48px, 16vw, 112px); color: var(--color-highlight); transform-origin: 53% 88%; animation: pembuka-tumbuh 900ms var(--ease-out) 100ms both; }
+.pembuka-nama { margin: 0; font-size: clamp(1.5rem, 6.4vw, 3rem); font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; animation: pembuka-naik 450ms var(--ease-out) 550ms both; }
+.pembuka-slogan { margin: var(--space-1) 0 0; font-size: clamp(0.875rem, 2.8vw, 1.25rem); opacity: 0.85; animation: pembuka-naik 450ms var(--ease-out) 750ms backwards; }
+@keyframes pembuka-tumbuh {
+  from { clip-path: circle(0% at 53% 88%); transform: scale(0.8); }
+  to { clip-path: circle(115% at 53% 88%); transform: none; }
+}
+@keyframes pembuka-naik { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pembuka-tutup { to { opacity: 0; visibility: hidden; } }
+
 /* Bar atas publik */
 .pub-bar {
   position: sticky;
