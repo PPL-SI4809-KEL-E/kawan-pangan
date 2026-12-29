@@ -2,7 +2,7 @@
 
 Rujukan: NF-13, NF-14 · UC10, UC11, UC22, UC39. Epic EP-08 Kualitas dan UAT. Dipakai juga sebagai naskah demo PSKE-147.
 
-Dokumen ini berisi skenario uji untuk setiap peran, formulir responden, dan log temuan. UAT tanggal 29 Desember 2026 sudah diikuti 4 dari minimal 5 responden, dan hasilnya ada di bagian 4 sampai 6. Kolom **Hasil** di bagian 3 masih kosong karena responden memakai lembar ringkas berisi delapan tugas, bukan skenario per ID.
+Dokumen ini berisi skenario uji untuk setiap peran, formulir responden, dan log temuan. UAT tanggal 29 Desember 2026 sudah diikuti 5 responden, dan hasilnya ada di bagian 4 sampai 6. Kolom **Hasil** di bagian 3 masih kosong karena responden memakai lembar ringkas berisi delapan tugas, bukan skenario per ID.
 
 ## 1. Persiapan
 
@@ -181,27 +181,28 @@ Responden mencoba situs live dan mengisi lembar UAT ringkas. Nama ditulis dengan
 | R2 | MIN | Pengunjung | Laptop, dan mode HP di browser | 16.20–16.35, dicek ulang 16.55 |
 | R3 | FC | Pengunjung | Laptop dan HP | 17.05 |
 | R4 | RRA | Pengunjung | Laptop | 17.40 |
-| R5 | | | | |
+| R5 | ML | Pengunjung | Laptop, dan mode HP di browser | 17.52 |
 
-Keempatnya mahasiswa atau berasal dari lingkungan kampus. Belum ada perwakilan pemerintah daerah, Bulog, atau Dinas Ketahanan Pangan.
+Kelimanya mahasiswa atau berasal dari lingkungan kampus. Belum ada perwakilan pemerintah daerah, Bulog, atau Dinas Ketahanan Pangan.
 
 ### Hasil tugas menurut isian responden
 
-| No | Tugas | R1 | R2 | R3 | R4 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Melihat sisa hari stok beras di Lembang | Tidak bisa | Bisa sendiri | Bisa sendiri | Bisa sendiri |
-| 2 | Melacak resi `RESI-SIM-BDG-001` | Tidak bisa | Bisa sendiri, resi tidak ditemukan | Bisa sendiri | Tidak bisa |
-| 3 | Mencari kontak petugas pangan untuk Lembang | Tidak bisa | Bisa sendiri, kontak belum ada | Bisa sendiri | Bisa sendiri |
-| 4 | Membuka dan membaca artikel | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri |
-| 5 | Menyimpan draf laporan beras 1.000 kg | Bisa sendiri | Tidak bisa, tanpa akun | Bisa sendiri | Dibantu |
-| 6 | Mengubah draf jadi 800 kg lalu mengajukannya | Bisa sendiri | Tidak bisa, tanpa akun | Bisa sendiri | Dibantu |
-| 7 | Mencari laporan yang ditolak beserta alasannya | Tidak bisa | Tidak bisa, tanpa akun | Dibantu | Dibantu |
-| 8 | Membuka peta dan halaman Lacak di HP | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri |
+| No | Tugas | R1 | R2 | R3 | R4 | R5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Melihat sisa hari stok beras di Lembang | Tidak bisa | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri |
+| 2 | Melacak resi `RESI-SIM-BDG-001` | Tidak bisa | Bisa sendiri, resi tidak ditemukan | Bisa sendiri | Tidak bisa | Bisa sendiri, resi tidak ditemukan |
+| 3 | Mencari kontak petugas pangan untuk Lembang | Tidak bisa | Bisa sendiri, kontak belum ada | Bisa sendiri | Bisa sendiri | Bisa sendiri, kontak belum ada |
+| 4 | Membuka dan membaca artikel | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri |
+| 5 | Menyimpan draf laporan beras 1.000 kg | Bisa sendiri | Tidak bisa, tanpa akun | Bisa sendiri | Dibantu | Tidak dicoba, tanpa akun |
+| 6 | Mengubah draf jadi 800 kg lalu mengajukannya | Bisa sendiri | Tidak bisa, tanpa akun | Bisa sendiri | Dibantu | Tidak dicoba, tanpa akun |
+| 7 | Mencari laporan yang ditolak beserta alasannya | Tidak bisa | Tidak bisa, tanpa akun | Dibantu | Dibantu | Tidak dicoba, tanpa akun |
+| 8 | Membuka peta dan halaman Lacak di HP | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri | Bisa sendiri |
 
 Catatan pembacaan:
 
 - Resi contoh dan kontak Lembang belum ada di situs live pada hari itu. Isian "Bisa sendiri" dari R3 di tugas 2 dan 3, serta dari R4 di tugas 3, berbeda dari data tersebut.
 - R3 dan R4 hanya mencentang Pengunjung, padahal tugas 5 sampai 7 memakai akun Kepala Wilayah.
+- R5 tidak mencoba tugas 5 sampai 7 dan tidak menilai P3 karena tidak memegang akun.
 
 ### Rekap nilai
 
@@ -211,10 +212,10 @@ Catatan pembacaan:
 | R2 | Pengunjung | 4 | 3 | Tidak diisi | 4 | 4 | 3 | 3,6 |
 | R3 | Pengunjung | 4 | 5 | 5 | 5 | 4 | 5 | 4,7 |
 | R4 | Pengunjung | 4 | 4 | 4 | 4 | 4 | 4 | 4,0 |
-| R5 | | | | | | | | |
-| **Rata-rata** | | **4,0** | **4,0** | **4,7** | **4,3** | **3,8** | **4,0** | **4,1** |
+| R5 | Pengunjung | 4 | 4 | Tidak diisi | 4 | 3 | 4 | 3,8 |
+| **Rata-rata** | | **4,0** | **4,0** | **4,7** | **4,2** | **3,6** | **4,0** | **4,0** |
 
-Rata-rata keseluruhan dihitung dari 23 jawaban. P5 (tampilan di HP) belum mencapai target dan dicatat sebagai T-19.
+Rata-rata keseluruhan dihitung dari 28 jawaban. P5 (tampilan di HP) belum mencapai target dan dicatat sebagai T-19.
 
 Target: rata-rata setiap pertanyaan minimal 4,0. Pertanyaan di bawah target masuk log temuan dengan prioritas Sedang.
 
@@ -226,7 +227,7 @@ Prioritas:
 - **Sedang**: alur bisa selesai tapi membingungkan atau lambat. Diperbaiki di Sprint 4.
 - **Rendah**: kosmetik. Masuk backlog.
 
-Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT dengan responden) sudah dicatat di bawah. T-13 sampai T-15 berasal dari uji coba internal alur demo tanggal 28 Desember 2026, dan T-16 sampai T-18 dari audit tampilan tanggal 29 Desember 2026. T-01 sampai T-18 bukan hasil responden. T-19 sampai T-29 berasal dari UAT tanggal 29 Desember 2026.
+Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT dengan responden) sudah dicatat di bawah. T-13 sampai T-15 berasal dari uji coba internal alur demo tanggal 28 Desember 2026, dan T-16 sampai T-18 dari audit tampilan tanggal 29 Desember 2026. T-01 sampai T-18 bukan hasil responden. T-19 sampai T-31 berasal dari UAT tanggal 29 Desember 2026.
 
 | ID | Sumber | Halaman | Temuan | Prioritas | PIC | Tiket | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -248,22 +249,24 @@ Temuan audit internal HP tanggal 8 Desember 2026 di lebar 375px (bukan hasil UAT
 | T-16 | Audit tampilan | Semua halaman | Teks dan tombol keluar layar di HP, tablet, dan laptop 1280px: header beranda, detail pengiriman, detail akun, tabel stok, laporan, artikel, dan kontak. Nama akun di menu samping terpotong. | Tinggi | Hadid | PSKE-167 | Diperbaiki: tidak ada halaman yang melebar di 360–1536px, tabel jadi kartu di bawah 1280px |
 | T-17 | Audit tampilan | Beranda | Tombol perbesar peta menutupi angka di panel detail. | Sedang | Hadid | PSKE-167 | Diperbaiki: tombol bergeser saat panel terbuka |
 | T-18 | Uji coba internal | Semua unggahan | Foto dari kamera HP ditolak karena batas 2 sampai 5 MB. | Sedang | Hadid | PSKE-167 | Diperbaiki: batas semua unggahan 100 MB |
-| T-19 | UAT (R1, R2) | Semua halaman publik di HP | Menu halaman hilang di HP, jadi harus menggulir ke footer. Nilai P5 rata-rata 3,8. | Sedang | Hadid | PSKE-167 | Diperbaiki (PR #87) |
+| T-19 | UAT (R1, R2) | Semua halaman publik di HP | Menu halaman hilang di HP, jadi harus menggulir ke footer. Nilai P5 rata-rata 3,6. | Sedang | Hadid | PSKE-167 | Diperbaiki (PR #87) |
 | T-20 | UAT (R1) | Buat laporan | Baris komoditas bertambah setiap validasi gagal. | Sedang | Hadid | PSKE-167 | Diperbaiki (PR #87) |
 | T-21 | UAT (R1) | Artikel | Halaman artikel tidak punya footer. | Rendah | Hadid | PSKE-167 | Diperbaiki (PR #87) |
 | T-22 | UAT (R2) | Beranda | Status Jawa Barat "Belum bisa dihitung", padahal kecamatannya Aman. | Tinggi | Hadid | PSKE-167 | Diperbaiki: di situs live Jawa Barat dan Lembang sama-sama Aman |
 | T-23 | UAT (R2) | Beranda | Jam pembaruan data tidak sesuai WIB. | Sedang | Hadid | PSKE-167 | Diperbaiki (PR #91) |
 | T-24 | UAT (R1, R3, R4) | Beranda | Mencari kecamatan harus bertahap dari provinsi. | Sedang | Hadid | PSKE-167 | Sebagian (PR #91): petunjuk cara membuka wilayah ditambahkan. Pencarian langsung ke kecamatan belum ada |
-| T-25 | UAT (R1, R2) | Beranda di HP | Ikon gudang bertumpuk saat peta dijauhkan. | Rendah | Hadid | PSKE-167 | Diperbaiki (PR #91): ikon mengecil saat peta dijauhkan. Belum dicek ulang di HP |
-| T-26 | UAT (R1, R2) | Artikel | Subjudul dan poin tampil sebagai teks biasa. | Rendah | Hadid | PSKE-167 | Sebagian (PR #91): penanda `##` dan `-` didukung, tetapi artikel yang sudah terbit belum memakainya |
-| T-27 | UAT (R1, R2, R4) | Lacak, kontak | Resi contoh dan kontak Lembang tidak ada di situs live. | Sedang | | | Terbuka: datanya belum diisi |
+| T-25 | UAT (R1, R2, R5) | Beranda di HP | Ikon gudang bertumpuk saat peta dijauhkan. | Rendah | Hadid | PSKE-167 | Diperbaiki (PR #91): ikon mengecil saat peta dijauhkan. Belum dicek ulang di HP |
+| T-26 | UAT (R1, R2, R5) | Artikel | Subjudul dan poin tampil sebagai teks biasa. | Rendah | Hadid | PSKE-167 | Sebagian (PR #91): penanda `##` dan `-` didukung, tetapi artikel yang sudah terbit belum memakainya |
+| T-27 | UAT (R1, R2, R4, R5) | Lacak, kontak | Resi contoh dan kontak Lembang tidak ada di situs live. | Sedang | | | Terbuka: datanya belum diisi |
 | T-28 | UAT (R2) | Beranda | Istilah "Riwayat kurang" sulit dipahami. | Rendah | | | Terbuka |
 | T-29 | UAT (R1) | Beranda | Kecamatan yang dipilih kembali ke item pertama saat tab indikator diganti. | Rendah | | | Belum dicek ulang |
+| T-30 | UAT (R5) | Beranda | Angka stok gudang bersama dan kebutuhan kecamatan sulit dibedakan. | Sedang | | | Terbuka |
+| T-31 | UAT (R5) | Beranda | Panah pada filter komoditas tampil ganda. | Rendah | | | Tidak muncul saat dicek ulang di situs live |
 
 ## 6. Bukti
 
 - [ ] Foto atau tangkapan layar sesi UAT (wajah responden disamarkan bila tidak ada izin). Baru ada dari R4.
-- [ ] Formulir responden yang sudah diisi (minimal 5). Terkumpul 4, disimpan kelompok dan tidak diunggah karena memuat nama lengkap.
-- [x] Rekap nilai di bagian 4 untuk 4 responden.
+- [x] Formulir responden yang sudah diisi (minimal 5). Terkumpul 5, disimpan kelompok dan tidak diunggah karena memuat nama lengkap.
+- [x] Rekap nilai di bagian 4 untuk 5 responden.
 - [x] Log temuan di bagian 5.
 - [x] Tautan PR perbaikan: [#87](https://github.com/PPL-SI4809-KEL-E/kawan-pangan/pull/87), [#90](https://github.com/PPL-SI4809-KEL-E/kawan-pangan/pull/90), [#91](https://github.com/PPL-SI4809-KEL-E/kawan-pangan/pull/91).
