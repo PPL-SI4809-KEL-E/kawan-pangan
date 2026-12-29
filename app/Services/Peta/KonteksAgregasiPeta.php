@@ -38,6 +38,9 @@ final readonly class KonteksAgregasiPeta
     /** @var Collection<int, Komoditas> */
     public Collection $komoditasTeoretis;
 
+    /** @var array<int, int> */
+    public array $pendudukPerGudang;
+
     /** @var array<string, int> */
     public array $jumlahAnakMap;
 
@@ -55,6 +58,7 @@ final readonly class KonteksAgregasiPeta
      *     pemetaan_gudang: array{0: array<string, array<int, int>>, 1: EloquentCollection<int, Gudang>, 2: array<string, int>},
      *     stok_mutasi: array{0: Collection<int, Collection<int, Stok>>, 1: Collection<int, Collection<int, object>>},
      *     komoditas_teoretis: Collection<int, Komoditas>,
+     *     penduduk_per_gudang: array<int, int>,
      *     jumlah_anak_map: array<string, int>,
      *     laporan_per_wilayah?: array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}>,
      *     acuan: Carbon,
@@ -68,6 +72,7 @@ final readonly class KonteksAgregasiPeta
         [$this->gudangPerWilayah, $this->gudangMap, $this->gudangUtamaKecamatan] = $data['pemetaan_gudang'];
         [$this->stokGrouped, $this->mutasiPerGudang] = $data['stok_mutasi'];
         $this->komoditasTeoretis = $data['komoditas_teoretis'];
+        $this->pendudukPerGudang = $data['penduduk_per_gudang'];
         $this->jumlahAnakMap = $data['jumlah_anak_map'];
         $this->laporanPerWilayah = $data['laporan_per_wilayah'] ?? [];
         $this->acuan = $data['acuan'];

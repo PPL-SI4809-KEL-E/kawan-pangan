@@ -194,6 +194,7 @@ class LayananPetaChoropleth
                 fn (Komoditas $komoditas): bool => $komoditas->kebutuhan_per_kapita_harian > 0
                     && ($komoditasId === null || (int) $komoditas->id === $komoditasId),
             ),
+            'penduduk_per_gudang' => $this->pemetaanGudang->pendudukTerlayaniPerGudang($level, $pemetaanGudang[1]),
             'jumlah_anak_map' => $jumlahAnakMap,
             'laporan_per_wilayah' => $this->ambilRingkasanLaporanPerWilayah($level, $kodeInduk, $kodeList, $komoditasId),
             'acuan' => $acuan,

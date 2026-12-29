@@ -1205,7 +1205,7 @@ async function mulai() {
             if (skenario) {
                 teoretisSection.hidden = false;
                 const infoPenduduk = skenario.jumlah_penduduk
-                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian. Hitungan ini mengandaikan seluruh penduduk hanya mengandalkan stok gudang yang tercatat, jadi bukan status stok wilayah.`
+                    ? `Penduduk ${angka.format(skenario.jumlah_penduduk)} jiwa × kebutuhan per kapita harian. Stok gudang dibagi menurut penduduk semua wilayah yang dilayaninya. Hitungan ini mengandaikan seluruh penduduk hanya mengandalkan stok gudang yang tercatat.`
                     : (skenario.keterangan || 'Dihitung dari jumlah penduduk × kebutuhan per kapita harian.');
                 teoretisNote.textContent = infoPenduduk;
 
