@@ -87,8 +87,8 @@
                                 <td data-label="Wilayah">{{ $item->wilayah?->nama ?? $item->kode_wilayah }}</td>
                                 <td data-label="Instansi">{{ $item->instansi?->nama ?? '—' }}</td>
                                 <td data-label="Jabatan">{{ $item->jabatan ?: '—' }}</td>
-                                <td data-label="Telepon">@if ($item->telepon)<a class="kontak-telepon" href="tel:{{ preg_replace('/[^0-9+]/', '', $item->telepon) }}">{{ $item->telepon }}</a>@else — @endif</td>
-                                <td data-label="Email">@if ($item->email)<a href="mailto:{{ $item->email }}">{{ $item->email }}</a>@else — @endif</td>
+                                <td data-label="Telepon">@if ($item->telepon)<a class="kontak-telepon table-link" href="tel:{{ preg_replace('/[^0-9+]/', '', $item->telepon) }}">{{ $item->telepon }}</a>@else — @endif</td>
+                                <td data-label="Email">@if ($item->email)<a class="table-link" href="mailto:{{ $item->email }}">{{ $item->email }}</a>@else — @endif</td>
                             </tr>
                         @empty
                             <tr>

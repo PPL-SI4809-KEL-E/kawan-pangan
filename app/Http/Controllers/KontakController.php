@@ -131,16 +131,18 @@ class KontakController extends Controller
     {
         $rules = [
             'kode_wilayah' => ['required', 'string', 'exists:wilayah,kode'],
-            'nama' => ['required', 'string', 'max:150'],
-            'jabatan' => ['nullable', 'string', 'max:150'],
-            'telepon' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:150'],
+            'nama' => ['required', 'string', 'max:60'],
+            'jabatan' => ['nullable', 'string', 'max:50'],
+            'telepon' => ['nullable', 'string', 'max:14', 'regex:/^[+]?[0-9][0-9\s-]*$/'],
+            'email' => ['nullable', 'email', 'max:50'],
         ];
 
         if ($isSuperadmin) {
             $rules['instansi_id'] = ['nullable', 'integer', 'exists:instansi,id'];
         }
 
-        return $request->validate($rules);
+        return $request->validate($rules, [
+            'telepon.regex' => 'Nomor telepon hanya boleh berisi angka, spasi, +, atau -.',
+        ]);
     }
 }

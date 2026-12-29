@@ -38,7 +38,7 @@
                     @forelse ($artikel as $item)
                         <tr>
                             <td data-label="Judul">
-                                <a href="{{ route('panel.instansi.artikel.show', $item) }}"><strong>{{ $item->judul }}</strong></a>
+                                <a href="{{ route('panel.instansi.artikel.show', $item) }}" class="table-link">{{ $item->judul }}</a>
                             </td>
                             <td data-label="Kategori">{{ $item->kategori ?: '—' }}</td>
                             <td data-label="Status">
@@ -52,7 +52,6 @@
                             <td data-label="Diterbitkan">{{ $item->diterbitkan_pada?->format('d/m/Y H:i') ?? '—' }}</td>
                             <td data-label="Aksi">
                                 <div class="actions">
-                                    <a href="{{ route('panel.instansi.artikel.show', $item) }}" class="btn btn-sm btn-ghost">Lihat</a>
                                     <a href="{{ route('panel.instansi.artikel.edit', $item) }}" class="btn btn-sm btn-ghost">Ubah</a>
                                     <form method="post" action="{{ route('panel.instansi.artikel.destroy', $item) }}" data-confirm="Hapus artikel {{ $item->judul }}?" data-confirm-pesan="Artikel dihapus permanen dan tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>
                                         @csrf

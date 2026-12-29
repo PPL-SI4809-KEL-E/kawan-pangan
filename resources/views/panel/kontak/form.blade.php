@@ -48,25 +48,25 @@
 
             <div class="field @error('nama') has-error @enderror">
                 <label for="nama">Nama <span aria-hidden="true">*</span></label>
-                <input class="input" id="nama" name="nama" type="text" maxlength="150" required value="{{ old('nama', $kontak->nama) }}">
+                <input class="input" id="nama" name="nama" type="text" maxlength="60" required value="{{ old('nama', $kontak->nama) }}">
                 @error('nama') <span class="field-error">{{ $message }}</span> @enderror
             </div>
 
             <div class="field @error('jabatan') has-error @enderror">
                 <label for="jabatan">Jabatan</label>
-                <input class="input" id="jabatan" name="jabatan" type="text" maxlength="150" value="{{ old('jabatan', $kontak->jabatan) }}">
+                <input class="input" id="jabatan" name="jabatan" type="text" maxlength="50" value="{{ old('jabatan', $kontak->jabatan) }}">
                 @error('jabatan') <span class="field-error">{{ $message }}</span> @enderror
             </div>
 
             <div class="field @error('telepon') has-error @enderror">
                 <label for="telepon">Telepon</label>
-                <input class="input" id="telepon" name="telepon" type="text" maxlength="30" value="{{ old('telepon', $kontak->telepon) }}">
+                <input class="input" id="telepon" name="telepon" type="tel" inputmode="tel" maxlength="14" value="{{ old('telepon', $kontak->telepon) }}">
                 @error('telepon') <span class="field-error">{{ $message }}</span> @enderror
             </div>
 
             <div class="field @error('email') has-error @enderror">
                 <label for="email">Email</label>
-                <input class="input" id="email" name="email" type="email" maxlength="150" value="{{ old('email', $kontak->email) }}">
+                <input class="input" id="email" name="email" type="email" maxlength="50" value="{{ old('email', $kontak->email) }}">
                 @error('email') <span class="field-error">{{ $message }}</span> @enderror
             </div>
 
