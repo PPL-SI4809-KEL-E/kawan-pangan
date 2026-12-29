@@ -638,7 +638,9 @@ async function mulai() {
         if (tokenIni !== renderToken) return;
 
         daftarDesaAktif = Array.isArray(json?.desa) ? json.desa : [];
-        if (jumlahDesaPetaEl) jumlahDesaPetaEl.textContent = angka.format(daftarDesaAktif.length);
+        const teksJumlahDesa = angka.format(daftarDesaAktif.length);
+        if (jumlahDesaPetaEl) jumlahDesaPetaEl.textContent = teksJumlahDesa;
+        if (toggleDesa) toggleDesa.setAttribute('aria-label', `Marker desa ${teksJumlahDesa}`);
         if (lapisanWrap && daftarDesaAktif.length > 0) lapisanWrap.hidden = false;
 
         renderFilterKecamatanDesa(json?.daftar_kecamatan ?? []);
@@ -1416,9 +1418,15 @@ async function mulai() {
         const jmlBelumTercakup = data.filter((w) => w.belum_tercakup).length;
         if (lapisanWrap) {
             if (!simulasi && (daftarGudang.length > 0 || jmlBelumTercakup > 0)) {
-                if (jumlahGudangPetaEl) jumlahGudangPetaEl.textContent = angka.format(daftarGudang.length);
-                if (jumlahBelumTercakupEl) jumlahBelumTercakupEl.textContent = angka.format(jmlBelumTercakup);
-                if (toggleBelumTercakup) toggleBelumTercakup.disabled = jmlBelumTercakup === 0;
+                const teksJumlahGudang = angka.format(daftarGudang.length);
+                const teksBelumTercakup = angka.format(jmlBelumTercakup);
+                if (jumlahGudangPetaEl) jumlahGudangPetaEl.textContent = teksJumlahGudang;
+                if (toggleGudang) toggleGudang.setAttribute('aria-label', `Gudang & radius ${teksJumlahGudang}`);
+                if (jumlahBelumTercakupEl) jumlahBelumTercakupEl.textContent = teksBelumTercakup;
+                if (toggleBelumTercakup) {
+                    toggleBelumTercakup.disabled = jmlBelumTercakup === 0;
+                    toggleBelumTercakup.setAttribute('aria-label', `Belum tercakup ${teksBelumTercakup}`);
+                }
                 lapisanWrap.hidden = false;
             } else {
                 lapisanWrap.hidden = true;
