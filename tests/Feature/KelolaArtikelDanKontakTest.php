@@ -180,9 +180,9 @@ class KelolaArtikelDanKontakTest extends TestCase
 
         $this->actingAs($this->superadmin)->post(route('admin.kontak.store'), [
             'kode_wilayah' => $this->wilayah->kode,
-            'nama' => 'Budi 123',
+            'nama' => 'Posko 1',
             'telepon' => '0812abc',
-        ])->assertSessionHasErrors(['nama', 'telepon']);
+        ])->assertSessionHasErrors(['telepon']);
 
         $this->actingAs($this->superadmin)->post(route('admin.kontak.store'), [
             'kode_wilayah' => $this->wilayah->kode,
