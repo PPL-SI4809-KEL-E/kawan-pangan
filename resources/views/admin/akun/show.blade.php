@@ -216,6 +216,7 @@
                         name="alasan_penolakan"
                         id="alasan_penolakan"
                         class="textarea"
+                        maxlength="255"
                         placeholder="Contoh: Surat tugas buram atau masa berlaku telah habis..."
                         required
                     >{{ old('alasan_penolakan') }}</textarea>

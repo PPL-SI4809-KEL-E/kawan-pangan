@@ -125,6 +125,20 @@ if (kodeWilayah) {
     });
 }
 
+// Klik ganda pada tombol simpan tidak boleh mengirim form dua kali.
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method !== 'post') return;
+    if (form.dataset.terkirim) {
+        event.preventDefault();
+        return;
+    }
+    form.dataset.terkirim = '1';
+});
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-terkirim]').forEach((form) => delete form.dataset.terkirim);
+});
+
 document.querySelector('[data-impor]')?.addEventListener('submit', (event) => {
     event.currentTarget.querySelector('button[type="submit"]').disabled = true;
     event.currentTarget.querySelector('[data-proses]').hidden = false;

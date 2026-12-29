@@ -606,3 +606,6 @@ a.tile:hover { border-color: var(--color-border-strong); box-shadow: var(--shado
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; scroll-behavior: auto !important; }
 }
+
+/* Navigasi halaman (dipakai panel dan halaman publik) */
+.wilayah-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }

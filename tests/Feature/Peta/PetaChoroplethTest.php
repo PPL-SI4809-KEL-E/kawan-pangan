@@ -308,11 +308,11 @@ class PetaChoroplethTest extends TestCase
 
         $ipUji = '198.51.100.77';
 
-        for ($i = 0; $i < 60; $i++) {
+        for ($i = 0; $i < 300; $i++) {
             $this->withServerVariables(['REMOTE_ADDR' => $ipUji])
                 ->getJson('/api/peta?level=1')
                 ->assertOk()
-                ->assertHeader('X-RateLimit-Limit', 60);
+                ->assertHeader('X-RateLimit-Limit', 300);
         }
 
         $res = $this->withServerVariables(['REMOTE_ADDR' => $ipUji])

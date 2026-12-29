@@ -88,7 +88,7 @@
                     <td class="num" data-label="Tersedia"><strong>{{ $angka($baris->tersedia) }}</strong></td>
                     <td class="num" data-label="Penggunaan harian (30 hari)">{{ $angka($est['pemakaian_harian']) }}</td>
                     <td class="num" data-label="Hari tersisa">{{ $est['hari'] === null ? '–' : $angka($est['hari']) }}</td>
-                    <td class="nowrap" data-label="Perkiraan habis">{{ $est['perkiraan_habis'] ?? '–' }}</td>
+                    <td class="nowrap" data-label="Perkiraan habis">{{ $est['perkiraan_habis'] ? \Illuminate\Support\Carbon::parse($est['perkiraan_habis'])->translatedFormat('d M Y') : '–' }}</td>
                     <td data-label="Status">{{ ucfirst(strtolower(str_replace('_', ' ', $est['status']))) }}
                         @if ($est['pesan']) <small>{{ $est['pesan'] }}</small> @endif
                     </td>

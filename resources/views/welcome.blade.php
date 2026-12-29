@@ -236,7 +236,7 @@
                         <li>
                             <p class="info-meta">{{ $item->kategori ?: 'Umum' }} · {{ ($item->diterbitkan_pada ?? $item->created_at)?->translatedFormat('d M Y') }}</p>
                             <h3><a href="{{ route('artikel.show', $item) }}">{{ $item->judul }}</a></h3>
-                            <p>{{ \Illuminate\Support\Str::limit($item->isi, 140) }}</p>
+                            <p>{{ $item->cuplikan(140) }}</p>
                         </li>
                     @endforeach
                 </ul>

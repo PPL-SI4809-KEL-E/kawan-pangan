@@ -24,7 +24,7 @@ class RencanaPengirimanRequest extends FormRequest
             fn ($baris) => is_array($baris) && array_key_exists('jumlah_dikirim', $baris)
                 ? ['jumlah_dikirim' => AngkaIndonesia::baca($baris['jumlah_dikirim'])] + $baris
                 : $baris,
-            $detail,
+            array_values($detail),
         )]);
     }
 

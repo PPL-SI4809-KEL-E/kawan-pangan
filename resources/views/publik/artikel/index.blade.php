@@ -59,7 +59,7 @@
                         </div>
                         <a href="{{ route('artikel.show', $item) }}" class="btn btn-sm btn-ghost">Baca</a>
                     </div>
-                    <p style="margin: 0;">{{ \Illuminate\Support\Str::limit($item->isi, 200) }}</p>
+                    <p style="margin: 0;">{{ $item->cuplikan(200) }}</p>
                 </article>
             @empty
                 <div class="card">
@@ -69,7 +69,9 @@
         </div>
 
         <div style="margin-top: 1.5rem;">
-            {{ $artikel->links() }}
+            @if ($artikel->hasPages())
+            @include('admin.partials.pagination', ['paginator' => $artikel, 'label' => 'artikel'])
+        @endif
         </div>
     </main>
 

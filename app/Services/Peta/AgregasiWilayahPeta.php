@@ -8,6 +8,7 @@ use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\Wilayah;
 use App\Services\LayananEstimasiStok;
+use App\Support\AngkaIndonesia;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -244,6 +245,7 @@ class AgregasiWilayahPeta
                 $jenisCss = match ($m->jenis) {
                     MutasiStok::JENIS_PENERIMAAN, MutasiStok::JENIS_RETUR => 'masuk',
                     MutasiStok::JENIS_RUSAK => 'rusak',
+                    MutasiStok::JENIS_PENYESUAIAN => 'penyesuaian',
                     default => 'keluar',
                 };
                 $labelAksi = match ($m->jenis) {
@@ -256,7 +258,7 @@ class AgregasiWilayahPeta
 
                 return [
                     'jenis' => $jenisCss,
-                    'judul' => sprintf('%s %s %s %s', $labelAksi, number_format((float) $m->jumlah, 0, ',', '.'), $m->satuan_komoditas, $m->nama_komoditas),
+                    'judul' => sprintf('%s %s %s %s', $labelAksi, AngkaIndonesia::tampil($m->jumlah), $m->satuan_komoditas, $m->nama_komoditas),
                     'waktu' => Carbon::parse($m->waktu)->toIso8601String(),
                 ];
             })

@@ -148,6 +148,9 @@
                                     <td class="actions num" data-label="Jumlah dikirim">
                                         {{ rtrim(rtrim(number_format((float) $item->jumlah_dikirim, 3, ',', '.'), '0'), ',') }}
                                         {{ $item->komoditas?->satuan ?? '' }}
+                                        @if ($terima = $penerimaan[$item->komoditas_id] ?? null)
+                                            <br><small>Diterima {{ \App\Support\AngkaIndonesia::tampil($terima->jumlah_diterima) }} {{ $item->komoditas?->satuan }}@if ($terima->alasan_selisih) · {{ $terima->alasan_selisih }}@endif</small>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

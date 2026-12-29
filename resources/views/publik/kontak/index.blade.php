@@ -99,7 +99,9 @@
                 </table>
             </div>
 
-            {{ $kontak->links() }}
+            @if ($kontak->hasPages())
+            @include('admin.partials.pagination', ['paginator' => $kontak, 'label' => 'kontak'])
+        @endif
         </div>
     </main>
 

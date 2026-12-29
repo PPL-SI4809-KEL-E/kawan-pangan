@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\StatusAkun;
 use App\Models\Cadangan;
+use App\Models\DetailPengiriman;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
@@ -31,10 +32,13 @@ class LayananPersetujuanPengiriman
             : $pengiriman;
         $waktuSetuju = $waktu !== null ? Carbon::instance($waktu) : Carbon::now();
 
-        return DB::transaction(function () use ($pengirimanId, $penyetuju, $waktuSetuju): Pengiriman {
+        // Dibaca sebelum transaksi: di MySQL, pembacaan biasa pertama di dalam transaksi membekukan data
+        // yang terlihat, sehingga cadangan yang baru dibuat persetujuan lain tidak ikut terhitung.
+        $komoditasIds = DetailPengiriman::where('pengiriman_id', $pengirimanId)->pluck('komoditas_id')->all();
+
+        return DB::transaction(function () use ($pengirimanId, $penyetuju, $waktuSetuju, $komoditasIds): Pengiriman {
             /** @var Pengiriman|null $terkunci */
-            $terkunci = Pengiriman::with(['gudangAsal.instansi', 'detail.komoditas'])
-                ->whereKey($pengirimanId)
+            $terkunci = Pengiriman::whereKey($pengirimanId)
                 ->lockForUpdate()
                 ->first();
 
@@ -43,6 +47,14 @@ class LayananPersetujuanPengiriman
                     'pengiriman_id' => ['Data pengiriman tidak ditemukan.'],
                 ]);
             }
+
+            // Kunci stok dulu, baru baca data lain, supaya dua persetujuan bersamaan tidak memakai stok yang sama.
+            Stok::where('gudang_id', $terkunci->gudang_asal_id)
+                ->whereIn('komoditas_id', $komoditasIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+            $terkunci->load(['gudangAsal.instansi', 'detail.komoditas']);
 
             $modelPenyetuju = $this->validasiPenyetuju($penyetuju, $terkunci);
             $this->validasiStatusDanDetail($terkunci);

@@ -25,6 +25,9 @@
             <label for="lampiran">Foto atau dokumen pendukung</label>
             <input class="input" type="file" id="lampiran" name="lampiran[]" multiple accept="application/pdf,image/jpeg,image/png">
             <span class="field-help">Maksimal 3 berkas PDF, JPG, atau PNG, masing-masing {{ \App\Support\BatasUnggahan::LABEL }}.</span>
+            @if ($errors->any())
+                <span class="field-error">Bila tadi sudah memilih berkas, pilih lagi sebelum mengirim.</span>
+            @endif
             @foreach (array_merge($errors->get('lampiran'), ...array_values($errors->get('lampiran.*'))) as $pesan)
                 <span class="field-error">{{ $pesan }}</span>
             @endforeach

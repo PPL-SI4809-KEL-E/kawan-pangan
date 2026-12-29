@@ -573,6 +573,8 @@ class LayananRekomendasiGudang
     {
         $perbandingan = [
             ((int) $b['memenuhi_semua']) <=> ((int) $a['memenuhi_semua']),
+            // Gudang yang stoknya kosong untuk kebutuhan ini tidak boleh mengalahkan gudang yang masih punya isi.
+            bccomp((string) $b['total_terpenuhi'], '0', 3) <=> bccomp((string) $a['total_terpenuhi'], '0', 3),
             ((int) ($b['dalam_cakupan'] ?? true)) <=> ((int) ($a['dalam_cakupan'] ?? true)),
             ((int) $b['is_utama']) <=> ((int) $a['is_utama']),
             ((int) ($b['sama_kabupaten'] ?? false)) <=> ((int) ($a['sama_kabupaten'] ?? false)),

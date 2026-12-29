@@ -83,6 +83,9 @@ class DrafPenerimaanController extends Controller
                     'foto' => ['sometimes', 'array', 'min:1', 'max:3'],
                     'foto.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
                 ], [
+                    'item.*.jumlah.required' => 'Isi jumlah diterima untuk setiap komoditas. Tulis 0 bila tidak ada yang diterima.',
+                    'item.*.jumlah.regex' => 'Jumlah diterima harus berupa angka 0 atau lebih, maksimal 3 angka di belakang koma.',
+                    'foto.max' => 'Foto bukti maksimal 3.',
                     'foto.*.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
                     'foto.*.max' => 'Ukuran setiap foto maksimal '.BatasUnggahan::LABEL.'.',
                     'foto.*.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',

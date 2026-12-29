@@ -40,7 +40,8 @@
                 </p>
                 <h1 style="margin: 0;">{{ $artikel->judul }}</h1>
             </div>
-            <div style="white-space: pre-line;">{{ $artikel->isi }}</div>
+            {{-- Teks penulis di-escape dulu, baru penanda ## dan - diubah menjadi subjudul dan poin. --}}
+        <div class="artikel-isi">{!! \Illuminate\Support\Str::markdown(e($artikel->isi), ['allow_unsafe_links' => false, 'renderer' => ['soft_break' => "<br>\n"]]) !!}</div>
         </article>
     </main>
 

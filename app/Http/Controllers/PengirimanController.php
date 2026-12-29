@@ -11,6 +11,7 @@ use App\Services\LayananPersetujuanPengiriman;
 use App\Support\BatasUnggahan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -103,6 +104,11 @@ class PengirimanController extends Controller
 
         return view('panel.pengiriman.show', [
             'pengiriman' => $pengiriman,
+            'penerimaan' => DB::table('detail_penerimaan')
+                ->join('penerimaan', 'penerimaan.id', '=', 'detail_penerimaan.penerimaan_id')
+                ->where('penerimaan.pengiriman_id', $pengiriman->id)
+                ->get(['komoditas_id', 'jumlah_diterima', 'alasan_selisih'])
+                ->keyBy('komoditas_id'),
             'prefixRute' => $user->prefixRutePengiriman(),
             'bolehSetujui' => $user->can('approve', $pengiriman)
                 && $pengiriman->status === Pengiriman::STATUS_DIRENCANAKAN,
