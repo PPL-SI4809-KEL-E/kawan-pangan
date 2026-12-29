@@ -177,6 +177,18 @@ class KelolaArtikelDanKontakTest extends TestCase
             'jabatan' => str_repeat('b', 51),
             'email' => str_repeat('c', 40).'@example.com',
         ])->assertSessionHasErrors(['nama', 'jabatan', 'email']);
+
+        $this->actingAs($this->superadmin)->post(route('admin.kontak.store'), [
+            'kode_wilayah' => $this->wilayah->kode,
+            'nama' => 'Budi 123',
+            'telepon' => '0812abc',
+        ])->assertSessionHasErrors(['nama', 'telepon']);
+
+        $this->actingAs($this->superadmin)->post(route('admin.kontak.store'), [
+            'kode_wilayah' => $this->wilayah->kode,
+            'nama' => 'Posko Pangan',
+            'telepon' => '---',
+        ])->assertSessionHasErrors(['telepon']);
     }
 
     public function test_halaman_publik_artikel_dan_kontak_tanpa_login(): void

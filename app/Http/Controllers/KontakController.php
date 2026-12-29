@@ -131,9 +131,9 @@ class KontakController extends Controller
     {
         $rules = [
             'kode_wilayah' => ['required', 'string', 'exists:wilayah,kode'],
-            'nama' => ['required', 'string', 'max:60'],
+            'nama' => ['required', 'string', 'max:60', 'not_regex:/\d/'],
             'jabatan' => ['nullable', 'string', 'max:50'],
-            'telepon' => ['nullable', 'string', 'max:14'],
+            'telepon' => ['nullable', 'string', 'max:14', 'regex:/^[+]?[0-9][0-9\s-]*$/'],
             'email' => ['nullable', 'email', 'max:50'],
         ];
 
@@ -141,6 +141,9 @@ class KontakController extends Controller
             $rules['instansi_id'] = ['nullable', 'integer', 'exists:instansi,id'];
         }
 
-        return $request->validate($rules);
+        return $request->validate($rules, [
+            'nama.not_regex' => 'Nama tidak boleh mengandung angka.',
+            'telepon.regex' => 'Nomor telepon hanya boleh berisi angka, spasi, +, atau -.',
+        ]);
     }
 }

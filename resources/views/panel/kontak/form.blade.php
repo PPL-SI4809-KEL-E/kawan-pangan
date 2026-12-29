@@ -60,7 +60,7 @@
 
             <div class="field @error('telepon') has-error @enderror">
                 <label for="telepon">Telepon</label>
-                <input class="input" id="telepon" name="telepon" type="text" maxlength="14" value="{{ old('telepon', $kontak->telepon) }}">
+                <input class="input" id="telepon" name="telepon" type="tel" inputmode="tel" maxlength="14" value="{{ old('telepon', $kontak->telepon) }}">
                 @error('telepon') <span class="field-error">{{ $message }}</span> @enderror
             </div>
 
