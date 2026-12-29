@@ -237,8 +237,10 @@ class DrafPenerimaanController extends Controller
                     $this->stok->ambilAtauBuatStok($gudang, $item->komoditas_id),
                     $isian['jumlah'],
                     $pencatat,
-                    refOperasi: $ref.'-'.$item->komoditas_id,
-                    pengirimanId: $pengiriman->id,
+                    [
+                        'ref_operasi' => $ref.'-'.$item->komoditas_id,
+                        'pengiriman_id' => $pengiriman->id,
+                    ],
                 );
             }
         }
