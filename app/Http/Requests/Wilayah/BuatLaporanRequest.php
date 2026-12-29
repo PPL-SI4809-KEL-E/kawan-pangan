@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Wilayah;
 
 use App\Models\Laporan;
+use App\Support\BatasUnggahan;
 use Illuminate\Validation\Rule;
 
 /**
@@ -30,7 +31,7 @@ class BuatLaporanRequest extends UbahLaporanRequest
         return parent::rules() + [
             'aksi' => ['required', Rule::in([self::AKSI_DRAF, self::AKSI_AJUKAN])],
             'lampiran' => ['nullable', 'array', 'max:'.self::MAKS_LAMPIRAN],
-            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
         ];
     }
 
@@ -43,8 +44,8 @@ class BuatLaporanRequest extends UbahLaporanRequest
             'aksi.*' => 'Pilih simpan sebagai draf atau ajukan laporan.',
             'lampiran.max' => 'Maksimal '.self::MAKS_LAMPIRAN.' berkas lampiran.',
             'lampiran.*.mimes' => 'Lampiran harus berformat PDF, JPG, atau PNG.',
-            'lampiran.*.max' => 'Ukuran setiap lampiran maksimal 5 MB.',
-            'lampiran.*.uploaded' => 'Lampiran gagal diunggah. Pastikan ukurannya maksimal 5 MB.',
+            'lampiran.*.max' => 'Ukuran setiap lampiran maksimal '.BatasUnggahan::LABEL.'.',
+            'lampiran.*.uploaded' => 'Lampiran gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
         ];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Komoditas;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Services\LayananStok;
+use App\Support\AngkaIndonesia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,7 @@ class MutasiStokController extends Controller
     public function store(Request $request, LayananStok $layanan): RedirectResponse
     {
         $this->pastikanPengelola($request);
+        $request->merge(['jumlah' => AngkaIndonesia::baca($request->input('jumlah'))]);
 
         $data = $request->validate([
             'gudang_id' => ['required', 'integer', Rule::exists('gudang', 'id')->where('instansi_id', $request->user()->instansi_id)],

@@ -6,4 +6,6 @@ return [
 
     // PSKE-147 · Kata sandi akun demo untuk `php artisan kawan:data-demo`.
     'demo_password' => env('DEMO_PASSWORD'),
+
+    'estimasi_hari_riwayat' => env('ESTIMASI_HARI_RIWAYAT', 30),
 ];

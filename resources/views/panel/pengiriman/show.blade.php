@@ -5,11 +5,11 @@
 
 @push('head')
 <style>
-  .kirim-detail-grid { display: grid; gap: var(--space-4); }
+  .kirim-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .kirim-meta-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin: 0; }
   .kirim-meta-list dt { font-size: var(--font-size-xs); color: var(--color-text-muted); }
   .kirim-meta-list dd { margin: 2px 0 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
-  .kirim-jenis-grid { display: grid; gap: var(--space-2); }
+  .kirim-jenis-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .kirim-jenis-opsi { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer; }
   .kirim-jenis-opsi:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
   .kirim-jenis-opsi input { margin-top: 3px; accent-color: var(--color-primary); }
@@ -134,7 +134,7 @@
                 <p class="text-sm text-muted">Belum ada item komoditas tercatat.</p>
             @else
                 <div class="table-wrap">
-                    <table class="table">
+                    <table class="table table-kartu">
                         <thead>
                             <tr>
                                 <th scope="col">Komoditas</th>
@@ -144,8 +144,8 @@
                         <tbody>
                             @foreach ($pengiriman->detail as $item)
                                 <tr>
-                                    <td><strong>{{ $item->komoditas?->nama ?? 'Komoditas #'.$item->komoditas_id }}</strong></td>
-                                    <td class="actions num">
+                                    <td data-label="Komoditas"><strong>{{ $item->komoditas?->nama ?? 'Komoditas #'.$item->komoditas_id }}</strong></td>
+                                    <td class="actions num" data-label="Jumlah dikirim">
                                         {{ rtrim(rtrim(number_format((float) $item->jumlah_dikirim, 3, ',', '.'), '0'), ',') }}
                                         {{ $item->komoditas?->satuan ?? '' }}
                                     </td>
@@ -167,7 +167,7 @@
                     <span class="text-xs text-muted num">{{ $pengiriman->cadangan->count() }} baris</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="table">
+                    <table class="table table-kartu">
                         <thead>
                             <tr>
                                 <th scope="col">Komoditas</th>
@@ -190,13 +190,13 @@
                                     default => $cadangan->status,
                                 })
                                 <tr>
-                                    <td><strong>{{ $cadangan->stok?->komoditas?->nama ?? 'Stok #'.$cadangan->stok_id }}</strong></td>
-                                    <td class="actions num">
+                                    <td data-label="Komoditas"><strong>{{ $cadangan->stok?->komoditas?->nama ?? 'Stok #'.$cadangan->stok_id }}</strong></td>
+                                    <td class="actions num" data-label="Jumlah dicadangkan">
                                         {{ rtrim(rtrim(number_format((float) $cadangan->jumlah, 3, ',', '.'), '0'), ',') }}
                                         {{ $cadangan->stok?->komoditas?->satuan ?? '' }}
                                     </td>
-                                    <td><span class="badge {{ $kelasCadangan }}">{{ $labelCadangan }}</span></td>
-                                    <td class="num">{{ $cadangan->dibuat_pada ? $cadangan->dibuat_pada->translatedFormat('d M Y, H:i') : '-' }}</td>
+                                    <td data-label="Status"><span class="badge {{ $kelasCadangan }}">{{ $labelCadangan }}</span></td>
+                                    <td class="num" data-label="Dicatat pada">{{ $cadangan->dibuat_pada ? $cadangan->dibuat_pada->translatedFormat('d M Y, H:i') : '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -208,7 +208,7 @@
 
     {{-- Aksi 0: Setujui Pengiriman (DIRENCANAKAN -> DISETUJUI + Cadangan AKTIF) --}}
     @if (! empty($bolehSetujui))
-        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}" data-confirm="Setujui pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Stok gudang asal langsung dicadangkan sesuai jumlah muatan." data-confirm-tombol="Ya, setujui">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -231,7 +231,7 @@
 
     {{-- Aksi 1: Berangkatkan Pengiriman (DISETUJUI -> DIKIRIM) --}}
     @if ($bolehBerangkatkan)
-        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}" data-confirm="Berangkatkan pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Stok gudang asal langsung berkurang, dan pengiriman tidak bisa dibatalkan lagi." data-confirm-tombol="Ya, berangkatkan">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -265,7 +265,7 @@
 
     {{-- Aksi Pembatalan Pengiriman (DIRENCANAKAN / DISETUJUI -> DIBATALKAN + Lepas Cadangan) --}}
     @if (! empty($bolehBatalkan))
-        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}" data-confirm="Batalkan pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Pengiriman yang dibatalkan tidak bisa dijalankan lagi. Cadangan stoknya, jika ada, kembali tersedia." data-confirm-tombol="Ya, batalkan pengiriman" data-confirm-bahaya>
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -306,7 +306,7 @@
 
     {{-- Aksi 2: Update Checkpoint (DIKIRIM -> PERJALANAN / TIBA) --}}
     @if ($bolehUpdateCheckpoint)
-        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" enctype="multipart/form-data">
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" data-confirm="Simpan checkpoint ini?" data-confirm-pesan="Checkpoint langsung tampil di halaman lacak dan tidak bisa diubah lagi." data-confirm-tombol="Ya, simpan" enctype="multipart/form-data">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -369,7 +369,7 @@
                         <input type="file" id="foto-cp" name="foto" accept="image/jpeg,image/png" capture="environment">
                         <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
                         <span class="dropzone-title">Ambil foto atau pilih gambar</span>
-                        <span class="dropzone-hint">JPG atau PNG, maksimal 5 MB.</span>
+                        <span class="dropzone-hint">JPG atau PNG, maksimal {{ \App\Support\BatasUnggahan::LABEL }}.</span>
                     </label>
                     <span class="kirim-foto-preview" id="nama-foto-cp" hidden></span>
                     @error('foto')<span class="field-error">{{ $message }}</span>@enderror

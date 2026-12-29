@@ -61,6 +61,23 @@ class BuatAjukanLaporanTest extends TestCase
     }
 
     #[Test]
+    public function angka_dengan_titik_ribuan_tidak_terbaca_sebagai_desimal(): void
+    {
+        $harapan = ['1.000' => '1000.000', '12.500,5' => '12500.500', '1.250.000' => '1250000.000', '12,125' => '12.125', '0.125' => '0.125'];
+        $this->actingAs($this->kepalaWilayah('32.04.12'));
+
+        foreach ($harapan as $ditulis => $tersimpan) {
+            $this->post(route('panel.wilayah.laporan.store'), $this->isian(['detail' => [
+                ['komoditas_id' => $this->komoditas()->id, 'jumlah_dibutuhkan' => $ditulis, 'stok_dilaporkan' => $ditulis],
+            ]]))->assertSessionHasNoErrors();
+
+            $detail = Laporan::latest('id')->first()->detail()->sole();
+            $this->assertSame($tersimpan, $detail->jumlah_dibutuhkan, "Ditulis {$ditulis}");
+            $this->assertSame($tersimpan, $detail->stok_dilaporkan, "Ditulis {$ditulis}");
+        }
+    }
+
+    #[Test]
     public function laporan_bisa_langsung_diajukan_dengan_lampiran_privat(): void
     {
         $this->actingAs($this->kepalaWilayah())
@@ -128,5 +145,17 @@ class BuatAjukanLaporanTest extends TestCase
             ->get(route('panel.wilayah.laporan.create'))->assertForbidden();
 
         $this->assertSame(Laporan::STATUS_DRAF, $laporan->fresh()->status);
+    }
+
+    #[Test]
+    public function lampiran_100_mb_diterima_dan_lebih_dari_itu_ditolak(): void
+    {
+        $kirim = fn (int $kb) => $this->post(route('panel.wilayah.laporan.store'), $this->isian([
+            'lampiran' => [UploadedFile::fake()->create('surat.pdf', $kb, 'application/pdf')],
+        ]));
+
+        $this->actingAs($this->kepalaWilayah('32.04.12'));
+        $kirim(102401)->assertSessionHasErrors(['lampiran.0' => 'Ukuran setiap lampiran maksimal 100 MB.']);
+        $kirim(102400)->assertSessionHasNoErrors();
     }
 }

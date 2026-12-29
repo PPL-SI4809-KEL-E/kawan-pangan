@@ -43,7 +43,7 @@
     };
 @endphp
 
-<form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" novalidate>
+<form class="sheet mutasi-form" method="POST" action="{{ route('panel.instansi.stok.mutasi.store') }}" data-confirm="Simpan mutasi stok ini?" data-confirm-pesan="Saldo stok langsung berubah dan mutasi tidak bisa dihapus. Periksa lagi komoditas dan jumlahnya." data-confirm-tombol="Ya, simpan" novalidate>
     @csrf
     {{-- Token lama dipakai lagi hanya bila belum tercatat; kalau bentrok dengan mutasi lain, pakai token baru. --}}
     <input type="hidden" name="ref_operasi" value="{{ $errors->has('ref_operasi') ? $refOperasi : old('ref_operasi', $refOperasi) }}">
@@ -133,10 +133,10 @@
             <div class="field @error('jumlah') has-error @enderror">
                 <label for="jumlah" id="label-jumlah">Jumlah <span class="required">*</span></label>
                 <div class="qty">
-                    <input class="input" id="jumlah" name="jumlah" type="number" inputmode="decimal" min="0" step="0.001" value="{{ old('jumlah') }}" required aria-describedby="bantuan-jumlah">
+                    <input class="input" id="jumlah" name="jumlah" type="text" inputmode="decimal" autocomplete="off" value="{{ str_replace('.', ',', (string) old('jumlah')) }}" required aria-describedby="bantuan-jumlah">
                     <span class="qty-unit" id="satuan-jumlah"></span>
                 </div>
-                <span class="field-help" id="bantuan-jumlah">Boleh desimal sampai 3 angka, misalnya 12,5.</span>
+                <span class="field-help" id="bantuan-jumlah">Seribu boleh ditulis 1000 atau 1.000. Desimal pakai koma, misalnya 12,5.</span>
                 @error('jumlah')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="field @error('keterangan') has-error @enderror">
@@ -159,7 +159,7 @@
 <style>
     .mutasi-jenis { margin: 0; border: 0; border-top: 1px solid var(--color-border); min-width: 0; }
     .mutasi-legend { float: left; width: 100%; margin-bottom: var(--space-3); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); }
-    .mutasi-pilihan { clear: both; display: grid; gap: var(--space-2); }
+    .mutasi-pilihan { clear: both; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
     .mutasi-opsi { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); cursor: pointer; transition: border-color var(--duration) ease, box-shadow var(--duration) ease; }
     .mutasi-opsi input { margin-top: 3px; flex: none; }
     .mutasi-opsi span { display: grid; gap: 2px; font-size: var(--font-size-sm); }
@@ -223,7 +223,7 @@
             label.firstChild.textContent = opname ? 'Jumlah fisik hasil hitung ' : 'Jumlah ';
             bantuan.textContent = opname
                 ? 'Isi total stok yang benar-benar ada di gudang sekarang, bukan selisihnya.'
-                : 'Boleh desimal sampai 3 angka, misalnya 12,5.';
+                : 'Seribu boleh ditulis 1000 atau 1.000. Desimal pakai koma, misalnya 12,5.';
         };
         gudang?.addEventListener('change', perbaruiInfoStok);
         komoditas.addEventListener('change', perbaruiSatuan);

@@ -7,6 +7,7 @@ use App\Models\Cadangan;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
+use App\Support\AngkaIndonesia;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -207,7 +208,7 @@ class LayananPersetujuanPengiriman
                 $pesanError[] = sprintf(
                     'Stok %s tidak tersedia di gudang asal (dibutuhkan %s%s).',
                     $namaKomoditas,
-                    $jumlahDiminta,
+                    AngkaIndonesia::tampil($jumlahDiminta),
                     $satuan,
                 );
 
@@ -220,19 +221,19 @@ class LayananPersetujuanPengiriman
                     ? sprintf(
                         'Stok tersedia %s (%s%s; %s%s sedang dicadangkan pengiriman aktif) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
                         $namaKomoditas,
-                        $ringkasan['tersedia'],
+                        AngkaIndonesia::tampil($ringkasan['tersedia']),
                         $satuan,
-                        $ringkasan['cadangan_aktif'],
+                        AngkaIndonesia::tampil($ringkasan['cadangan_aktif']),
                         $satuan,
-                        $jumlahDiminta,
+                        AngkaIndonesia::tampil($jumlahDiminta),
                         $satuan,
                     )
                     : sprintf(
                         'Stok tersedia %s (%s%s) tidak mencukupi untuk menyetujui pengiriman (%s%s).',
                         $namaKomoditas,
-                        $ringkasan['tersedia'],
+                        AngkaIndonesia::tampil($ringkasan['tersedia']),
                         $satuan,
-                        $jumlahDiminta,
+                        AngkaIndonesia::tampil($jumlahDiminta),
                         $satuan,
                     );
 

@@ -8,6 +8,7 @@ use App\Models\CakupanGudang;
 use App\Models\Gudang;
 use App\Models\Instansi;
 use App\Models\Komoditas;
+use App\Models\Laporan;
 use App\Models\MutasiStok;
 use App\Models\Stok;
 use App\Models\User;
@@ -302,6 +303,82 @@ class DetailStokWilayahTest extends TestCase
         $res->assertSee('"kelengkapan_gudang"', false);
         $res->assertSee('"skenario_teoretis"', false);
         $res->assertSee('"penggunaan_harian"', false);
+    }
+
+    public function test_kebutuhan_harian_tersedia_meski_stok_wilayah_belum_tercatat(): void
+    {
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat', 'kode_induk' => null, 'jumlah_penduduk' => 1000]);
+        $beras = new Komoditas(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $beras->forceFill(['kebutuhan_per_kapita_harian' => '0.250', 'aktif' => true])->save();
+
+        $url = '/api/peta?level=1&komoditas_id='.$beras->id.'&indikator=kebutuhan';
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('wilayah.0.status', 'tanpa_data')
+            ->assertJsonPath('wilayah.0.komoditas', [])
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.status', 'netral')
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.kebutuhan_harian', 250)
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.hari', null)
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.status', 'tanpa_data')
+            ->assertJsonPath('wilayah.0.skenario_teoretis.komoditas.0.pesan', 'Belum ada stok tercatat.');
+
+        $laporan = Laporan::create([
+            'kode_laporan' => 'LAP-KEBUTUHAN-TANPA-STOK',
+            'pelapor_id' => User::factory()->kepalaWilayah('32')->create()->id,
+            'kode_wilayah' => '32',
+            'jenis' => 'KEKURANGAN_STOK',
+            'deskripsi' => 'Kebutuhan beras sebelum stok tercatat.',
+            'urgensi' => 'DARURAT',
+            'status' => Laporan::STATUS_DIAJUKAN,
+            'dibuat_pada' => now(),
+        ]);
+        $laporan->detail()->create(['komoditas_id' => $beras->id, 'jumlah_dibutuhkan' => 12]);
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.kebutuhan_harian', 250)
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.hari_teoretis', null)
+            ->assertJsonPath('wilayah.0.indikator_kebutuhan.status', 'kritis');
+    }
+
+    public function test_periode_demo_satu_hari_menghitung_penyaluran_pada_tanggal_acuan_saja(): void
+    {
+        $acuan = Carbon::today();
+        [$instansi, $pencatat] = $this->buatInstansiDanPencatat();
+        Wilayah::create(['kode' => '32', 'nama' => 'Jawa Barat', 'kode_induk' => null]);
+        $gudang = Gudang::create([
+            'nama' => 'Gudang Demo',
+            'instansi_id' => $instansi->id,
+            'kode_wilayah' => '32',
+            'alamat' => 'Bandung',
+            'latitude' => '-6.91',
+            'longitude' => '107.59',
+            'aktif' => true,
+        ]);
+        $beras = Komoditas::create(['nama' => 'Beras Medium', 'satuan' => 'kg']);
+        $stok = $this->buatStokDenganPenyaluran($gudang, $beras, $pencatat, 50, 99, 1, $acuan, 'DEMO-KEMARIN');
+        $stok->mutasi()->create([
+            'jenis' => MutasiStok::JENIS_PENYALURAN,
+            'jumlah' => '10',
+            'saldo_setelah' => '50',
+            'waktu' => $acuan->copy()->setHour(8)->format('Y-m-d H:i:s.000'),
+            'pencatat_id' => $pencatat->id,
+            'ref_operasi' => 'DEMO-HARI-INI',
+        ]);
+
+        $this->getJson('/api/peta?level=1')
+            ->assertOk()
+            ->assertJsonPath('periode_riwayat_hari', 30)
+            ->assertJsonPath('wilayah.0.status', 'riwayat_kurang');
+
+        config(['kawan_pangan.estimasi_hari_riwayat' => 1]);
+        $this->getJson('/api/peta?level=1')
+            ->assertOk()
+            ->assertJsonPath('periode_riwayat_hari', 1)
+            ->assertJsonPath('wilayah.0.komoditas.0.penggunaan_harian', 10)
+            ->assertJsonPath('wilayah.0.hari', 5)
+            ->assertJsonPath('wilayah.0.status', 'kritis')
+            ->assertJsonPath('wilayah.0.jumlah_gudang_lengkap', 1);
     }
 
     /**

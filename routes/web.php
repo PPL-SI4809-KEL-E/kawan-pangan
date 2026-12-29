@@ -51,6 +51,8 @@ Route::get('/lacak', [LacakPengirimanController::class, 'index'])
 Route::get('/artikel', [ArtikelPublikController::class, 'index'])->name('artikel.index');
 Route::get('/artikel/{artikel}', [ArtikelPublikController::class, 'show'])->whereNumber('artikel')->name('artikel.show');
 Route::get('/kontak', [KontakPublikController::class, 'index'])->name('kontak.index');
+// PBI-26 · Pilihan wilayah untuk pencarian kontak bertingkat (PSKE-151).
+Route::get('/kontak/opsi-wilayah', [KontakPublikController::class, 'opsiWilayah'])->name('kontak.opsi-wilayah');
 
 // PBI-04 & PBI-05 · Autentikasi Pengunjung (Tamu)
 Route::middleware('guest')->group(function () {
@@ -72,6 +74,12 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
+
+// PBI-29 / PSKE-161 · Tandai notifikasi sebagai sudah dibaca oleh penerimanya
+Route::post('/panel/notifikasi/{notifikasi}/dibaca', [PanelController::class, 'tandaiNotifikasiDibaca'])
+    ->middleware('auth')
+    ->whereNumber('notifikasi')
+    ->name('panel.notifikasi.dibaca');
 
 // PBI-04 · Panel Sederhana per Role (PSKE-31)
 Route::middleware(['auth', 'role:SUPERADMIN'])->prefix('admin')->name('admin.')->group(function () {
@@ -178,6 +186,7 @@ Route::middleware(SuperadminAktif::class)->prefix('admin')->name('admin.')->grou
         Route::post('/{user}/aktivasi', [AkunController::class, 'aktivasi'])->name('aktivasi');
         Route::post('/{user}/tolak', [AkunController::class, 'tolak'])->name('tolak');
         Route::post('/{user}/nonaktifkan', [AkunController::class, 'nonaktifkan'])->name('nonaktifkan');
+        Route::post('/{user}/aktifkan-lagi', [AkunController::class, 'aktifkanLagi'])->name('aktifkan-lagi');
     });
 
     Route::get('ambang-status', [AmbangStatusController::class, 'edit'])->name('ambang-status.edit');

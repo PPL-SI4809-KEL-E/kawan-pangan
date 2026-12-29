@@ -147,14 +147,14 @@ class PemetaanGudangPeta
     }
 
     /**
-     * Hitung jumlah gudang unik yang seluruh baris stok aktifnya memiliki riwayat pencatatan >= 30 hari.
+     * Hitung gudang yang seluruh baris stok aktifnya memenuhi minimum riwayat.
      *
      * @param  array<int, int>  $gudangIds
      * @param  Collection<int, Collection<int, Stok>>  $stokGrouped
      */
     public function hitungJumlahGudangLengkap(array $gudangIds, Collection $stokGrouped, Carbon $acuan): int
     {
-        $acuanAwalHari = $acuan->copy()->startOfDay();
+        $periode = LayananEstimasiStok::periodeRiwayat();
         $lengkap = 0;
 
         foreach ($gudangIds as $gudangId) {
@@ -163,16 +163,9 @@ class PemetaanGudangPeta
                 continue;
             }
 
-            $semuaLengkap = $stokGudang->every(function (Stok $barisStok) use ($acuanAwalHari) {
-                $mulai = $barisStok->mulai_pencatatan_lengkap ?? $barisStok->penyaluran_pertama;
-                if (! $mulai) {
-                    return false;
-                }
-
-                $umur = (int) Carbon::parse($mulai)->startOfDay()->diffInDays($acuanAwalHari) + 1;
-
-                return $umur >= LayananEstimasiStok::MINIMUM_HARI_RIWAYAT;
-            });
+            $semuaLengkap = $stokGudang->every(
+                fn (Stok $stok): bool => LayananEstimasiStok::umurRiwayat($stok, $acuan) >= $periode,
+            );
 
             if ($semuaLengkap) {
                 $lengkap++;

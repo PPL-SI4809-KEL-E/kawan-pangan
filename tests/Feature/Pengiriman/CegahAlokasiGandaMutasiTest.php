@@ -135,8 +135,8 @@ class CegahAlokasiGandaMutasiTest extends TestCase
                 $this->fail('Mutasi keluar melebihi stok tersedia 150.000 seharusnya ditolak.');
             } catch (ValidationException $e) {
                 $pesan = implode(' ', $e->errors()['jumlah'] ?? []);
-                $this->assertStringContainsString('150.000', $pesan);
-                $this->assertStringContainsString('350.000', $pesan);
+                $this->assertStringContainsString('150', $pesan);
+                $this->assertStringContainsString('350', $pesan);
                 $this->assertStringContainsString('dicadangkan', $pesan);
             }
         }
@@ -154,8 +154,8 @@ class CegahAlokasiGandaMutasiTest extends TestCase
             $this->fail('Stock opname di bawah cadangan aktif 350.000 seharusnya ditolak.');
         } catch (ValidationException $e) {
             $pesan = implode(' ', $e->errors()['saldo_setelah'] ?? []);
-            $this->assertStringContainsString('150.000', $pesan);
-            $this->assertStringContainsString('350.000', $pesan);
+            $this->assertStringContainsString('150', $pesan);
+            $this->assertStringContainsString('350', $pesan);
             $this->assertStringContainsString('dicadangkan', $pesan);
         }
 

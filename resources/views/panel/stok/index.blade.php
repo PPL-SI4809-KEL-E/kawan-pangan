@@ -59,8 +59,8 @@
     </div>
 </form>
 
-<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar stok, geser untuk melihat semua kolom">
-    <table class="table table-kartu">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar stok">
+    <table class="table table-kartu table-padat">
         <thead>
             <tr>
                 <th scope="col">Komoditas</th>
@@ -88,7 +88,7 @@
                     <td class="num" data-label="Tersedia"><strong>{{ $angka($baris->tersedia) }}</strong></td>
                     <td class="num" data-label="Penggunaan harian (30 hari)">{{ $angka($est['pemakaian_harian']) }}</td>
                     <td class="num" data-label="Hari tersisa">{{ $est['hari'] === null ? '–' : $angka($est['hari']) }}</td>
-                    <td data-label="Perkiraan habis">{{ $est['perkiraan_habis'] ?? '–' }}</td>
+                    <td class="nowrap" data-label="Perkiraan habis">{{ $est['perkiraan_habis'] ?? '–' }}</td>
                     <td data-label="Status">{{ ucfirst(strtolower(str_replace('_', ' ', $est['status']))) }}
                         @if ($est['pesan']) <small>{{ $est['pesan'] }}</small> @endif
                     </td>

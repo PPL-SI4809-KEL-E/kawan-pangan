@@ -134,7 +134,7 @@ if (form) {
         if (!file) return 'Surat tugas wajib diunggah.';
         const ext = file.name.split('.').pop().toLowerCase();
         if (!EKSTENSI.includes(ext) || (file.type && !MIME.includes(file.type))) return 'Format surat tugas harus PDF atau JPG.';
-        if (file.size > maksByte) return `Ukuran surat tugas ${formatUkuran(file.size)}, maksimal 2 MB.`;
+        if (file.size > maksByte) return `Ukuran surat tugas ${formatUkuran(file.size)}, maksimal ${maksByte / 1024 / 1024} MB.`;
         return '';
     }
 

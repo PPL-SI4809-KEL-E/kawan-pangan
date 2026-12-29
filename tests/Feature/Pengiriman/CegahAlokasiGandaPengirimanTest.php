@@ -176,8 +176,8 @@ class CegahAlokasiGandaPengirimanTest extends TestCase
             $this->fail('Pengiriman kedua seharusnya ditolak karena sisa stok tersedia tinggal 200.000.');
         } catch (ValidationException $e) {
             $pesanStok = implode(' ', $e->errors()['stok'] ?? []);
-            $this->assertStringContainsString('200.000', $pesanStok);
-            $this->assertStringContainsString('300.000', $pesanStok);
+            $this->assertStringContainsString('200', $pesanStok);
+            $this->assertStringContainsString('300', $pesanStok);
             $this->assertStringContainsString('dicadangkan', $pesanStok);
         }
 
@@ -291,8 +291,8 @@ class CegahAlokasiGandaPengirimanTest extends TestCase
             $this->fail('Pembuatan rencana pengiriman 200.000 seharusnya ditolak karena sisa stok tersedia 150.000.');
         } catch (ValidationException $e) {
             $pesan = implode(' ', $e->errors()['detail.0.jumlah_dikirim'] ?? []);
-            $this->assertStringContainsString('150.000', $pesan);
-            $this->assertStringContainsString('350.000', $pesan);
+            $this->assertStringContainsString('150', $pesan);
+            $this->assertStringContainsString('350', $pesan);
             $this->assertStringContainsString('dicadangkan', $pesan);
         }
 

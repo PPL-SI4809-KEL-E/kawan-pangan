@@ -4,6 +4,7 @@ namespace App\Services\Peta;
 
 use App\Models\AmbangStatus;
 use App\Models\Gudang;
+use App\Models\Komoditas;
 use App\Models\Stok;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
@@ -34,8 +35,14 @@ final readonly class KonteksAgregasiPeta
     /** @var Collection<int, Collection<int, object>> */
     public Collection $mutasiPerGudang;
 
+    /** @var Collection<int, Komoditas> */
+    public Collection $komoditasTeoretis;
+
     /** @var array<string, int> */
     public array $jumlahAnakMap;
+
+    /** @var array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}> */
+    public array $laporanPerWilayah;
 
     public Carbon $acuan;
 
@@ -47,7 +54,9 @@ final readonly class KonteksAgregasiPeta
      *     label_induk: string,
      *     pemetaan_gudang: array{0: array<string, array<int, int>>, 1: EloquentCollection<int, Gudang>, 2: array<string, int>},
      *     stok_mutasi: array{0: Collection<int, Collection<int, Stok>>, 1: Collection<int, Collection<int, object>>},
+     *     komoditas_teoretis: Collection<int, Komoditas>,
      *     jumlah_anak_map: array<string, int>,
+     *     laporan_per_wilayah?: array<string, array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}>,
      *     acuan: Carbon,
      *     ambang: AmbangStatus,
      * }  $data
@@ -58,7 +67,9 @@ final readonly class KonteksAgregasiPeta
         $this->labelInduk = $data['label_induk'];
         [$this->gudangPerWilayah, $this->gudangMap, $this->gudangUtamaKecamatan] = $data['pemetaan_gudang'];
         [$this->stokGrouped, $this->mutasiPerGudang] = $data['stok_mutasi'];
+        $this->komoditasTeoretis = $data['komoditas_teoretis'];
         $this->jumlahAnakMap = $data['jumlah_anak_map'];
+        $this->laporanPerWilayah = $data['laporan_per_wilayah'] ?? [];
         $this->acuan = $data['acuan'];
         $this->ambang = $data['ambang'];
     }
@@ -74,6 +85,20 @@ final readonly class KonteksAgregasiPeta
     public function jumlahAnakUntuk(string $kodeWilayah): int
     {
         return (int) ($this->jumlahAnakMap[$kodeWilayah] ?? 0);
+    }
+
+    /**
+     * @return array{status: string, jumlah_aktif: int, jumlah_kritis: int, urgensi_tertinggi: ?string, kebutuhan_laporan: float}
+     */
+    public function laporanUntuk(string $kodeWilayah): array
+    {
+        return $this->laporanPerWilayah[$kodeWilayah] ?? [
+            'status' => 'netral',
+            'jumlah_aktif' => 0,
+            'jumlah_kritis' => 0,
+            'urgensi_tertinggi' => null,
+            'kebutuhan_laporan' => 0.0,
+        ];
     }
 
     /**

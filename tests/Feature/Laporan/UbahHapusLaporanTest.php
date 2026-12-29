@@ -69,7 +69,7 @@ class UbahHapusLaporanTest extends TestCase
             ->get(route('panel.wilayah.laporan.edit', $laporan))
             ->assertOk()
             ->assertSee('Ubah laporan '.$laporan->kode_laporan)
-            ->assertSee('value="250.5"', false)
+            ->assertSee('value="250,5"', false)
             ->assertSee('Stok beras warga menipis.')
             ->assertSee('name="detail[2][komoditas_id]"', false);
     }
@@ -97,6 +97,26 @@ class UbahHapusLaporanTest extends TestCase
         $this->assertSame('10.000', $item['Beras Medium']->stok_dilaporkan);
         $this->assertSame('75.000', $item['Minyak Goreng']->jumlah_dibutuhkan);
         $this->assertNull($item['Minyak Goreng']->stok_dilaporkan);
+    }
+
+    #[Test]
+    public function angka_tetap_sama_saat_form_ubah_disimpan_tanpa_perubahan(): void
+    {
+        $saya = $this->kepalaWilayah();
+        $laporan = $this->buatLaporan($saya);
+        $laporan->detail()->sole()->update(['jumlah_dibutuhkan' => '12.125']);
+
+        $this->actingAs($saya)->get(route('panel.wilayah.laporan.edit', $laporan))->assertOk()->assertSee('value="12,125"', false);
+        $isian = $this->dataUbah(['detail' => [['komoditas_id' => $this->komoditas()->id, 'jumlah_dibutuhkan' => '12,125']]]);
+
+        // Isian yang gagal validasi tampil lagi persis seperti yang ditulis, jadi aman dikirim ulang.
+        $this->from(route('panel.wilayah.laporan.edit', $laporan))
+            ->followingRedirects()
+            ->put(route('panel.wilayah.laporan.update', $laporan), ['jenis' => 'NGAWUR'] + $isian)
+            ->assertSee('value="12,125"', false);
+        $this->put(route('panel.wilayah.laporan.update', $laporan), $isian)->assertSessionHasNoErrors();
+
+        $this->assertSame('12.125', $laporan->detail()->sole()->jumlah_dibutuhkan);
     }
 
     #[Test]

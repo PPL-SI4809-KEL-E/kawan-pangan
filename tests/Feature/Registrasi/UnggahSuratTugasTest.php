@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * PSKE-5 · Unggah surat tugas PDF/JPG maksimal 2 MB.
+ * PSKE-5 · Unggah surat tugas PDF/JPG maksimal 100 MB.
  */
 class UnggahSuratTugasTest extends TestCase
 {
@@ -29,7 +29,7 @@ class UnggahSuratTugasTest extends TestCase
             ->assertOk()
             ->assertSee('name="surat_tugas"', false)
             ->assertSee('accept=".pdf,.jpg,.jpeg', false)
-            ->assertSee('PDF atau JPG, maksimal 2 MB.');
+            ->assertSee('PDF atau JPG, maksimal 100 MB.');
     }
 
     public function test_surat_tugas_pdf_tersimpan_di_disk_privat_dan_tercatat(): void
@@ -55,16 +55,16 @@ class UnggahSuratTugasTest extends TestCase
         $this->assertSame('image/jpeg', DokumenPendukung::firstOrFail()->mime);
     }
 
-    public function test_surat_tugas_tepat_2_mb_diterima(): void
+    public function test_surat_tugas_tepat_100_mb_diterima(): void
     {
-        $this->post('/registrasi', $this->dataValid(['surat_tugas' => $this->suratTugasPdf(2048)]))
+        $this->post('/registrasi', $this->dataValid(['surat_tugas' => UploadedFile::fake()->create('surat.pdf', 102400, 'application/pdf')]))
             ->assertSessionHasNoErrors();
     }
 
-    public function test_surat_tugas_lebih_dari_2_mb_ditolak(): void
+    public function test_surat_tugas_lebih_dari_100_mb_ditolak(): void
     {
-        $this->post('/registrasi', $this->dataValid(['surat_tugas' => $this->suratTugasPdf(2049)]))
-            ->assertSessionHasErrors(['surat_tugas' => 'Ukuran surat tugas maksimal 2 MB.']);
+        $this->post('/registrasi', $this->dataValid(['surat_tugas' => UploadedFile::fake()->create('surat.pdf', 102401, 'application/pdf')]))
+            ->assertSessionHasErrors(['surat_tugas' => 'Ukuran surat tugas maksimal 100 MB.']);
 
         $this->assertDatabaseCount('users', 0);
         $this->assertDatabaseCount('dokumen_pendukung', 0);

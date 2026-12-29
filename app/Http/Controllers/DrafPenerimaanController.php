@@ -8,6 +8,8 @@ use App\Models\Pengiriman;
 use App\Models\User;
 use App\Services\LayananKebutuhanLaporan;
 use App\Services\LayananStok;
+use App\Support\AngkaIndonesia;
+use App\Support\BatasUnggahan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -51,6 +53,14 @@ class DrafPenerimaanController extends Controller
     {
         Gate::authorize('view', $pengiriman);
         $final = $request->boolean('final');
+        if (is_array($request->input('item'))) {
+            $request->merge(['item' => array_map(
+                fn ($item) => is_array($item) && array_key_exists('jumlah', $item)
+                    ? ['jumlah' => AngkaIndonesia::baca($item['jumlah'])] + $item
+                    : $item,
+                $request->input('item'),
+            )]);
+        }
         $baru = [];
         try {
             $lama = DB::transaction(function () use ($pengiriman, $request, $final, $stok, &$baru) {
@@ -71,7 +81,11 @@ class DrafPenerimaanController extends Controller
                     'catatan' => ['nullable', 'string', 'max:500'],
                     'gudang_tujuan_id' => ['nullable', 'integer', 'min:1'],
                     'foto' => ['sometimes', 'array', 'min:1', 'max:3'],
-                    'foto.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+                    'foto.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
+                ], [
+                    'foto.*.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
+                    'foto.*.max' => 'Ukuran setiap foto maksimal '.BatasUnggahan::LABEL.'.',
+                    'foto.*.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
                 ]);
                 $detail = $kiriman->detail()->orderBy('komoditas_id')->get()->keyBy('id');
                 if (array_diff_key($data['item'], $detail->all()) || array_diff_key($detail->all(), $data['item'])) {

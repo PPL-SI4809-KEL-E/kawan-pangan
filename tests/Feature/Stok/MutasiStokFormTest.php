@@ -20,9 +20,13 @@ class MutasiStokFormTest extends TestCase
     use RefreshDatabase;
 
     private Instansi $instansiA;
+
     private Gudang $gudangA;
+
     private Gudang $gudangB;
+
     private Komoditas $beras;
+
     private User $pengelola;
 
     protected function setUp(): void
@@ -211,5 +215,14 @@ class MutasiStokFormTest extends TestCase
         $this->kirim(['jumlah' => '-5'])->assertSessionHasErrors('jumlah');
         $this->kirim(['jumlah' => '1.2345'])->assertSessionHasErrors('jumlah');
         $this->assertSame(0, MutasiStok::count());
+    }
+
+    public function test_titik_dibaca_sebagai_pemisah_ribuan(): void
+    {
+        $this->kirim(['jumlah' => '1.000'])->assertSessionHasNoErrors();
+        $this->assertSame('1000.000', $this->saldo());
+
+        $this->kirim(['jumlah' => '12,5'])->assertSessionHasNoErrors();
+        $this->assertSame('1012.500', $this->saldo());
     }
 }

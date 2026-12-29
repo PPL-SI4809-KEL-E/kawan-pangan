@@ -102,7 +102,7 @@
             <strong>{{ $pengguna->name }}</strong>
             <span>{{ $pengguna->email }}</span>
         </span>
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}" data-confirm="Keluar dari akun ini?" data-confirm-pesan="Isian yang belum disimpan akan hilang. Untuk masuk lagi, pakai email dan kata sandi." data-confirm-tombol="Ya, keluar">
             @csrf
             <button type="submit" class="sidebar-logout" aria-label="Keluar" title="Keluar">
                 <svg class="icon"><use href="#i-logout"/></svg>

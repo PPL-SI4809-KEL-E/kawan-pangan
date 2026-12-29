@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Wilayah;
 use App\Services\ImporWilayah;
+use App\Support\BatasUnggahan;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,11 +37,11 @@ class WilayahController extends Controller
 
     public function impor(Request $request, ImporWilayah $importer): RedirectResponse
     {
-        $request->validate(['berkas' => ['required', 'file', 'extensions:csv', 'mimes:csv,txt', 'max:20480']], [
+        $request->validate(['berkas' => ['required', 'file', 'extensions:csv', 'mimes:csv,txt', 'max:'.BatasUnggahan::KB]], [
             'berkas.required' => 'Pilih berkas CSV wilayah.',
             'berkas.extensions' => 'Berkas harus berekstensi .csv.',
             'berkas.mimes' => 'Isi berkas harus berupa CSV teks.',
-            'berkas.max' => 'Ukuran berkas maksimal 20 MB.',
+            'berkas.max' => 'Ukuran berkas maksimal '.BatasUnggahan::LABEL.'.',
             'berkas.uploaded' => 'Unggah gagal. Periksa batas unggah PHP dan pilih ulang berkas.',
         ]);
         try {

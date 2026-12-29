@@ -18,7 +18,7 @@
         </form>
 
         <div class="table-wrap">
-            <table>
+            <table class="table table-kartu">
                 <thead>
                     <tr>
                         <th>Nama</th>
@@ -33,16 +33,16 @@
                 <tbody>
                     @forelse ($kontak as $item)
                         <tr>
-                            <td><strong>{{ $item->nama }}</strong></td>
-                            <td>{{ $item->wilayah?->nama ?? $item->kode_wilayah }}</td>
-                            <td>{{ $item->instansi?->nama ?? '—' }}</td>
-                            <td>{{ $item->jabatan ?: '—' }}</td>
-                            <td>{{ $item->telepon ?: '—' }}</td>
-                            <td>{{ $item->email ?: '—' }}</td>
-                            <td>
+                            <td data-label="Nama"><strong>{{ $item->nama }}</strong></td>
+                            <td data-label="Wilayah">{{ $item->wilayah?->nama ?? $item->kode_wilayah }}</td>
+                            <td data-label="Instansi">{{ $item->instansi?->nama ?? '—' }}</td>
+                            <td data-label="Jabatan">{{ $item->jabatan ?: '—' }}</td>
+                            <td data-label="Telepon">{{ $item->telepon ?: '—' }}</td>
+                            <td data-label="Email">{{ $item->email ?: '—' }}</td>
+                            <td data-label="Aksi">
                                 <div class="actions">
                                     <a href="{{ route($routePrefix.'edit', $item) }}" class="btn btn-sm btn-ghost">Ubah</a>
-                                    <form method="post" action="{{ route($routePrefix.'destroy', $item) }}" onsubmit="return confirm('Hapus kontak ini?')">
+                                    <form method="post" action="{{ route($routePrefix.'destroy', $item) }}" data-confirm="Hapus kontak {{ $item->nama }}?" data-confirm-pesan="Kontak tidak lagi tampil di halaman publik dan tidak bisa dikembalikan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-danger">Hapus</button>

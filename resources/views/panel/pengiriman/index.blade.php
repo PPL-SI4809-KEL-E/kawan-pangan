@@ -5,17 +5,18 @@
 
 @push('head')
 <style>
-  .kirim-filter { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-1); -webkit-overflow-scrolling: touch; }
+  .kirim-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-1); }
   .kirim-filter .btn { flex: none; }
-  .kirim-grid { display: grid; gap: var(--space-3); }
-  .kirim-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-decoration: none; color: inherit; }
+  .kirim-urut { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); }
+  .kirim-urut .select { width: auto; max-width: 100%; }
+  .kirim-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .kirim-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-decoration: none; color: inherit; }
   .kirim-card:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
   .kirim-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
   .kirim-resi { font-family: var(--font-mono); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text); }
   .kirim-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--font-size-xs); color: var(--color-text-muted); }
-  /* Di HP filter dilipat ke baris berikutnya supaya semua status terlihat (temuan UAT T-08). */
+  /* Filter dilipat ke baris berikutnya supaya semua status terlihat (temuan UAT T-08). */
   @media (max-width: 767px) {
-    .kirim-filter { flex-wrap: wrap; overflow-x: visible; }
     .kirim-filter .btn { min-height: 44px; }
   }
   @media (min-width: 768px) {
@@ -56,7 +57,7 @@
     @endphp
     @foreach ($tabs as $kode => $tab)
         <a
-            href="{{ route($prefixRute.'.index', $kode === 'SEMUA' ? [] : ['status' => $kode]) }}"
+            href="{{ route($prefixRute.'.index', array_filter(['status' => $kode === 'SEMUA' ? null : $kode, 'urut' => $urut === 'terbaru' ? null : $urut])) }}"
             class="btn btn-sm {{ $statusFilter === $kode ? 'btn-primary' : 'btn-secondary' }}"
             @if ($statusFilter === $kode) aria-current="page" @endif
         >
@@ -65,6 +66,19 @@
         </a>
     @endforeach
 </nav>
+
+<form class="kirim-urut" method="get" action="{{ route($prefixRute.'.index') }}">
+    @if ($statusFilter !== 'SEMUA')
+        <input type="hidden" name="status" value="{{ $statusFilter }}">
+    @endif
+    <label for="urut">Urutkan</label>
+    <select class="select" id="urut" name="urut" onchange="this.form.submit()">
+        @foreach ($pilihanUrut as $kode => $label)
+            <option value="{{ $kode }}" @selected($urut === $kode)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <noscript><button class="btn btn-secondary" type="submit">Terapkan</button></noscript>
+</form>
 
 @if ($daftarPengiriman->isEmpty())
     <div class="sheet"><div class="sheet-section">
@@ -101,6 +115,9 @@
                     <span>Item: <strong class="num">{{ $item->detail->count() }}</strong> komoditas</span>
                     @if ($item->jadwal_berangkat)
                         <span>Jadwal: <strong class="num">{{ $item->jadwal_berangkat->translatedFormat('d M Y H:i') }}</strong></span>
+                    @endif
+                    @if ($item->updated_at)
+                        <span>Terakhir diubah: <strong class="num">{{ $item->updated_at->translatedFormat('d M Y H:i') }}</strong></span>
                     @endif
                 </div>
             </a>

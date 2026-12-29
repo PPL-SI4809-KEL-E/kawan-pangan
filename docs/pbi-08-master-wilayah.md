@@ -20,7 +20,7 @@ Rute login belum ada di `main` saat fitur ini dibuat (PBI-04 dikerjakan terpisah
 - Kode disimpan sebagai string dengan titik, tanpa konversi ke angka. Tingkat diturunkan dari kode: `PP`, `PP.KK`, `PP.KK.CC`, `PP.KK.CC.DDDD`.
 - Provinsi tidak mempunyai induk. Tingkat lainnya wajib mencantumkan kode induk langsung sesuai awalan kode. Induk harus ada dalam CSV yang sama atau database. Urutan baris bebas.
 - Penduduk berupa bilangan bulat 0–2.147.483.647. Kosong/tanpa kolom: nilai lama dipertahankan; wilayah baru mendapat `NULL` (belum tersedia). Angka 0 disimpan sebagai nol.
-- Maksimal 20 MB dan 100.000 wilayah per berkas. Atur `upload_max_filesize=20M` dan `post_max_size=21M` (atau lebih besar) pada server PHP serta batas request reverse proxy. Batas aplikasi tetap 20 MB.
+- Maksimal 100 MB dan 100.000 wilayah per berkas. Atur `upload_max_filesize=100M` dan `post_max_size=100M` (atau lebih besar) pada server PHP serta batas request reverse proxy. Batas aplikasi 100 MB.
 
 Contoh format berikut **data ilustrasi untuk pengujian, bukan dataset resmi**:
 

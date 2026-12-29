@@ -221,4 +221,20 @@ class AkunController extends Controller
         return redirect()->route('admin.akun.show', $user)
             ->with('sukses', "Akun {$user->name} telah dinonaktifkan tanpa menghapus riwayat data.");
     }
+
+    /**
+     * PSKE-176 · Aktifkan lagi akun Nonaktif dengan penugasan yang sama seperti sebelumnya.
+     */
+    public function aktifkanLagi(User $user): RedirectResponse
+    {
+        abort_if($user->isSuperadmin(), 403, 'Akun Superadmin tidak dapat dimodifikasi.');
+        abort_if($user->status !== StatusAkun::Nonaktif, 422, 'Hanya akun berstatus Nonaktif yang dapat diaktifkan lagi.');
+
+        $user->forceFill([
+            'status' => StatusAkun::Aktif,
+        ])->save();
+
+        return redirect()->route('admin.akun.show', $user)
+            ->with('sukses', "Akun {$user->name} sudah aktif lagi.");
+    }
 }

@@ -24,7 +24,7 @@
         <div class="field @if ($errors->has('lampiran') || $errors->has('lampiran.*')) has-error @endif">
             <label for="lampiran">Foto atau dokumen pendukung</label>
             <input class="input" type="file" id="lampiran" name="lampiran[]" multiple accept="application/pdf,image/jpeg,image/png">
-            <span class="field-help">Maksimal 3 berkas PDF, JPG, atau PNG, masing-masing 5 MB.</span>
+            <span class="field-help">Maksimal 3 berkas PDF, JPG, atau PNG, masing-masing {{ \App\Support\BatasUnggahan::LABEL }}.</span>
             @foreach (array_merge($errors->get('lampiran'), ...array_values($errors->get('lampiran.*'))) as $pesan)
                 <span class="field-error">{{ $pesan }}</span>
             @endforeach
@@ -32,7 +32,7 @@
     </section>
 
     <div class="page-actions">
-        <button class="btn btn-primary" type="submit" name="aksi" value="ajukan">Ajukan laporan</button>
+        <button class="btn btn-primary" type="submit" name="aksi" value="ajukan" data-confirm="Ajukan laporan ini?" data-confirm-pesan="Setelah diajukan, laporan tidak bisa diubah atau dihapus lagi." data-confirm-tombol="Ya, ajukan">Ajukan laporan</button>
         <button class="btn btn-secondary" type="submit" name="aksi" value="draf">Simpan sebagai draf</button>
         <a class="btn btn-ghost" href="{{ route('panel.wilayah.laporan.index') }}">Batal</a>
     </div>

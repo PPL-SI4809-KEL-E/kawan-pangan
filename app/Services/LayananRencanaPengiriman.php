@@ -12,6 +12,7 @@ use App\Models\Laporan;
 use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\User;
+use App\Support\AngkaIndonesia;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -147,19 +148,19 @@ class LayananRencanaPengiriman
                     ? sprintf(
                         'Jumlah dikirim %s (%s%s) melebihi stok tersedia di gudang asal (%s%s; %s%s sedang dicadangkan pengiriman aktif).',
                         $namaKomoditas,
-                        $jumlahDikirim,
+                        AngkaIndonesia::tampil($jumlahDikirim),
                         $satuan,
-                        $ringkasan['tersedia'],
+                        AngkaIndonesia::tampil($ringkasan['tersedia']),
                         $satuan,
-                        $ringkasan['cadangan_aktif'],
+                        AngkaIndonesia::tampil($ringkasan['cadangan_aktif']),
                         $satuan,
                     )
                     : sprintf(
                         'Jumlah dikirim %s (%s%s) melebihi stok tersedia di gudang asal (%s%s).',
                         $namaKomoditas,
-                        $jumlahDikirim,
+                        AngkaIndonesia::tampil($jumlahDikirim),
                         $satuan,
-                        $ringkasan['tersedia'],
+                        AngkaIndonesia::tampil($ringkasan['tersedia']),
                         $satuan,
                     );
 
@@ -531,8 +532,9 @@ class LayananRencanaPengiriman
             }
 
             if (bccomp($item['jumlah_dikirim'], $sisa, 3) > 0) {
+                $sisaTampil = AngkaIndonesia::tampil($sisa);
                 throw ValidationException::withMessages([
-                    'detail' => ["Jumlah {$nama} melebihi kebutuhan yang belum direncanakan ({$this->angka($sisa)})."],
+                    'detail' => ["Jumlah {$nama} melebihi kebutuhan yang belum direncanakan ({$sisaTampil})."],
                 ]);
             }
         }
@@ -544,11 +546,6 @@ class LayananRencanaPengiriman
 
         return $kebutuhan->isNotEmpty()
             && $kebutuhan->every(fn (array $item): bool => bccomp($item['belum_direncanakan'], '0', 3) === 0);
-    }
-
-    private function angka(string $nilai): string
-    {
-        return rtrim(rtrim(number_format((float) $nilai, 3, ',', '.'), '0'), ',');
     }
 
     /**

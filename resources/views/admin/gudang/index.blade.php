@@ -10,14 +10,14 @@
     </div>
     <div class="page-actions"><button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-secondary" href="{{ route('admin.gudang.index') }}">Reset</a></div>
 </form>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar gudang, geser untuk melihat semua kolom">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Daftar gudang">
     <table class="table table-kartu"><thead><tr><th scope="col">Nama gudang</th><th scope="col">Instansi</th><th scope="col">Wilayah</th><th scope="col">Alamat</th><th scope="col">Latitude, longitude</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>
     @forelse ($gudang as $item)
         <tr><td data-label="Nama gudang">{{ $item->nama }}</td><td data-label="Instansi">{{ $item->instansi->nama }}</td><td data-label="Wilayah">{{ $item->kode_wilayah }} · {{ $item->wilayah->nama }}</td><td data-label="Alamat">{{ $item->alamat }}</td><td data-label="Latitude, longitude">{{ $item->latitude }}, {{ $item->longitude }}</td><td data-label="Status"><span class="badge {{ $item->aktif ? 'badge-aman' : 'badge-netral' }}">{{ $item->aktif ? 'Aktif' : 'Nonaktif' }}</span></td><td data-label="Aksi"><div class="page-actions">
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.gudang.cakupan.index', $item) }}" aria-label="Atur cakupan {{ $item->nama }}">Cakupan</a>
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.gudang.edit', $item) }}" aria-label="Ubah {{ $item->nama }}">Ubah</a>
-            <form method="post" action="{{ route('admin.gudang.status', $item) }}" data-confirm="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} gudang {{ $item->nama }}?">@csrf @method('PATCH')<input type="hidden" name="aktif" value="{{ $item->aktif ? '0' : '1' }}"><button class="btn btn-secondary btn-sm" aria-label="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} {{ $item->nama }}">{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button></form>
-            <form method="post" action="{{ route('admin.gudang.destroy', $item) }}" data-confirm="Hapus gudang {{ $item->nama }}? Pilih Nonaktifkan jika data masih ingin disimpan.">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
+            <form method="post" action="{{ route('admin.gudang.status', $item) }}" data-confirm="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} gudang {{ $item->nama }}?" data-confirm-tombol="Ya, {{ $item->aktif ? 'nonaktifkan' : 'aktifkan' }}">@csrf @method('PATCH')<input type="hidden" name="aktif" value="{{ $item->aktif ? '0' : '1' }}"><button class="btn btn-secondary btn-sm" aria-label="{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }} {{ $item->nama }}">{{ $item->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button></form>
+            <form method="post" action="{{ route('admin.gudang.destroy', $item) }}" data-confirm="Hapus gudang {{ $item->nama }}?" data-confirm-pesan="Pilih Nonaktifkan jika datanya masih ingin disimpan." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
         </div></td></tr>
     @empty
         <tr><td colspan="7">{{ request()->hasAny(['q', 'aktif', 'instansi_id']) ? 'Tidak ada gudang yang sesuai filter.' : 'Belum ada gudang. Tambahkan gudang untuk memulai.' }}</td></tr>

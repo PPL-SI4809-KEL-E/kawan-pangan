@@ -48,7 +48,7 @@ class DrafPenerimaanTest extends TestCase
         $foto = $this->kiriman->fresh()->draf_penerimaan['foto'][0];
         Storage::disk('local')->assertExists($foto);
         $this->put($this->url, $data + ['catatan' => 'Diperiksa'])->assertSessionHasNoErrors();
-        $this->get($this->url)->assertOk()->assertSee('0.125')->assertSee('Diperiksa')->assertSee('1 foto tersimpan');
+        $this->get($this->url)->assertOk()->assertSee('0,125')->assertSee('Diperiksa')->assertSee('1 foto tersimpan');
         $this->assertSame([$foto], $this->kiriman->fresh()->draf_penerimaan['foto']);
         $this->assertSame(Pengiriman::STATUS_TIBA, $this->kiriman->fresh()->status);
         $this->assertSame($stok, DB::table('stok')->orderBy('id')->pluck('jumlah_fisik_layak', 'id')->all());
@@ -73,7 +73,7 @@ class DrafPenerimaanTest extends TestCase
         $this->put($this->url, ['item' => [99999 => ['jumlah' => '0']]])->assertSessionHasErrors('item');
         $data = ['item' => [$id => ['jumlah' => null]]];
         $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->create('a.pdf')]])->assertSessionHasErrors('foto.0');
-        $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->image('a.png')->size(5121)]])->assertSessionHasErrors('foto.0');
+        $this->put($this->url, $data + ['foto' => [UploadedFile::fake()->image('a.png')->size(102401)]])->assertSessionHasErrors('foto.0');
         $this->put($this->url, $data + ['foto' => array_fill(0, 4, UploadedFile::fake()->image('a.jpg'))])->assertSessionHasErrors('foto');
         $this->assertNull($this->kiriman->fresh()->draf_penerimaan);
     }
@@ -107,7 +107,7 @@ class DrafPenerimaanTest extends TestCase
         $gudang = $this->buatGudangTujuan();
         $detail = $this->kiriman->detail()->sole();
         $isian = [
-            'item' => [$this->item => ['jumlah' => '5.125', 'alasan' => 'Kurang dari surat jalan']],
+            'item' => [$this->item => ['jumlah' => '5,125', 'alasan' => 'Kurang dari surat jalan']],
             'gudang_tujuan_id' => $gudang->id,
         ];
         $this->put($this->url, $isian + ['foto' => [
