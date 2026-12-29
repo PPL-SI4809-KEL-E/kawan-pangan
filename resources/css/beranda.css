@@ -3,7 +3,13 @@
    Desktop: panel kiri dan peta menyatu tanpa kartu melayang, detail menempel di sisi kanan peta.
    Semua nilai memakai token dari design-system/tokens.css. */
 
-.beranda { background: var(--color-surface); }
+.beranda {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-surface);
+}
+.beranda > main { flex: 1 0 auto; width: 100%; }
 
 .skip-link { position: absolute; left: var(--space-3); top: -60px; z-index: 2000; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-surface); font-size: var(--font-size-sm); text-decoration: none; }
 .skip-link:focus { top: var(--space-2); }
@@ -156,7 +162,7 @@
 .alur-list h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
 .alur-list p { margin: 0; max-width: 40ch; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 
-.pub-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-6); padding: var(--space-6) var(--space-4); border-top: 1px solid var(--color-border); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.pub-foot { flex-shrink: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-6); padding: var(--space-6) var(--space-4); border-top: 1px solid var(--color-border); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .pub-foot p { margin: 0; }
 .pub-foot-links { display: flex; gap: var(--space-5); }
 .pub-foot a { color: var(--color-text); }
