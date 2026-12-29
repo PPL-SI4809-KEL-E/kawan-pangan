@@ -101,9 +101,11 @@
 .detail-table td { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); vertical-align: baseline; }
 .detail-table tr:first-child td { padding-top: 0; border-top: 0; }
 .detail-table tr:last-child td { padding-bottom: 0; }
-.detail-table td:first-child { padding-right: var(--space-3); overflow-wrap: anywhere; }
+.detail-table td:first-child { padding-right: var(--space-3); overflow-wrap: break-word; word-break: normal; }
 .detail-table td:nth-child(2) { padding-right: var(--space-3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--font-weight-medium); }
 .detail-table td:last-child { width: 1%; text-align: right; white-space: nowrap; font-size: var(--font-size-xs); }
+#detail-teoretis-table td:first-child { min-width: 96px; }
+#detail-teoretis-table td:last-child { width: auto; white-space: normal; }
 .detail-table .is-kritis { color: var(--color-kritis); }
 .detail-table .is-waspada { color: var(--color-waspada); }
 .detail-table .is-aman { color: var(--color-aman); }
