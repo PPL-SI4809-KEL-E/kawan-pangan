@@ -35,6 +35,17 @@
 .pub-actions .btn { min-height: 40px; padding: 0 var(--space-3); font-size: var(--font-size-sm); }
 .pub-keluar { display: contents; }
 .pub-lebar { display: none; }
+
+/* Menu halaman di HP, pengganti .pub-nav yang baru muncul dari lebar tablet */
+.pub-menu { position: relative; }
+.pub-menu summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); cursor: pointer; list-style: none; }
+.pub-menu summary::-webkit-details-marker { display: none; }
+.pub-menu summary:hover { background: var(--color-bg); }
+.pub-menu:not([open]) .pub-menu-tutup, .pub-menu[open] .pub-menu-buka { display: none; }
+.pub-menu nav { position: absolute; top: calc(100% + 6px); right: 0; display: grid; width: 220px; padding: var(--space-2); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.pub-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--color-text); font-size: var(--font-size-sm); text-decoration: none; }
+.pub-menu nav a:hover { background: var(--color-bg); }
+.pub-menu nav a[aria-current="page"] { color: var(--color-primary); font-weight: var(--font-weight-semibold); }
 @media (max-width: 479px) {
   .pub-bar { gap: var(--space-2); padding: 0 var(--space-3); }
   .pub-bar .app-brand { font-size: var(--font-size-sm); }
@@ -171,6 +182,7 @@
 @media (min-width: 768px) {
   .pub-bar { gap: var(--space-4); padding: 0 var(--space-4); }
   .pub-nav { display: flex; gap: var(--space-3); }
+  .pub-menu { display: none; }
   .pub-nav a { white-space: nowrap; }
   .pub-nav a[href="#cara-kerja"], .pub-nav a[href="#informasi"] { display: none; }
   .atlas-head, .sebaran { padding-left: var(--space-6); padding-right: var(--space-6); }

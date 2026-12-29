@@ -30,11 +30,11 @@
         <div class="pub-actions">
             @auth
                 @if (auth()->user()->isSuperadmin())
-                    <a href="{{ route('admin.dashboard') }}" class="btn btn-primary btn-sm">Panel Admin</a>
+                    <a href="{{ route('admin.dashboard') }}" class="btn btn-primary btn-sm"><span>Panel<span class="pub-lebar"> Admin</span></span></a>
                 @elseif (auth()->user()->isKepalaWilayah())
-                    <a href="{{ route('panel.wilayah') }}" class="btn btn-primary btn-sm">Panel Wilayah</a>
+                    <a href="{{ route('panel.wilayah') }}" class="btn btn-primary btn-sm"><span>Panel<span class="pub-lebar"> Wilayah</span></span></a>
                 @elseif (auth()->user()->isBadanResmi())
-                    <a href="{{ route('panel.instansi') }}" class="btn btn-primary btn-sm">Panel Instansi</a>
+                    <a href="{{ route('panel.instansi') }}" class="btn btn-primary btn-sm"><span>Panel<span class="pub-lebar"> Instansi</span></span></a>
                 @endif
                 <form method="POST" action="{{ route('logout') }}" class="pub-keluar" data-confirm="Keluar dari akun ini?" data-confirm-pesan="Isian yang belum disimpan akan hilang. Untuk masuk lagi, pakai email dan kata sandi." data-confirm-tombol="Ya, keluar">
                     @csrf
@@ -45,6 +45,7 @@
                 <a href="{{ route('registrasi.create') }}" class="btn btn-primary btn-sm"><span>Daftar<span class="pub-lebar"> petugas</span></span></a>
             @endauth
         </div>
+        @include('layouts.partials.menu-publik', ['aktif' => 'peta'])
     </header>
 
     @if (session('sukses'))
