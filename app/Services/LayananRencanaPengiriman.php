@@ -67,29 +67,25 @@ class LayananRencanaPengiriman
      */
     public function ambilPetaStokTersediaPerGudang(iterable $daftarGudang): array
     {
-        $gudangIds = [];
-        foreach ($daftarGudang as $gudang) {
-            $id = $gudang instanceof Gudang ? (int) $gudang->id : (int) $gudang;
-            if ($id > 0) {
-                $gudangIds[$id] = $id;
-            }
-        }
+        $gudangIds = collect($daftarGudang)
+            ->map(fn (Gudang|int $gudang): int => $gudang instanceof Gudang ? (int) $gudang->id : (int) $gudang)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
 
         if ($gudangIds === []) {
             return [];
         }
 
         $daftarStok = Stok::query()
-            ->whereIn('gudang_id', array_values($gudangIds))
+            ->whereIn('gudang_id', $gudangIds)
             ->withSum([
                 'cadangan as cadangan_aktif' => fn (Builder $query) => $query->where('status', Cadangan::STATUS_AKTIF),
             ], 'jumlah')
             ->get();
 
-        $peta = [];
-        foreach ($gudangIds as $id) {
-            $peta[$id] = [];
-        }
+        $peta = array_fill_keys($gudangIds, []);
 
         foreach ($daftarStok as $stok) {
             $peta[(int) $stok->gudang_id][(int) $stok->komoditas_id] = $this->layananStok->hitungStokTersedia(
@@ -177,6 +173,7 @@ class LayananRencanaPengiriman
      * Buat rencana pengiriman baru berstatus DIRENCANAKAN dari laporan yang sudah diverifikasi,
      * lengkap dengan nomor resi unik, petugas instansi, jadwal berangkat, dan detail komoditas.
      *
+     * @param  array{berangkat: DateTimeInterface|string, estimasi_tiba?: DateTimeInterface|string|null}|DateTimeInterface|string  $jadwalBerangkat
      * @param  array<int|string, mixed>  $daftarDetail
      */
     public function buatRencanaPengiriman(
@@ -184,15 +181,17 @@ class LayananRencanaPengiriman
         Gudang|int $gudangAsal,
         User|int $pembuat,
         User|int $petugas,
-        DateTimeInterface|string $jadwalBerangkat,
+        array|DateTimeInterface|string $jadwalBerangkat,
         array $daftarDetail,
-        DateTimeInterface|string|null $estimasiTiba = null,
     ): Pengiriman {
+        $waktuBerangkat = is_array($jadwalBerangkat) ? ($jadwalBerangkat['berangkat'] ?? '') : $jadwalBerangkat;
+        $estimasiTiba = is_array($jadwalBerangkat) ? ($jadwalBerangkat['estimasi_tiba'] ?? null) : null;
+
         $modelLaporan = $this->validasiLaporanTerverifikasi($laporan);
         $modelGudang = $this->ambilGudangAktif($gudangAsal);
         $modelPembuat = $this->validasiPembuatRencana($pembuat, $modelGudang);
         $modelPetugas = $this->validasiPetugasInstansi($petugas, $modelGudang);
-        $jadwal = $this->validasiJadwalPengiriman($jadwalBerangkat, $estimasiTiba);
+        $jadwal = $this->validasiJadwalPengiriman($waktuBerangkat, $estimasiTiba);
         $detailTervalidasi = $this->validasiDetailPengiriman($daftarDetail);
 
         return DB::transaction(function () use (
@@ -469,14 +468,16 @@ class LayananRencanaPengiriman
 
             $komoditasIdRaw = $item['komoditas_id'] ?? null;
             $jumlahRaw = $item['jumlah_dikirim'] ?? $item['jumlah'] ?? null;
+            $komoditasId = is_bool($komoditasIdRaw)
+                ? false
+                : filter_var($komoditasIdRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-            if (is_bool($komoditasIdRaw) || ! is_numeric($komoditasIdRaw) || (int) $komoditasIdRaw <= 0 || (string) (int) $komoditasIdRaw !== trim((string) $komoditasIdRaw)) {
+            if ($komoditasId === false) {
                 throw ValidationException::withMessages([
                     'detail' => ['ID komoditas pada detail pengiriman tidak valid.'],
                 ]);
             }
 
-            $komoditasId = (int) $komoditasIdRaw;
             if (isset($sudahAda[$komoditasId])) {
                 throw ValidationException::withMessages([
                     'detail' => ['Komoditas tidak boleh duplikat dalam satu rencana pengiriman.'],
@@ -637,14 +638,20 @@ class LayananRencanaPengiriman
 
     private function formatKuantitas(mixed $nilai): string
     {
-        if (is_bool($nilai) || (is_float($nilai) && (is_nan($nilai) || is_infinite($nilai)))) {
+        if (is_bool($nilai) || ! is_scalar($nilai)) {
+            throw ValidationException::withMessages([
+                'detail' => ['Jumlah dikirim harus berupa angka.'],
+            ]);
+        }
+
+        if (is_float($nilai) && ! is_finite($nilai)) {
             throw ValidationException::withMessages([
                 'detail' => ['Jumlah dikirim tidak valid.'],
             ]);
         }
 
-        $str = is_string($nilai) ? trim($nilai) : (is_int($nilai) || is_float($nilai) ? (string) $nilai : '');
-        if ($str === '' || ! is_numeric($str)) {
+        $str = trim((string) $nilai);
+        if (! is_numeric($str)) {
             throw ValidationException::withMessages([
                 'detail' => ['Jumlah dikirim harus berupa angka.'],
             ]);

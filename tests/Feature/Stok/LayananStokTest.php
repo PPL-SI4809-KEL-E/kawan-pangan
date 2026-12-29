@@ -103,31 +103,31 @@ class LayananStokTest extends TestCase
         $this->assertSame('0.000', $this->stok->jumlah_fisik_layak);
 
         // 1. Penerimaan +500.250 -> saldo 500.250
-        $m1 = $this->layanan->catatPenerimaan($this->stok, '500.250', $this->pencatat, 'REF-UJI-01', 'Stok masuk awal');
+        $m1 = $this->layanan->catatPenerimaan($this->stok, '500.250', $this->pencatat, ['ref_operasi' => 'REF-UJI-01', 'keterangan' => 'Stok masuk awal']);
         $this->assertSame(1, MutasiStok::where('stok_id', $this->stok->id)->count());
         $this->assertSame('500.250', $m1->saldo_setelah);
         $this->assertSame('500.250', $this->stok->fresh()->jumlah_fisik_layak);
 
         // 2. Penyaluran -120.125 -> saldo 380.125
-        $m2 = $this->layanan->catatPenyaluran($this->stok, '120.125', $this->pencatat, 'REF-UJI-02', 'Penyaluran desa');
+        $m2 = $this->layanan->catatPenyaluran($this->stok, '120.125', $this->pencatat, ['ref_operasi' => 'REF-UJI-02', 'keterangan' => 'Penyaluran desa']);
         $this->assertSame(2, MutasiStok::where('stok_id', $this->stok->id)->count());
         $this->assertSame('380.125', $m2->saldo_setelah);
         $this->assertSame('380.125', $this->stok->fresh()->jumlah_fisik_layak);
 
         // 3. Retur +19.875 -> saldo 400.000
-        $m3 = $this->layanan->catatRetur($this->stok, '19.875', $this->pencatat, 'REF-UJI-03', 'Retur kemasan utuh');
+        $m3 = $this->layanan->catatRetur($this->stok, '19.875', $this->pencatat, ['ref_operasi' => 'REF-UJI-03', 'keterangan' => 'Retur kemasan utuh']);
         $this->assertSame(3, MutasiStok::where('stok_id', $this->stok->id)->count());
         $this->assertSame('400.000', $m3->saldo_setelah);
         $this->assertSame('400.000', $this->stok->fresh()->jumlah_fisik_layak);
 
         // 4. Rusak -15.500 -> saldo 384.500
-        $m4 = $this->layanan->catatRusak($this->stok, '15.500', $this->pencatat, 'REF-UJI-04', 'Beras lembap');
+        $m4 = $this->layanan->catatRusak($this->stok, '15.500', $this->pencatat, ['ref_operasi' => 'REF-UJI-04', 'keterangan' => 'Beras lembap']);
         $this->assertSame(4, MutasiStok::where('stok_id', $this->stok->id)->count());
         $this->assertSame('384.500', $m4->saldo_setelah);
         $this->assertSame('384.500', $this->stok->fresh()->jumlah_fisik_layak);
 
         // 5. Penyesuaian -4.500 -> saldo 380.000
-        $m5 = $this->layanan->catatPenyesuaian($this->stok, '-4.500', $this->pencatat, 'REF-UJI-05', 'Koreksi stok opname');
+        $m5 = $this->layanan->catatPenyesuaian($this->stok, '-4.500', $this->pencatat, ['ref_operasi' => 'REF-UJI-05', 'keterangan' => 'Koreksi stok opname']);
         $this->assertSame(5, MutasiStok::where('stok_id', $this->stok->id)->count());
         $this->assertSame('4.500', $m5->jumlah);
         $this->assertSame('380.000', $m5->saldo_setelah);
@@ -157,7 +157,7 @@ class LayananStokTest extends TestCase
             stok: $this->stok,
             jumlah: 250,
             pencatat: $this->pencatat,
-            refOperasi: 'REF-MILIDETIK-789',
+            opsi: 'REF-MILIDETIK-789',
         );
 
         $waktuDb = DB::table('mutasi_stok')->where('id', $mutasi->id)->value('waktu');
@@ -192,7 +192,7 @@ class LayananStokTest extends TestCase
             stok: $this->stok,
             saldoFisikBaru: '275.500',
             pencatat: $this->pencatat,
-            keterangan: 'Penyesuaian hasil cek fisik',
+            opsi: ['keterangan' => 'Penyesuaian hasil cek fisik'],
         );
 
         $this->assertSame(2, MutasiStok::where('stok_id', $this->stok->id)->count());
@@ -264,26 +264,32 @@ class LayananStokTest extends TestCase
             $this->stok,
             MutasiStok::JENIS_PENERIMAAN,
             '120.000',
-            $this->pencatat,
-            '  REF-IDEMP-001  ',
-            'Penerimaan tahap 1',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => '  REF-IDEMP-001  ',
+                'keterangan' => 'Penerimaan tahap 1',
+            ],
         );
 
         $kedua = $this->layanan->catatMutasiIdempoten(
             $this->stok,
             MutasiStok::JENIS_PENERIMAAN,
             '120.000',
-            $this->pencatat,
-            'REF-IDEMP-001',
-            'Percobaan ulang karena timeout',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-IDEMP-001',
+                'keterangan' => 'Percobaan ulang karena timeout',
+            ],
         );
 
         $ketiga = $this->layanan->catatMutasiIdempoten(
             $this->stok,
             MutasiStok::JENIS_PENERIMAAN,
             120,
-            $this->pencatat,
-            '  REF-IDEMP-001 ',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => '  REF-IDEMP-001 ',
+            ],
         );
 
         $this->assertSame($pertama->id, $kedua->id);
@@ -296,15 +302,19 @@ class LayananStokTest extends TestCase
             $this->stok,
             MutasiStok::JENIS_PENYALURAN,
             '20.000',
-            $this->pencatat,
-            'REF-IDEMP-OUT-001',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-IDEMP-OUT-001',
+            ],
         );
         $keluarUlang = $this->layanan->catatMutasiIdempoten(
             $this->stok,
             MutasiStok::JENIS_PENYALURAN,
             '20.000',
-            $this->pencatat,
-            'REF-IDEMP-OUT-001',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-IDEMP-OUT-001',
+            ],
         );
 
         $this->assertSame($keluarPertama->id, $keluarUlang->id);
@@ -319,8 +329,10 @@ class LayananStokTest extends TestCase
             $this->stok,
             MutasiStok::JENIS_PENERIMAAN,
             '50.000',
-            $this->pencatat,
-            'REF-KONFLIK-001',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-KONFLIK-001',
+            ],
         );
 
         $komoditasLain = Komoditas::create([
@@ -341,8 +353,10 @@ class LayananStokTest extends TestCase
                     $targetStok,
                     $jenis,
                     $jumlah,
-                    $this->pencatat,
-                    'REF-KONFLIK-001',
+                    [
+                        'pencatat' => $this->pencatat,
+                        'ref_operasi' => 'REF-KONFLIK-001',
+                    ],
                 );
                 $this->fail('Penggunaan ref_operasi dengan payload berbeda seharusnya ditolak.');
             } catch (ValidationException $e) {
@@ -363,8 +377,10 @@ class LayananStokTest extends TestCase
                 $this->stok,
                 MutasiStok::JENIS_PENERIMAAN,
                 '25.000',
-                $this->pencatat,
-                '   ',
+                [
+                    'pencatat' => $this->pencatat,
+                    'ref_operasi' => '   ',
+                ],
             );
             $this->fail('ref_operasi kosong seharusnya ditolak pada pencatatan idempoten.');
         } catch (ValidationException $e) {
@@ -408,7 +424,10 @@ class LayananStokTest extends TestCase
 
         foreach ([
             fn () => $this->layanan->catatPenerimaan($this->stok, '10.000', $this->pencatat, $refTerlaluPanjang),
-            fn () => $this->layanan->catatMutasiIdempoten($this->stok, MutasiStok::JENIS_PENERIMAAN, '10.000', $this->pencatat, $refTerlaluPanjang),
+            fn () => $this->layanan->catatMutasiIdempoten($this->stok, MutasiStok::JENIS_PENERIMAAN, '10.000', [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => $refTerlaluPanjang,
+            ]),
         ] as $eksekusi) {
             try {
                 $eksekusi();
@@ -425,8 +444,10 @@ class LayananStokTest extends TestCase
             $this->stok,
             MutasiStok::JENIS_PENERIMAAN,
             '10.000',
-            $this->pencatat,
-            str_repeat('B', 191),
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => str_repeat('B', 191),
+            ],
         );
 
         $this->assertSame(191, mb_strlen($mutasiSah->ref_operasi));
@@ -553,14 +574,14 @@ class LayananStokTest extends TestCase
 
         // Tidak boleh mengambil hingga memakan cadangan pengiriman lain (20.000)
         try {
-            $this->layanan->catatPenyaluran($this->stok, '80.001', $this->pencatat, 'REF-KRM-OVER', pengirimanId: $pengiriman1);
+            $this->layanan->catatPenyaluran($this->stok, '80.001', $this->pencatat, ['ref_operasi' => 'REF-KRM-OVER', 'pengiriman_id' => $pengiriman1]);
             $this->fail('Penyaluran pengiriman 1 tidak boleh memakan cadangan pengiriman lain.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('jumlah', $e->errors());
         }
 
         // Boleh menyalurkan jatah cadangan miliknya sendiri (30.000)
-        $mutasi = $this->layanan->catatPenyaluran($this->stok, '30.000', $this->pencatat, 'REF-KRM-OK', pengirimanId: $pengiriman1);
+        $mutasi = $this->layanan->catatPenyaluran($this->stok, '30.000', $this->pencatat, ['ref_operasi' => 'REF-KRM-OK', 'pengiriman_id' => $pengiriman1]);
         $this->assertSame('70.000', $mutasi->saldo_setelah);
         $this->assertSame('70.000', $this->stok->fresh()->jumlah_fisik_layak);
     }
@@ -633,8 +654,10 @@ class LayananStokTest extends TestCase
                 $this->stok,
                 MutasiStok::JENIS_PENYALURAN,
                 '50.000',
-                $this->pencatat,
-                'REF-IDEMP-RETRY',
+                [
+                    'pencatat' => $this->pencatat,
+                    'ref_operasi' => 'REF-IDEMP-RETRY',
+                ],
             );
             $this->fail('Mutasi keluar idempoten yang melebihi stok seharusnya ditolak.');
         } catch (ValidationException $e) {
@@ -651,15 +674,19 @@ class LayananStokTest extends TestCase
             $this->stok,
             MutasiStok::JENIS_PENYALURAN,
             '50.000',
-            $this->pencatat,
-            'REF-IDEMP-RETRY',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-IDEMP-RETRY',
+            ],
         );
         $ulang = $this->layanan->catatMutasiIdempoten(
             $this->stok,
             MutasiStok::JENIS_PENYALURAN,
             '50.000',
-            $this->pencatat,
-            'REF-IDEMP-RETRY',
+            [
+                'pencatat' => $this->pencatat,
+                'ref_operasi' => 'REF-IDEMP-RETRY',
+            ],
         );
 
         $this->assertSame($pertama->id, $ulang->id);

@@ -112,24 +112,12 @@ class LayananRekomendasiGudang
                 fn (CakupanGudang $a, CakupanGudang $b): int => (int) $a->gudang_id <=> (int) $b->gudang_id,
             ])
             ->values()
-            ->map(function (CakupanGudang $cakupan) use ($kodeKecamatan): array {
-                /** @var Gudang $gudang */
-                $gudang = $cakupan->gudang;
-                $isUtama = (bool) $cakupan->is_utama;
-
-                return [
-                    'gudang' => $gudang,
-                    'gudang_id' => (int) $gudang->id,
-                    'nama_gudang' => (string) $gudang->nama,
-                    'instansi_id' => (int) $gudang->instansi_id,
-                    'nama_instansi' => (string) ($gudang->instansi?->nama ?? ''),
-                    'kode_kecamatan' => $kodeKecamatan,
-                    'dalam_cakupan' => true,
-                    'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
-                    'is_utama' => $isUtama,
-                    'status_cakupan' => $isUtama ? self::CAKUPAN_UTAMA : self::CAKUPAN_PENDUKUNG,
-                ];
-            });
+            ->map(fn (CakupanGudang $cakupan): array => $this->formatItemKandidat(
+                $cakupan->gudang,
+                $kodeKecamatan,
+                true,
+                (bool) $cakupan->is_utama,
+            ));
     }
 
     /**
@@ -160,20 +148,7 @@ class LayananRekomendasiGudang
             ->orderBy('nama')
             ->orderBy('id')
             ->get()
-            ->map(function (Gudang $gudang) use ($kodeKecamatan): array {
-                return [
-                    'gudang' => $gudang,
-                    'gudang_id' => (int) $gudang->id,
-                    'nama_gudang' => (string) $gudang->nama,
-                    'instansi_id' => (int) $gudang->instansi_id,
-                    'nama_instansi' => (string) ($gudang->instansi?->nama ?? ''),
-                    'kode_kecamatan' => $kodeKecamatan,
-                    'dalam_cakupan' => false,
-                    'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
-                    'is_utama' => false,
-                    'status_cakupan' => self::CAKUPAN_LUAR,
-                ];
-            });
+            ->map(fn (Gudang $gudang): array => $this->formatItemKandidat($gudang, $kodeKecamatan, false, false));
     }
 
     /**
@@ -275,23 +250,7 @@ class LayananRekomendasiGudang
             return collect();
         }
 
-        return $kandidat
-            ->map(function (array $item) use ($kebutuhan, $kecualikanPengirimanId): array {
-                $evaluasi = $this->evaluasiDariKebutuhanTerformat(
-                    $item['gudang_id'],
-                    $kebutuhan,
-                    $kecualikanPengirimanId,
-                );
-
-                return array_merge($item, $evaluasi);
-            })
-            ->sort(fn (array $a, array $b): int => $this->bandingkanKandidat($a, $b))
-            ->values()
-            ->map(function (array $item, int $indeks): array {
-                $item['peringkat'] = $indeks + 1;
-
-                return $item;
-            });
+        return $this->urutkanKandidat($kandidat, $kebutuhan, $kecualikanPengirimanId);
     }
 
     /**
@@ -340,14 +299,10 @@ class LayananRekomendasiGudang
         $kodeKecamatan = $this->resolusiKodeKecamatan($wilayahTujuan);
 
         if ($kodeKecamatan === null) {
-            return [
-                'kode_kecamatan' => null,
-                'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
-                'menggunakan_fallback' => false,
-                'pesan' => 'Wilayah tujuan tidak ditemukan atau belum berada pada tingkat kecamatan/desa.',
-                'gudang_rekomendasi' => null,
-                'daftar_kandidat' => collect(),
-            ];
+            return $this->hasilTidakTersedia(
+                null,
+                'Wilayah tujuan tidak ditemukan atau belum berada pada tingkat kecamatan/desa.',
+            );
         }
 
         $kandidatCakupan = $this->ambilKandidatGudangCakupan($kodeKecamatan, $instansi);
@@ -355,38 +310,19 @@ class LayananRekomendasiGudang
 
         if ($sertakanFallbackInstansi) {
             $idSudahAda = $kandidatCakupan->pluck('gudang_id')->map(fn ($id): int => (int) $id)->all();
-            $kandidatFallback = $this->ambilKandidatGudangLuarCakupan($kodeKecamatan, $instansi, $idSudahAda);
-            $semuaKandidat = $kandidatCakupan->concat($kandidatFallback);
+            $semuaKandidat = $kandidatCakupan->concat(
+                $this->ambilKandidatGudangLuarCakupan($kodeKecamatan, $instansi, $idSudahAda),
+            );
         }
 
         if ($semuaKandidat->isEmpty()) {
-            return [
-                'kode_kecamatan' => $kodeKecamatan,
-                'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
-                'menggunakan_fallback' => false,
-                'pesan' => 'Belum ada gudang aktif yang tersedia untuk memenuhi pengiriman ke wilayah tujuan.',
-                'gudang_rekomendasi' => null,
-                'daftar_kandidat' => collect(),
-            ];
+            return $this->hasilTidakTersedia(
+                $kodeKecamatan,
+                'Belum ada gudang aktif yang tersedia untuk memenuhi pengiriman ke wilayah tujuan.',
+            );
         }
 
-        $daftarTerurut = $semuaKandidat
-            ->map(function (array $item) use ($kebutuhan, $kecualikanPengirimanId): array {
-                $evaluasi = $this->evaluasiDariKebutuhanTerformat(
-                    $item['gudang_id'],
-                    $kebutuhan,
-                    $kecualikanPengirimanId,
-                );
-
-                return array_merge($item, $evaluasi);
-            })
-            ->sort(fn (array $a, array $b): int => $this->bandingkanKandidat($a, $b))
-            ->values()
-            ->map(function (array $item, int $indeks): array {
-                $item['peringkat'] = $indeks + 1;
-
-                return $item;
-            });
+        $daftarTerurut = $this->urutkanKandidat($semuaKandidat, $kebutuhan, $kecualikanPengirimanId);
 
         /** @var array<string, mixed> $terbaik */
         $terbaik = $daftarTerurut->first();
@@ -493,34 +429,22 @@ class LayananRekomendasiGudang
     ): array {
         $kebutuhan = $this->normalisasiKebutuhan($daftarKebutuhan);
 
-        if ($pengguna->isSuperadmin()) {
+        if ($pengguna->isSuperadmin() || ($pengguna->isBadanResmi() && $pengguna->instansi_id !== null)) {
+            $instansi = $pengguna->isSuperadmin() ? null : (int) $pengguna->instansi_id;
+
             return $this->rekomendasikanGudang(
-                wilayahTujuan: $wilayahTujuan,
-                daftarKebutuhan: $kebutuhan,
-                instansi: null,
-                kecualikanPengirimanId: $kecualikanPengirimanId,
-                sertakanFallbackInstansi: $sertakanFallbackInstansi,
+                $wilayahTujuan,
+                $kebutuhan,
+                $instansi,
+                $kecualikanPengirimanId,
+                $sertakanFallbackInstansi,
             );
         }
 
-        if ($pengguna->isBadanResmi() && $pengguna->instansi_id !== null) {
-            return $this->rekomendasikanGudang(
-                wilayahTujuan: $wilayahTujuan,
-                daftarKebutuhan: $kebutuhan,
-                instansi: (int) $pengguna->instansi_id,
-                kecualikanPengirimanId: $kecualikanPengirimanId,
-                sertakanFallbackInstansi: $sertakanFallbackInstansi,
-            );
-        }
-
-        return [
-            'kode_kecamatan' => $this->resolusiKodeKecamatan($wilayahTujuan),
-            'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
-            'menggunakan_fallback' => false,
-            'pesan' => 'Pengguna tidak memiliki instansi pengelola gudang untuk meminta rekomendasi pengiriman.',
-            'gudang_rekomendasi' => null,
-            'daftar_kandidat' => collect(),
-        ];
+        return $this->hasilTidakTersedia(
+            $this->resolusiKodeKecamatan($wilayahTujuan),
+            'Pengguna tidak memiliki instansi pengelola gudang untuk meminta rekomendasi pengiriman.',
+        );
     }
 
     /**
@@ -561,6 +485,82 @@ class LayananRekomendasiGudang
             'laporan_id' => (int) $modelLaporan->id,
             'kode_laporan' => (string) $modelLaporan->kode_laporan,
         ], $hasil);
+    }
+
+    /**
+     * Format satu kandidat gudang dalam struktur standar untuk pemeringkatan.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatItemKandidat(
+        Gudang $gudang,
+        string $kodeKecamatan,
+        bool $dalamCakupan,
+        bool $isUtama,
+    ): array {
+        $statusCakupan = ! $dalamCakupan
+            ? self::CAKUPAN_LUAR
+            : ($isUtama ? self::CAKUPAN_UTAMA : self::CAKUPAN_PENDUKUNG);
+
+        return [
+            'gudang' => $gudang,
+            'gudang_id' => (int) $gudang->id,
+            'nama_gudang' => (string) $gudang->nama,
+            'instansi_id' => (int) $gudang->instansi_id,
+            'nama_instansi' => (string) ($gudang->instansi?->nama ?? ''),
+            'kode_kecamatan' => $kodeKecamatan,
+            'dalam_cakupan' => $dalamCakupan,
+            'sama_kabupaten' => $this->beradaDiKabupatenSama((string) $gudang->kode_wilayah, $kodeKecamatan),
+            'is_utama' => $isUtama,
+            'status_cakupan' => $statusCakupan,
+        ];
+    }
+
+    /**
+     * Evaluasi stok tiap kandidat lalu urutkan dan beri nomor peringkat.
+     *
+     * @param  Collection<int, array<string, mixed>>  $kandidat
+     * @param  array<int, string>  $kebutuhan
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function urutkanKandidat(Collection $kandidat, array $kebutuhan, ?int $kecualikanPengirimanId): Collection
+    {
+        return $kandidat
+            ->map(fn (array $item): array => array_merge(
+                $item,
+                $this->evaluasiDariKebutuhanTerformat($item['gudang_id'], $kebutuhan, $kecualikanPengirimanId),
+            ))
+            ->sort(fn (array $a, array $b): int => $this->bandingkanKandidat($a, $b))
+            ->values()
+            ->map(function (array $item, int $indeks): array {
+                $item['peringkat'] = $indeks + 1;
+
+                return $item;
+            });
+    }
+
+    /**
+     * Susun respons standar saat rekomendasi tidak tersedia.
+     *
+     * @return array{
+     *     kode_kecamatan: string|null,
+     *     status_rekomendasi: string,
+     *     menggunakan_fallback: bool,
+     *     pesan: string,
+     *     gudang_rekomendasi: null,
+     *     daftar_kandidat: Collection<int, array<string, mixed>>
+     * }
+     */
+    private function hasilTidakTersedia(?string $kodeKecamatan, string $pesan): array
+    {
+        return [
+            'kode_kecamatan' => $kodeKecamatan,
+            'status_rekomendasi' => self::STATUS_REKOMENDASI_TIDAK_TERSEDIA,
+            'menggunakan_fallback' => false,
+            'pesan' => $pesan,
+            'gudang_rekomendasi' => null,
+            'daftar_kandidat' => collect(),
+        ];
     }
 
     /**

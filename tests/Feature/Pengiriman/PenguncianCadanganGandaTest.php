@@ -324,8 +324,10 @@ class PenguncianCadanganGandaTest extends TestCase
                 stok: $env['stokBeras'],
                 jenis: MutasiStok::JENIS_PENYALURAN,
                 jumlah: '100.000',
-                pencatat: $env['pengelola'],
-                refOperasi: $ref,
+                opsi: [
+                    'pencatat' => $env['pengelola'],
+                    'ref_operasi' => $ref,
+                ],
             );
             $this->fail('Mutasi keluar 100.000 saat stok tersedia 50.000 seharusnya ditolak.');
         } catch (ValidationException $e) {
@@ -341,8 +343,10 @@ class PenguncianCadanganGandaTest extends TestCase
             stok: $env['stokBeras'],
             jenis: MutasiStok::JENIS_PENYALURAN,
             jumlah: '100.000',
-            pencatat: $env['pengelola'],
-            refOperasi: $ref,
+            opsi: [
+                'pencatat' => $env['pengelola'],
+                'ref_operasi' => $ref,
+            ],
         );
 
         $this->assertSame($ref, $mutasi->ref_operasi);
