@@ -23,6 +23,8 @@ class DrafPenerimaanController extends Controller
 {
     private const ALASAN = ['Rusak saat pengiriman', 'Kurang dari surat jalan', 'Lebih dari surat jalan', 'Lainnya'];
 
+    public function __construct(private readonly LayananStok $stok) {}
+
     public function index(Request $request)
     {
         $pengiriman = Pengiriman::untukPengguna($request->user())->where('status', Pengiriman::STATUS_TIBA)
@@ -49,83 +51,28 @@ class DrafPenerimaanController extends Controller
         ]);
     }
 
-    public function simpan(Request $request, Pengiriman $pengiriman, LayananStok $stok)
+    public function simpan(Request $request, Pengiriman $pengiriman)
     {
         Gate::authorize('view', $pengiriman);
         $final = $request->boolean('final');
-        if (is_array($request->input('item'))) {
-            $request->merge(['item' => array_map(
-                fn ($item) => is_array($item) && array_key_exists('jumlah', $item)
-                    ? ['jumlah' => AngkaIndonesia::baca($item['jumlah'])] + $item
-                    : $item,
-                $request->input('item'),
-            )]);
-        }
         $baru = [];
         try {
-            $lama = DB::transaction(function () use ($pengiriman, $request, $final, $stok, &$baru) {
+            $lama = DB::transaction(function () use ($pengiriman, $request, $final, &$baru) {
                 $kiriman = Pengiriman::lockForUpdate()->findOrFail($pengiriman->id);
                 Gate::authorize('view', $kiriman);
-                $ref = 'PENERIMAAN-PENGIRIMAN-'.$kiriman->id;
                 if ($final && $kiriman->status === Pengiriman::STATUS_SELESAI
-                    && DB::table('penerimaan')->where('ref_operasi', $ref)->where('pengiriman_id', $kiriman->id)->exists()) {
+                    && DB::table('penerimaan')->where('ref_operasi', $this->referensiPenerimaan($kiriman))->where('pengiriman_id', $kiriman->id)->exists()) {
                     return [];
                 }
                 $this->pastikanTiba($kiriman);
 
-                $data = $request->validate([
-                    'item' => ['required', 'array'],
-                    'item.*' => ['array:jumlah,alasan'],
-                    'item.*.jumlah' => [$final ? 'required' : 'nullable', 'regex:/^\d{1,11}(\.\d{1,3})?$/D'],
-                    'item.*.alasan' => ['nullable', Rule::in(self::ALASAN)],
-                    'catatan' => ['nullable', 'string', 'max:500'],
-                    'gudang_tujuan_id' => ['nullable', 'integer', 'min:1'],
-                    'foto' => ['sometimes', 'array', 'min:1', 'max:3'],
-                    'foto.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
-                ], [
-                    'item.*.jumlah.required' => 'Isi jumlah diterima untuk setiap komoditas. Tulis 0 bila tidak ada yang diterima.',
-                    'item.*.jumlah.regex' => 'Jumlah diterima harus berupa angka 0 atau lebih, maksimal 3 angka di belakang koma.',
-                    'foto.max' => 'Foto bukti maksimal 3.',
-                    'foto.*.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
-                    'foto.*.max' => 'Ukuran setiap foto maksimal '.BatasUnggahan::LABEL.'.',
-                    'foto.*.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
-                ]);
+                $data = $this->validasiForm($request, $final);
                 $detail = $kiriman->detail()->orderBy('komoditas_id')->get()->keyBy('id');
-                if (array_diff_key($data['item'], $detail->all()) || array_diff_key($detail->all(), $data['item'])) {
-                    throw ValidationException::withMessages(['item' => 'Daftar item berubah. Muat ulang formulir.']);
-                }
-                $adaBarang = false;
-                foreach ($data['item'] as $id => $item) {
-                    $jumlah = $item['jumlah'] ?? null;
-                    $adaBarang = $adaBarang || bccomp((string) ($jumlah ?? '0'), '0', 3) > 0;
-                    if ($jumlah !== null && bccomp((string) $jumlah, $detail[$id]->jumlah_dikirim, 3) !== 0 && empty($item['alasan'])) {
-                        throw ValidationException::withMessages(["item.$id.alasan" => 'Pilih alasan selisih untuk item ini.']);
-                    }
-                }
-                $gudang = null;
-                if ($final && $adaBarang) {
-                    $gudang = $this->gudangTujuan($kiriman)->whereKey($data['gudang_tujuan_id'] ?? 0)->lockForUpdate()->first();
-                    // Tanpa satu pun gudang penerima, barang dianggap langsung dibagikan ke warga:
-                    // penerimaan tetap dicatat, tetapi tidak ada stok gudang yang bertambah.
-                    $langsungDibagikan = empty($data['gudang_tujuan_id']) && ! $this->gudangTujuan($kiriman)->exists();
-                    if ($gudang === null && ! $langsungDibagikan) {
-                        throw ValidationException::withMessages(['gudang_tujuan_id' => 'Pilih gudang aktif di wilayah tujuan.']);
-                    }
-                }
-                $lama = $kiriman->draf_penerimaan['foto'] ?? [];
-                if ($final && ! $request->hasFile('foto')
-                    && ($lama === [] || collect($lama)->contains(fn ($path) => ! Storage::disk('local')->exists($path)))) {
-                    throw ValidationException::withMessages(['foto' => 'Unggah 1–3 foto bukti penerimaan.']);
-                }
-                foreach ($request->file('foto', []) as $foto) {
-                    $path = $foto->store('penerimaan/'.$kiriman->id, 'local');
-                    if ($path === false) {
-                        throw new \RuntimeException('Gagal menyimpan bukti foto.');
-                    }
-                    $baru[] = $path;
-                }
+                $adaBarang = $this->validasiItem($data['item'], $detail);
+                $gudang = $final && $adaBarang ? $this->pilihGudangPenerima($kiriman, $data['gudang_tujuan_id'] ?? null) : null;
+                $lama = $this->simpanBuktiFoto($request, $kiriman, $final, $baru);
                 if ($final) {
-                    $this->finalisasi($kiriman, $request->user(), $data, $detail, $baru ?: $lama, $gudang, $stok, $ref);
+                    $this->finalisasi($kiriman, $request->user(), $data, $detail, $baru ?: $lama, $gudang);
 
                     return $lama;
                 }
@@ -151,6 +98,92 @@ class DrafPenerimaanController extends Controller
             : back()->with('sukses', 'Draf penerimaan tersimpan.');
     }
 
+    private function validasiForm(Request $request, bool $final): array
+    {
+        $items = $request->input('item');
+        if (is_array($items)) {
+            $request->merge(['item' => array_map(
+                fn ($item) => is_array($item) && array_key_exists('jumlah', $item)
+                    ? ['jumlah' => AngkaIndonesia::baca($item['jumlah'])] + $item
+                    : $item,
+                $items,
+            )]);
+        }
+
+        return $request->validate([
+            'item' => ['required', 'array'],
+            'item.*' => ['array:jumlah,alasan'],
+            'item.*.jumlah' => [$final ? 'required' : 'nullable', 'regex:/^\d{1,11}(\.\d{1,3})?$/D'],
+            'item.*.alasan' => ['nullable', Rule::in(self::ALASAN)],
+            'catatan' => ['nullable', 'string', 'max:500'],
+            'gudang_tujuan_id' => ['nullable', 'integer', 'min:1'],
+            'foto' => ['sometimes', 'array', 'min:1', 'max:3'],
+            'foto.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:'.BatasUnggahan::KB],
+        ], [
+            'item.*.jumlah.required' => 'Isi jumlah diterima untuk setiap komoditas. Tulis 0 bila tidak ada yang diterima.',
+            'item.*.jumlah.regex' => 'Jumlah diterima harus berupa angka 0 atau lebih, maksimal 3 angka di belakang koma.',
+            'foto.max' => 'Foto bukti maksimal 3.',
+            'foto.*.mimes' => 'Foto bukti harus berformat JPG atau PNG.',
+            'foto.*.max' => 'Ukuran setiap foto maksimal '.BatasUnggahan::LABEL.'.',
+            'foto.*.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal '.BatasUnggahan::LABEL.'.',
+        ]);
+    }
+
+    private function validasiItem(array $items, Collection $detail): bool
+    {
+        if (array_diff_key($items, $detail->all()) || array_diff_key($detail->all(), $items)) {
+            throw ValidationException::withMessages(['item' => 'Daftar item berubah. Muat ulang formulir.']);
+        }
+
+        $adaBarang = false;
+        foreach ($items as $id => $item) {
+            $jumlah = $item['jumlah'] ?? null;
+            $adaBarang = $adaBarang || bccomp((string) ($jumlah ?? '0'), '0', 3) > 0;
+            if ($jumlah !== null && bccomp((string) $jumlah, $detail[$id]->jumlah_dikirim, 3) !== 0 && empty($item['alasan'])) {
+                throw ValidationException::withMessages(["item.$id.alasan" => 'Pilih alasan selisih untuk item ini.']);
+            }
+        }
+
+        return $adaBarang;
+    }
+
+    private function pilihGudangPenerima(Pengiriman $kiriman, int|string|null $gudangId): ?Gudang
+    {
+        $gudang = $this->gudangTujuan($kiriman)->whereKey($gudangId ?? 0)->lockForUpdate()->first();
+        // Barang langsung dibagikan bila tidak ada gudang yang bisa menerima.
+        $langsungDibagikan = empty($gudangId) && ! $this->gudangTujuan($kiriman)->exists();
+        if ($gudang === null && ! $langsungDibagikan) {
+            throw ValidationException::withMessages(['gudang_tujuan_id' => 'Pilih gudang aktif di wilayah tujuan.']);
+        }
+
+        return $gudang;
+    }
+
+    /** @return list<string> Bukti lama yang dibersihkan jika ada unggahan pengganti. */
+    private function simpanBuktiFoto(Request $request, Pengiriman $kiriman, bool $final, array &$baru): array
+    {
+        $lama = $kiriman->draf_penerimaan['foto'] ?? [];
+        if ($final && ! $request->hasFile('foto')
+            && ($lama === [] || collect($lama)->contains(fn ($path) => ! Storage::disk('local')->exists($path)))) {
+            throw ValidationException::withMessages(['foto' => 'Unggah 1–3 foto bukti penerimaan.']);
+        }
+
+        foreach ($request->file('foto', []) as $foto) {
+            $path = $foto->store('penerimaan/'.$kiriman->id, 'local');
+            if ($path === false) {
+                throw new \RuntimeException('Gagal menyimpan bukti foto.');
+            }
+            $baru[] = $path;
+        }
+
+        return $lama;
+    }
+
+    private function referensiPenerimaan(Pengiriman $kiriman): string
+    {
+        return 'PENERIMAAN-PENGIRIMAN-'.$kiriman->id;
+    }
+
     /**
      * Gudang aktif yang bisa menerima barang: di wilayah tujuan, di bawahnya, atau di kecamatannya
      * bila tujuannya desa. Gudang asal tidak ikut, karena barangnya baru saja keluar dari sana.
@@ -173,9 +206,8 @@ class DrafPenerimaanController extends Controller
         Collection $detail,
         array $foto,
         ?Gudang $gudang,
-        LayananStok $stok,
-        string $ref,
     ): void {
+        $ref = $this->referensiPenerimaan($pengiriman);
         $waktu = now();
         $penerimaanId = DB::table('penerimaan')->insertGetId([
             'pengiriman_id' => $pengiriman->id,
@@ -201,8 +233,8 @@ class DrafPenerimaanController extends Controller
                 'updated_at' => $waktu,
             ]);
             if ($gudang !== null && bccomp((string) $isian['jumlah'], '0', 3) > 0) {
-                $stok->catatPenerimaan(
-                    $stok->ambilAtauBuatStok($gudang, $item->komoditas_id),
+                $this->stok->catatPenerimaan(
+                    $this->stok->ambilAtauBuatStok($gudang, $item->komoditas_id),
                     $isian['jumlah'],
                     $pencatat,
                     [
@@ -217,6 +249,11 @@ class DrafPenerimaanController extends Controller
         $pengiriman->draf_penerimaan = null;
         $pengiriman->save();
 
+        $this->perbaruiStatusLaporan($pengiriman);
+    }
+
+    private function perbaruiStatusLaporan(Pengiriman $pengiriman): void
+    {
         $laporan = $pengiriman->laporan()
             ->whereIn('status', Laporan::STATUS_SIAP_DIKIRIM)
             ->lockForUpdate()
