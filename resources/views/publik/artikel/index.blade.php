@@ -50,7 +50,7 @@
                 <article class="card">
                     <div class="page-header" style="margin-bottom: 0.5rem;">
                         <div>
-                            <h2 style="margin: 0;"><a href="{{ route('artikel.show', $item) }}">{{ $item->judul }}</a></h2>
+                            <h2 style="margin: 0;"><a href="{{ route('artikel.show', $item) }}" class="link-hover">{{ $item->judul }}</a></h2>
                             <p class="muted" style="margin: 0.25rem 0 0;">
                                 {{ $item->kategori ?: 'Umum' }} ·
                                 {{ $item->diterbitkan_pada?->format('d/m/Y') ?? $item->created_at->format('d/m/Y') }} ·

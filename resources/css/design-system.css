@@ -78,11 +78,16 @@ div.actions form {
   margin: 0;
 }
 
+.link-hover,
 .table-link {
-  font-weight: var(--font-weight-medium, 500);
   text-decoration: none;
 }
 
+.link-hover:hover,
 .table-link:hover {
   text-decoration: underline;
+}
+
+.table-link {
+  font-weight: var(--font-weight-medium, 500);
 }
