@@ -29,6 +29,23 @@ class LayananEstimasiStok
 
     public function __construct(private readonly LayananStok $layananStok = new LayananStok) {}
 
+    public static function periodeRiwayat(): int
+    {
+        return filter_var(config('kawan_pangan.estimasi_hari_riwayat'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => self::MINIMUM_HARI_RIWAYAT],
+        ]) ?: self::MINIMUM_HARI_RIWAYAT;
+    }
+
+    public static function umurRiwayat(Stok $stok, Carbon $acuan): int
+    {
+        $mulai = $stok->mulai_pencatatan_lengkap ?? $stok->penyaluran_pertama;
+        if (! $mulai) {
+            return 0;
+        }
+
+        return max(0, (int) Carbon::parse($mulai)->startOfDay()->diffInDays($acuan->copy()->startOfDay()) + 1);
+    }
+
     public function hitungKetahanan(float|int|string $stokTersedia, float|int|string $pemakaianHarian): float
     {
         $tersedia = (float) $stokTersedia;
@@ -54,11 +71,11 @@ class LayananEstimasiStok
 
     /**
      * Tambahkan kedua total tanpa menggandakan mutasi ketika stok memiliki beberapa cadangan.
-     * Jendela mencakup tanggal acuan dan 29 tanggal sebelumnya.
+     * Jendela mencakup tanggal acuan. Untuk periode satu hari, hanya tanggal acuan yang dihitung.
      */
     public function denganTotalPeriode(Builder $stok, Carbon $acuan): Builder
     {
-        $mulai = $acuan->copy()->startOfDay()->subDays(self::MINIMUM_HARI_RIWAYAT - 1);
+        $mulai = $acuan->copy()->startOfDay()->subDays(self::periodeRiwayat() - 1);
         $besok = $acuan->copy()->startOfDay()->addDay();
 
         return $stok
@@ -77,7 +94,7 @@ class LayananEstimasiStok
         $baris = $this->denganTotalPeriode(Stok::query(), $tanggalAcuan ?? Carbon::today())
             ->findOrFail($stok instanceof Stok ? $stok->id : $stok);
 
-        return (float) $baris->penyaluran_periode / self::MINIMUM_HARI_RIWAYAT;
+        return (float) $baris->penyaluran_periode / self::periodeRiwayat();
     }
 
     public function estimasiStokGudang(Gudang|int $gudang, Komoditas|int $komoditas, ?Carbon $tanggalAcuan = null): array
@@ -140,6 +157,7 @@ class LayananEstimasiStok
      */
     public function ringkas(iterable $daftarStok, Carbon $acuan, ?AmbangStatus $ambang = null): array
     {
+        $periode = self::periodeRiwayat();
         $fisik = $cadangan = $tersedia = $penyaluran = 0.0;
         $riwayat = null;
         foreach ($daftarStok as $stok) {
@@ -147,16 +165,14 @@ class LayananEstimasiStok
             $cadangan += (float) $stok->cadangan_aktif;
             $tersedia += (float) $this->layananStok->hitungStokTersedia($stok, gunakanAgregat: true);
             $penyaluran += (float) $stok->penyaluran_periode;
-            $mulai = $stok->mulai_pencatatan_lengkap ?? $stok->penyaluran_pertama;
-            $umur = $mulai ? (int) Carbon::parse($mulai)->startOfDay()->diffInDays($acuan->copy()->startOfDay()) + 1 : 0;
-            $riwayat = min($riwayat ?? PHP_INT_MAX, max(0, $umur));
+            $riwayat = min($riwayat ?? PHP_INT_MAX, self::umurRiwayat($stok, $acuan));
         }
 
         $hasil = [
             'stok_fisik' => $fisik,
             'cadangan_aktif' => $cadangan,
             'stok_tersedia' => $tersedia,
-            'pemakaian_harian' => $penyaluran / self::MINIMUM_HARI_RIWAYAT,
+            'pemakaian_harian' => $penyaluran / $periode,
             'riwayat_hari' => $riwayat ?? 0,
             'hari' => null,
             'perkiraan_habis' => null,
@@ -174,19 +190,19 @@ class LayananEstimasiStok
 
             return $hasil + ['status' => self::STATUS_KRITIS];
         }
-        if ($riwayat < self::MINIMUM_HARI_RIWAYAT) {
-            $hasil['pesan'] = "Estimasi belum dapat dihitung. Riwayat penyaluran baru {$riwayat} dari 30 hari.";
+        if ($riwayat < $periode) {
+            $hasil['pesan'] = "Estimasi belum dapat dihitung. Riwayat penyaluran baru {$riwayat} dari {$periode} hari.";
 
             return $hasil + ['status' => self::STATUS_RIWAYAT_KURANG, 'riwayat_kurang' => true];
         }
 
         // Kolom kuantitas memiliki tiga desimal. Rasio satuan terkecil menjaga batas
         // tepat 14/30 hari dari galat pembagian rata-rata harian pecahan.
-        $hari = $this->hitungKetahanan(round($tersedia * 1000) * self::MINIMUM_HARI_RIWAYAT, round($penyaluran * 1000));
+        $hari = $this->hitungKetahanan(round($tersedia * 1000) * $periode, round($penyaluran * 1000));
         $hasil['status'] = $this->tentukanStatus($hari, $ambang);
         if (is_infinite($hari)) {
             $hasil['is_tak_terhingga'] = true;
-            $hasil['pesan'] = 'Tidak ada penyaluran dalam 30 hari terakhir.';
+            $hasil['pesan'] = "Tidak ada penyaluran dalam {$periode} hari terakhir.";
         } else {
             $hasil['hari'] = $hari;
             $hasil['perkiraan_habis'] = $acuan->copy()->addDays((int) ceil($hari))->toDateString();

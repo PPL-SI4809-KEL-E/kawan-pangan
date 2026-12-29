@@ -181,6 +181,8 @@ DB_PASSWORD=<minta ke Hadid>
 
    Pakai `--tanpa-akun` bila hanya perlu data wilayah, gudang, dan stok simulasi.
 
+   Untuk demo dengan riwayat baru, setel `ESTIMASI_HARI_RIWAYAT=1` di environment demo. Estimasi aktual memakai penyaluran pada tanggal acuan dengan zona waktu aplikasi. Catat penyaluran hari itu untuk memperoleh estimasi hari tersisa. Jika konfigurasi di-cache, bangun ulang cache setelah pengaturan berubah.
+
 ### 4. Akun demo untuk dosen dan penguji
 
 Aplikasi live: https://si4809-kawan-pangan.laravel.cloud/login

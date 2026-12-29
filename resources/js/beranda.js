@@ -38,7 +38,7 @@ const KONFIG_INDIKATOR = {
             waspada: `${AMBANG.kritis} sampai ${AMBANG.aman} hari`,
             aman: `Lebih dari ${AMBANG.aman} hari`,
         },
-        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: riwayat penyaluran belum 30 hari atau belum ada gudang terhubung.`,
+        catatanNetral: (jumlah, unit, periode = 30) => `${angka.format(jumlah)} ${unit} berwarna abu: riwayat penyaluran belum ${periode} hari atau belum ada gudang terhubung.`,
         deskripsiUrut: 'Diurutkan dari stok yang paling cepat habis.',
     },
     kebutuhan: {
@@ -50,7 +50,7 @@ const KONFIG_INDIKATOR = {
             waspada: `${AMBANG.kritis} sampai ${AMBANG.aman} hari teoretis`,
             aman: `Lebih dari ${AMBANG.aman} hari teoretis`,
         },
-        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: data penduduk atau standar kebutuhan harian belum lengkap.`,
+        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: data penduduk, standar kebutuhan harian, atau catatan stok belum lengkap.`,
         deskripsiUrut: 'Diurutkan dari tingkat kebutuhan pangan tertinggi.',
     },
     laporan: {
@@ -931,7 +931,7 @@ async function mulai() {
         const catatanNetral = document.getElementById('sebaran-netral');
         if (catatanNetral) {
             if (jumlah.netral) {
-                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit);
+                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit, payloadAktif?.periode_riwayat_hari);
                 catatanNetral.hidden = false;
             } else {
                 catatanNetral.hidden = true;
@@ -1143,7 +1143,7 @@ async function mulai() {
         if (w.komoditas.length) {
             badan.replaceChildren(...w.komoditas.map((k) => {
                 const hariK = k.hari === null || k.hari === undefined ? null : Number(k.hari);
-                const statusK = statusDariHari(hariK);
+                const statusK = STATUS_VALID.includes(k.status) ? k.status : statusDariHari(hariK);
                 const tr = el('tr');
                 const teksK = teksHari(hariK);
                 const tdJumlah = el('td');
@@ -1193,16 +1193,19 @@ async function mulai() {
                             tr.append(el('td', '', t.nama), tdInfo);
                             return tr;
                         }
-                        // Angka teoretis sengaja tanpa warna Kritis/Waspada/Aman: ini skenario, bukan status stok.
                         const hariT = t.hari === null || t.hari === undefined ? null : Number(t.hari);
                         const teksT = teksHari(hariT);
                         const tdKebutuhan = el('td');
                         tdKebutuhan.append(document.createTextNode(`${angkaDesimal.format(Number(t.kebutuhan_harian) || 0)} ${t.satuan}/hari`));
-                        const teksEstimasiT = teksT === null ? 'belum dihitung' : (Number(t.stok_tersedia) <= 0 ? 'Habis' : `${teksT} hari`);
+                        const teksEstimasiT = teksT === null ? (t.pesan || 'Belum dihitung') : `${teksT} hari`;
+                        const tdEstimasi = el('td', 'is-netral', teksEstimasiT);
+                        if (STATUS_VALID.includes(t.status)) {
+                            tdEstimasi.append(el('span', 'detail-sub-rate', `${LABEL[t.status]} (teoretis)`));
+                        }
                         tr.append(
                             el('td', '', t.nama),
                             tdKebutuhan,
-                            el('td', 'is-netral', teksEstimasiT),
+                            tdEstimasi,
                         );
                         return tr;
                     }));
@@ -1341,7 +1344,7 @@ async function mulai() {
         const catatanNetral = document.getElementById('sebaran-netral');
         if (catatanNetral) {
             if (jumlah.netral) {
-                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit);
+                catatanNetral.textContent = cfg.catatanNetral(jumlah.netral, unit, payload?.periode_riwayat_hari);
                 catatanNetral.hidden = false;
             } else {
                 catatanNetral.hidden = true;
