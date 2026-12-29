@@ -43,4 +43,15 @@ class NavigasiPublikTest extends TestCase
             $this->assertSame(1, substr_count($menu[0], 'aria-current'), "Penanda aktif di {$alamat}");
         }
     }
+
+    public function test_animasi_logo_hanya_ada_di_beranda(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('<div class="pembuka" id="pembuka" aria-hidden="true">', false)
+            ->assertSee('Pangan untuk kita semua');
+
+        foreach (['lacak.index', 'artikel.index', 'kontak.index', 'login'] as $rute) {
+            $this->get(route($rute))->assertOk()->assertDontSee('id="pembuka"', false);
+        }
+    }
 }
