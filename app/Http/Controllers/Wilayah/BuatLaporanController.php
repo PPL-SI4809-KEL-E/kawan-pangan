@@ -24,9 +24,10 @@ class BuatLaporanController extends Controller
 
         $baris = array_values(array_filter((array) old('detail', []), 'is_array'));
 
+        // Tiga baris saja. Baris kosong ikut terkirim, jadi jangan ditambah lagi setelah validasi gagal.
         return view('panel.laporan.create', [
             'wilayah' => auth()->user()->wilayah,
-            'barisItem' => array_slice(array_merge($baris, array_fill(0, 3, [])), 0, BuatLaporanRequest::MAKS_ITEM),
+            'barisItem' => array_slice(array_pad($baris, 3, []), 0, BuatLaporanRequest::MAKS_ITEM),
             'pilihanKomoditas' => Komoditas::orderBy('nama')->get(['id', 'nama', 'satuan']),
         ]);
     }

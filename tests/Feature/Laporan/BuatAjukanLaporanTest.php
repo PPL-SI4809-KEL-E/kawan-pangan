@@ -158,4 +158,21 @@ class BuatAjukanLaporanTest extends TestCase
         $kirim(102401)->assertSessionHasErrors(['lampiran.0' => 'Ukuran setiap lampiran maksimal 100 MB.']);
         $kirim(102400)->assertSessionHasNoErrors();
     }
+
+    #[Test]
+    public function baris_komoditas_tidak_bertambah_setiap_kali_validasi_gagal(): void
+    {
+        $this->actingAs($this->kepalaWilayah('32.04.12'));
+        $formulir = route('panel.wilayah.laporan.create');
+        $detail = array_fill(0, 3, ['komoditas_id' => '', 'jumlah_dibutuhkan' => '', 'stok_dilaporkan' => '']);
+        $detail[0] = ['komoditas_id' => $this->komoditas()->id, 'jumlah_dibutuhkan' => 'seribu', 'stok_dilaporkan' => ''];
+
+        foreach (range(1, 2) as $percobaan) {
+            $isi = $this->from($formulir)->followingRedirects()
+                ->post(route('panel.wilayah.laporan.store'), $this->isian(['detail' => $detail]))
+                ->assertOk()->assertSee('value="seribu"', false)->getContent();
+
+            $this->assertSame(3, substr_count($isi, '[komoditas_id]"'), "Percobaan ke-{$percobaan}");
+        }
+    }
 }
