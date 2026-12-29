@@ -36,7 +36,7 @@
                 @elseif (auth()->user()->isBadanResmi())
                     <a href="{{ route('panel.instansi') }}" class="btn btn-primary btn-sm">Panel Instansi</a>
                 @endif
-                <form method="POST" action="{{ route('logout') }}" class="pub-keluar">
+                <form method="POST" action="{{ route('logout') }}" class="pub-keluar" data-confirm="Keluar dari akun ini?" data-confirm-pesan="Isian yang belum disimpan akan hilang. Untuk masuk lagi, pakai email dan kata sandi." data-confirm-tombol="Ya, keluar">
                     @csrf
                     <button type="submit" class="btn btn-ghost btn-sm">Keluar</button>
                 </form>
@@ -46,6 +46,10 @@
             @endauth
         </div>
     </header>
+
+    @if (session('sukses'))
+        <div class="alert alert-success pub-pesan" role="status">{{ session('sukses') }}</div>
+    @endif
 
     <main>
         <section class="atlas" id="peta" aria-labelledby="peta-judul">

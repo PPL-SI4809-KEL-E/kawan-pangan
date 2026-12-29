@@ -11,7 +11,7 @@
     @forelse ($instansi as $item)
         <tr><td data-label="Nama instansi">{{ $item->nama }}</td><td data-label="Alamat">{{ $item->alamat }}</td><td data-label="Latitude, longitude">{{ $item->latitude }}, {{ $item->longitude }}</td><td data-label="Gudang"><a href="{{ route('admin.gudang.index', ['instansi_id' => $item->id]) }}">{{ $item->gudang_count }} gudang</a></td><td data-label="Aksi"><div class="page-actions">
             <a class="btn btn-secondary btn-sm" href="{{ route('admin.instansi.edit', $item) }}" aria-label="Ubah {{ $item->nama }}">Ubah</a>
-            <form method="post" action="{{ route('admin.instansi.destroy', $item) }}" data-confirm="Hapus instansi {{ $item->nama }}? Instansi yang masih digunakan tidak dapat dihapus.">@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
+            <form method="post" action="{{ route('admin.instansi.destroy', $item) }}" data-confirm="Hapus instansi {{ $item->nama }}?" data-confirm-pesan="Instansi yang masih digunakan tidak dapat dihapus." data-confirm-tombol="Ya, hapus" data-confirm-bahaya>@csrf @method('DELETE')<button class="btn btn-danger btn-sm" aria-label="Hapus {{ $item->nama }}">Hapus</button></form>
         </div></td></tr>
     @empty
         <tr><td colspan="5">{{ request('q') ? 'Tidak ada instansi yang sesuai pencarian.' : 'Belum ada instansi. Tambahkan instansi untuk memulai.' }}</td></tr>

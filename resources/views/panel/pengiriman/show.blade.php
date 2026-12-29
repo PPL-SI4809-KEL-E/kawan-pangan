@@ -208,7 +208,7 @@
 
     {{-- Aksi 0: Setujui Pengiriman (DIRENCANAKAN -> DISETUJUI + Cadangan AKTIF) --}}
     @if (! empty($bolehSetujui))
-        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.setujui', $pengiriman) }}" data-confirm="Setujui pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Stok gudang asal langsung dicadangkan sesuai jumlah muatan." data-confirm-tombol="Ya, setujui">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -231,7 +231,7 @@
 
     {{-- Aksi 1: Berangkatkan Pengiriman (DISETUJUI -> DIKIRIM) --}}
     @if ($bolehBerangkatkan)
-        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.berangkat', $pengiriman) }}" data-confirm="Berangkatkan pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Stok gudang asal langsung berkurang, dan pengiriman tidak bisa dibatalkan lagi." data-confirm-tombol="Ya, berangkatkan">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -265,7 +265,7 @@
 
     {{-- Aksi Pembatalan Pengiriman (DIRENCANAKAN / DISETUJUI -> DIBATALKAN + Lepas Cadangan) --}}
     @if (! empty($bolehBatalkan))
-        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}">
+        <form class="sheet" method="POST" action="{{ route($prefixRute.'.batalkan', $pengiriman) }}" data-confirm="Batalkan pengiriman {{ $pengiriman->no_resi }}?" data-confirm-pesan="Pengiriman yang dibatalkan tidak bisa dijalankan lagi. Cadangan stoknya, jika ada, kembali tersedia." data-confirm-tombol="Ya, batalkan pengiriman" data-confirm-bahaya>
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">
@@ -306,7 +306,7 @@
 
     {{-- Aksi 2: Update Checkpoint (DIKIRIM -> PERJALANAN / TIBA) --}}
     @if ($bolehUpdateCheckpoint)
-        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" enctype="multipart/form-data">
+        <form class="sheet" method="POST" action="{{ route('panel.instansi.pengiriman.checkpoint.store', $pengiriman) }}" data-confirm="Simpan checkpoint ini?" data-confirm-pesan="Checkpoint langsung tampil di halaman lacak dan tidak bisa diubah lagi." data-confirm-tombol="Ya, simpan" enctype="multipart/form-data">
             @csrf
             <div class="sheet-section">
                 <div class="sheet-head">

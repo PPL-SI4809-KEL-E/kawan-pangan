@@ -10,7 +10,7 @@
 <section class="card wilayah-edit" aria-labelledby="judul-ambang">
     <h2 id="judul-ambang">Ubah ambang</h2>
     <p id="aturan-ambang" class="field-help">Isi bilangan bulat positif. Batas kritis harus lebih kecil daripada batas aman. Status ditentukan dari nilai hari sebelum pembulatan.</p>
-    <form method="post" action="{{ route('admin.ambang-status.update') }}">
+    <form method="post" action="{{ route('admin.ambang-status.update') }}" data-confirm="Ubah ambang status?" data-confirm-pesan="Status Kritis, Waspada, dan Aman di seluruh peta langsung mengikuti batas baru." data-confirm-tombol="Ya, ubah">
         @csrf
         @method('PATCH')
         @foreach (['kritis_hari' => 'Batas kritis (hari)', 'aman_hari' => 'Batas aman (hari)'] as $field => $label)

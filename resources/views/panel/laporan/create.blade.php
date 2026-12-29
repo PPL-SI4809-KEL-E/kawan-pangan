@@ -32,7 +32,7 @@
     </section>
 
     <div class="page-actions">
-        <button class="btn btn-primary" type="submit" name="aksi" value="ajukan">Ajukan laporan</button>
+        <button class="btn btn-primary" type="submit" name="aksi" value="ajukan" data-confirm="Ajukan laporan ini?" data-confirm-pesan="Setelah diajukan, laporan tidak bisa diubah atau dihapus lagi." data-confirm-tombol="Ya, ajukan">Ajukan laporan</button>
         <button class="btn btn-secondary" type="submit" name="aksi" value="draf">Simpan sebagai draf</button>
         <a class="btn btn-ghost" href="{{ route('panel.wilayah.laporan.index') }}">Batal</a>
     </div>

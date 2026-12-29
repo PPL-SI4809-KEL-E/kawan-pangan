@@ -14,7 +14,7 @@
     <h2 id="judul-impor">Impor wilayah Kemendagri</h2>
     <p>Siapkan data resmi dalam CSV UTF-8 dengan pemisah koma atau titik koma. Maksimal 20 MB dan 100.000 wilayah.</p>
     <p class="field-help" id="bantuan-berkas">Kolom: kode, nama, kode_induk, jumlah_penduduk (opsional). Provinsi tanpa induk; wilayah lainnya wajib memiliki induk satu level di atas. Jumlah penduduk kosong mempertahankan nilai yang sudah ada. Seluruh impor dibatalkan jika ada data tidak valid.</p>
-    <form action="{{ route('admin.wilayah.impor') }}" method="post" enctype="multipart/form-data" class="wilayah-upload" data-impor>
+    <form action="{{ route('admin.wilayah.impor') }}" method="post" enctype="multipart/form-data" class="wilayah-upload" data-impor data-confirm="Impor data wilayah?" data-confirm-pesan="Wilayah dengan kode yang sama diperbarui sesuai isi berkas." data-confirm-tombol="Ya, impor">
         @csrf
         <div class="field"><label for="berkas">Berkas wilayah CSV <span class="required">*</span></label><input class="input" id="berkas" name="berkas" type="file" accept=".csv,text/csv" required aria-describedby="bantuan-berkas" @error('berkas') aria-invalid="true" @enderror></div>
         <div class="page-actions"><button class="btn btn-primary" type="submit">Impor CSV</button><a class="btn btn-secondary" href="{{ route('admin.wilayah.template') }}">Unduh template</a></div>

@@ -219,6 +219,60 @@ class VerifikasiAkunTest extends TestCase
     }
 
     /**
+     * PSKE-176 · Akun nonaktif bisa diaktifkan lagi dengan penugasan yang sama.
+     */
+    public function test_akun_nonaktif_dapat_diaktifkan_lagi(): void
+    {
+        $user = User::factory()->kepalaWilayah('32.04.12')->create([
+            'email' => 'aktif.lagi@desa.id',
+            'password' => Hash::make('password123'),
+            'status' => StatusAkun::Nonaktif,
+        ]);
+
+        $this->actingAs($this->superadmin)
+            ->get(route('admin.akun.show', $user))
+            ->assertOk()
+            ->assertSee(route('admin.akun.aktifkan-lagi', $user), false)
+            ->assertSee('data-confirm="Aktifkan lagi akun '.e($user->name).'?"', false);
+
+        $this->post(route('admin.akun.aktifkan-lagi', $user))
+            ->assertRedirect(route('admin.akun.show', $user))
+            ->assertSessionHas('sukses');
+
+        $user->refresh();
+        $this->assertSame(StatusAkun::Aktif, $user->status);
+        $this->assertSame('32.04.12', $user->kode_wilayah);
+
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post(route('login'), [
+            'email' => 'aktif.lagi@desa.id',
+            'password' => 'password123',
+        ])->assertRedirect(route('panel.wilayah'));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    /**
+     * PSKE-176 · Hanya Superadmin yang bisa mengaktifkan lagi, dan hanya untuk akun Nonaktif.
+     */
+    public function test_aktifkan_lagi_ditolak_untuk_status_atau_pengguna_yang_salah(): void
+    {
+        foreach ([StatusAkun::Menunggu, StatusAkun::Aktif, StatusAkun::Ditolak] as $status) {
+            $user = User::factory()->create(['role' => Role::KepalaWilayah, 'status' => $status]);
+
+            $this->actingAs($this->superadmin)
+                ->post(route('admin.akun.aktifkan-lagi', $user))
+                ->assertStatus(422);
+            $this->assertSame($status, $user->fresh()->status);
+        }
+
+        $nonaktif = User::factory()->create(['role' => Role::KepalaWilayah, 'status' => StatusAkun::Nonaktif]);
+        $this->actingAs(User::factory()->kepalaWilayah()->create())
+            ->post(route('admin.akun.aktifkan-lagi', $nonaktif))
+            ->assertForbidden();
+        $this->assertSame(StatusAkun::Nonaktif, $nonaktif->fresh()->status);
+    }
+
+    /**
      * Surat tugas di penyimpanan privat hanya bisa diunduh oleh Superadmin.
      */
     public function test_surat_tugas_di_disk_privat_hanya_bisa_diunduh_superadmin(): void

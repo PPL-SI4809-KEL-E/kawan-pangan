@@ -1,3 +1,5 @@
+import './konfirmasi';
+
 const app = document.getElementById('app');
 const toggle = document.getElementById('menu-toggle');
 const sidebar = document.getElementById('sidebar');
@@ -83,12 +85,6 @@ if (cariMenu) {
         }
     });
 }
-
-document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-    });
-});
 
 const kodeWilayah = document.querySelector('[data-opsi-wilayah]');
 if (kodeWilayah) {
