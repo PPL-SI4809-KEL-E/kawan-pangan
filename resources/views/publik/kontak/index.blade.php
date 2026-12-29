@@ -23,6 +23,7 @@
                 <a href="{{ route('login') }}" class="btn btn-ghost btn-sm">Masuk</a>
             @endguest
         </div>
+        @include('layouts.partials.menu-publik', ['aktif' => 'kontak'])
     </header>
 
     <main class="lacak-main kontak-main">
