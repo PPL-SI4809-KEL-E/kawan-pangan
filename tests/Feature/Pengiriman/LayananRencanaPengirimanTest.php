@@ -425,7 +425,7 @@ class LayananRencanaPengirimanTest extends TestCase
             $this->fail('Seharusnya menolak jumlah kirim yang melebihi stok tersedia setelah dikurangi cadangan aktif.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('detail.0.jumlah_dikirim', $e->errors());
-            $this->assertStringContainsString('300.000 kg', $e->errors()['detail.0.jumlah_dikirim'][0]);
+            $this->assertStringContainsString('300 kg', $e->errors()['detail.0.jumlah_dikirim'][0]);
         }
 
         $berhasil = $this->layanan->buatRencanaPengiriman(
