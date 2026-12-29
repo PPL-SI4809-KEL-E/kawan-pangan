@@ -99,7 +99,7 @@
 .detail-figure[data-status="aman"] { --rail: var(--fill-aman); }
 .detail-figure .badge { margin-bottom: var(--space-2); }
 .detail-figure-label { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
-.detail-figure-value { margin: 0; font-size: var(--font-size-3xl); font-weight: var(--font-weight-semibold); letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.detail-figure-value { margin: 0; font-size: var(--font-size-3xl); font-weight: var(--font-weight-semibold); letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .detail-figure-value small { margin-left: 6px; font-size: var(--font-size-lg); font-weight: var(--font-weight-medium); letter-spacing: 0; color: var(--color-text-muted); }
 .detail-figure-meta { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); margin: var(--space-2) 0 0; font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .detail-figure-meta span:first-child { color: var(--color-text); font-weight: var(--font-weight-medium); }
@@ -324,6 +324,9 @@
   background: transparent;
   border: 1.5px dashed var(--color-kritis);
 }
+
+.wil-row-rekap-kebutuhan { max-inline-size: 10rem; white-space: normal; overflow-wrap: anywhere; }
+.wil-row-days.wil-row-rekap-kebutuhan b { margin-right: 0; font-size: var(--font-size-sm); }
 
 .wil-row-uncovered {
   display: inline-flex;

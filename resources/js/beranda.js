@@ -46,13 +46,13 @@ const KONFIG_INDIKATOR = {
     kebutuhan: {
         judul: 'Kebutuhan pangan',
         sebaranJudul: 'Saring menurut tingkat kebutuhan',
-        label: { kritis: 'Tinggi', waspada: 'Sedang', aman: 'Tercukupi', netral: 'Data belum lengkap' },
+        label: { kritis: 'Tinggi', waspada: 'Sedang', aman: 'Tercukupi', netral: 'Estimasi belum tersedia' },
         hint: {
             kritis: `Cukup kurang dari ${AMBANG.kritis} hari teoretis`,
             waspada: `${AMBANG.kritis} sampai ${AMBANG.aman} hari teoretis`,
             aman: `Lebih dari ${AMBANG.aman} hari teoretis`,
         },
-        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: data penduduk, standar kebutuhan harian, atau catatan stok belum lengkap.`,
+        catatanNetral: (jumlah, unit) => `${angka.format(jumlah)} ${unit} berwarna abu: estimasi ketahanan belum tersedia. Kebutuhan harian bisa dihitung dari data penduduk dan standar per kapita.`,
         deskripsiUrut: 'Diurutkan dari tingkat kebutuhan pangan tertinggi.',
     },
     laporan: {
@@ -206,6 +206,18 @@ function teksRekapStok(w) {
             .join(' · ');
     }
     return `${angkaDesimal.format(Number(w.stok_kg) || 0)} kg`;
+}
+
+function teksRekapKebutuhan(w) {
+    const rekap = new Map();
+    for (const item of w.skenario_teoretis?.komoditas ?? []) {
+        const satuan = String(item.satuan ?? '').trim().toLocaleLowerCase('id');
+        const jumlah = Number(item.kebutuhan_harian);
+        if (!item.tersedia || !satuan || item.kebutuhan_harian == null || !Number.isFinite(jumlah) || jumlah < 0) continue;
+        rekap.set(satuan, (rekap.get(satuan) ?? 0) + jumlah);
+    }
+
+    return [...rekap].map(([satuan, jumlah]) => `${angkaDesimal.format(jumlah)} ${satuan}/hari`).join(' · ');
 }
 
 // Stok per satuan; data simulasi atau payload lama tanpa rekap_satuan dianggap kg.
@@ -803,19 +815,26 @@ async function mulai() {
         if (indikatorAktif === 'kebutuhan') {
             const keb = w.indikator_kebutuhan ?? {};
             const hariT = teksHari(keb.hari_teoretis ?? null);
+            const kebutuhanHarian = teksRekapKebutuhan(w);
+            const adaLaporan = Number(keb.kebutuhan_laporan) > 0;
             if (hariT !== null) {
                 utamaAngka.append(el('b', '', hariT), 'hari');
                 ringkas = `kebutuhan cukup ${hariT} hari teoretis`;
-            } else if (Number(keb.kebutuhan_laporan) > 0) {
+            } else if (kebutuhanHarian) {
+                utamaAngka.classList.add('wil-row-rekap-kebutuhan');
+                utamaAngka.append(el('b', '', kebutuhanHarian));
+                ringkas = adaLaporan ? 'ada kebutuhan dari laporan aktif' : 'estimasi ketahanan belum tersedia';
+            } else if (adaLaporan) {
                 utamaAngka.append(el('b', '', angkaDesimal.format(Number(keb.kebutuhan_laporan))), 'butuh');
                 ringkas = 'ada kebutuhan dari laporan aktif';
             } else {
-                utamaAngka.append('Belum lengkap');
-                ringkas = 'data kebutuhan belum lengkap';
+                utamaAngka.append('Kebutuhan belum dihitung');
+                ringkas = 'kebutuhan harian belum dihitung';
             }
-            subKanan = keb.kebutuhan_harian !== null && keb.kebutuhan_harian !== undefined
-                ? `${angkaDesimal.format(Number(keb.kebutuhan_harian))} /hari`
-                : (Number(keb.kebutuhan_laporan) > 0 ? `Laporan: ${angkaDesimal.format(Number(keb.kebutuhan_laporan))}` : 'Belum ada angka');
+            subKanan = hariT === null && kebutuhanHarian
+                ? 'Kebutuhan harian teoretis'
+                : kebutuhanHarian || (adaLaporan ? `Laporan: ${angkaDesimal.format(Number(keb.kebutuhan_laporan))}` : '');
+            if (kebutuhanHarian) ringkas = `kebutuhan harian ${kebutuhanHarian}, ${ringkas}`;
         } else if (indikatorAktif === 'laporan') {
             const lap = w.indikator_laporan ?? {};
             const jml = Number(lap.jumlah_aktif) || 0;
@@ -834,7 +853,12 @@ async function mulai() {
             ringkas = angkaHari === null ? 'ketahanan belum bisa dihitung' : !stokAda ? 'stok habis' : `stok cukup ${angkaHari} hari`;
         }
 
-        kanan.append(utamaAngka, el('span', 'wil-row-sub', subKanan));
+        kanan.append(utamaAngka);
+        if (subKanan) {
+            const sub = el('span', 'wil-row-sub', subKanan);
+            if (indikatorAktif === 'kebutuhan') sub.classList.add('wil-row-rekap-kebutuhan');
+            kanan.append(sub);
+        }
 
         tombol.append(utama, kanan);
         tombol.setAttribute('aria-label', `${w.nama}, ${labelStatusUntuk(statusW, indikatorAktif)}, ${ringkas}`);
@@ -1084,19 +1108,19 @@ async function mulai() {
         if (indikatorAktif === 'kebutuhan') {
             const keb = w.indikator_kebutuhan ?? {};
             const hariT = teksHari(keb.hari_teoretis ?? null);
+            const kebutuhanHarian = teksRekapKebutuhan(w);
             if (hariT === null) {
-                bagian('hari-label').textContent = 'Kebutuhan pangan teoretis';
-                nilai.replaceChildren('Belum lengkap');
+                bagian('hari-label').textContent = 'Kebutuhan harian teoretis';
+                nilai.replaceChildren(kebutuhanHarian || 'Belum dihitung');
                 nilai.style.fontSize = 'var(--font-size-xl)';
             } else {
                 bagian('hari-label').textContent = 'Ketahanan terhadap kebutuhan harian';
                 nilai.style.fontSize = '';
                 nilai.replaceChildren(hariT, el('small', '', 'hari'));
             }
-            const infoKeb = keb.kebutuhan_harian !== null && keb.kebutuhan_harian !== undefined
-                ? `Kebutuhan ${angkaDesimal.format(Number(keb.kebutuhan_harian))} /hari`
-                : 'Kebutuhan harian belum dihitung';
-            bagian('stok').textContent = infoKeb;
+            bagian('stok').textContent = hariT === null
+                ? 'Estimasi ketahanan belum tersedia'
+                : (kebutuhanHarian ? `Kebutuhan ${kebutuhanHarian}` : '');
             bagian('diperbarui').textContent = Number(keb.kebutuhan_laporan) > 0
                 ? `Laporan: ${angkaDesimal.format(Number(keb.kebutuhan_laporan))}`
                 : '';
