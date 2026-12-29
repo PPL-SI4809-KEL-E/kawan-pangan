@@ -100,7 +100,7 @@
         <span class="avatar" aria-hidden="true">{{ $inisial }}</span>
         <span class="sidebar-user">
             <strong>{{ $pengguna->name }}</strong>
-            <span>{{ $pengguna->email }}</span>
+            <span title="{{ $pengguna->email }}">{{ $pengguna->email }}</span>
         </span>
         <form method="POST" action="{{ route('logout') }}" data-confirm="Keluar dari akun ini?" data-confirm-pesan="Isian yang belum disimpan akan hilang. Untuk masuk lagi, pakai email dan kata sandi." data-confirm-tombol="Ya, keluar">
             @csrf
